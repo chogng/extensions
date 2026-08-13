@@ -28,31 +28,15 @@ jobs:
           fetch-depth: 0
       - name: Install Rust stable
         run: rustup toolchain install stable --profile minimal
-      - name: Verify release history and Zeta trust pin
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify release history
         run: |
           cargo +stable run --locked -p marketplace-tool -- check-history . HEAD^ --allow-trust-root-rotation
-          zeta_revision="$(sed -n 's/.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | sort -u)"
-          if [[ "$(printf '%s\n' "$zeta_revision" | sed '/^$/d' | wc -l)" -ne 1 ]]; then
-            echo "Marketplace dependencies must pin one exact Zeta revision" >&2
-            exit 1
-          fi
-          status="$(gh api "repos/chogng/zeta/compare/${zeta_revision}...main" --jq .status)"
-          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
-            echo "Pinned Zeta consumer revision is not yet contained in chogng/zeta main" >&2
-            exit 1
-          fi
-          curl --fail --silent --show-error --retry 3 \
-            https://raw.githubusercontent.com/chogng/zeta/main/resources/product-services/marketplace-root.json \
-            --output "$RUNNER_TEMP/zeta-marketplace-root.json"
-          cmp distribution/trusted-root.json "$RUNNER_TEMP/zeta-marketplace-root.json"
       - name: Materialize online signing keys
         env:
           TARGETS_KEY: ${{ secrets.TUF_TARGETS_KEY_PK8_BASE64 }}
           SNAPSHOT_KEY: ${{ secrets.TUF_SNAPSHOT_KEY_PK8_BASE64 }}
           TIMESTAMP_KEY: ${{ secrets.TUF_TIMESTAMP_KEY_PK8_BASE64 }}
-          PUBLISHER_KEY: ${{ secrets.TUF_PUBLISHER_CHOGNG_KEY_PK8_BASE64 }}
+          PUBLISHER_KEY: ${{ secrets.TUF_PUBLISHER_KEY_PK8_BASE64 }}
         run: |
           for value in "$TARGETS_KEY" "$SNAPSHOT_KEY" "$TIMESTAMP_KEY" "$PUBLISHER_KEY"; do
             if [[ -z "$value" ]]; then
@@ -64,11 +48,11 @@ jobs:
           printf '%s' "$TARGETS_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/targets.pk8"
           printf '%s' "$SNAPSHOT_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/snapshot.pk8"
           printf '%s' "$TIMESTAMP_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/timestamp.pk8"
-          printf '%s' "$PUBLISHER_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/publisher-chogng.pk8"
+          printf '%s' "$PUBLISHER_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/publisher.pk8"
           chmod 600 "$RUNNER_TEMP/marketplace-keys"/*.pk8
       - name: Build signed distribution
         run: cargo +stable run --locked -p marketplace-tool -- build . "$RUNNER_TEMP/marketplace-keys" distribution/trusted-root.json dist "$GITHUB_RUN_ID"
-      - name: Verify through Zeta consumer
+      - name: Verify signed Marketplace distribution
         run: cargo +stable run --locked -p marketplace-tool -- verify . dist distribution/trusted-root.json
       - name: Remove materialized signing keys
         if: always()
@@ -101,10 +85,20 @@ jobs:
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/timestamp.json" >/dev/null
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/snapshot.json" >/dev/null
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/targets.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/publishers%2Fchogng.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/zeta/revocations.json" >/dev/null
-          find plugins -mindepth 3 -maxdepth 3 -type d -print0 | while IFS= read -r -d '' version_root; do
-            target="${version_root#plugins/}.zip"
+          while IFS= read -r publisher; do
+            [[ -z "$publisher" || "$publisher" == \#* ]] && continue
             curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
-              "${MARKETPLACE_URL}targets/plugins/${target}" >/dev/null
+              "${MARKETPLACE_URL}metadata/publishers%2F${publisher}.json" >/dev/null
+          done < policy/allowed-publishers.txt
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/revocations.json" >/dev/null
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/languages/index.json" >/dev/null
+          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/themes; do
+            [[ -d "$catalog_root" ]] || continue
+            find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
+              while IFS= read -r -d '' catalog_path; do
+                package_id="$(jq -r '.id' "$catalog_path")"
+                version="$(jq -r '.version' "$catalog_path")"
+                curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
+                  "${MARKETPLACE_URL}targets/packages/${package_id}/${version}.zip" >/dev/null
+              done
           done

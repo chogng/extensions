@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "themes": [
+    {
+      "id": "example-dark",
+      "displayName": "Example Dark",
+      "appearance": "dark",
+      "path": "themes/example-dark.json"
+    }
+  ]
+}

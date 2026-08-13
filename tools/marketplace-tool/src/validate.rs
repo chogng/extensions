@@ -3,22 +3,19 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-use zeta_plugins::LocalPluginPackage;
-use zeta_plugins::PluginId;
-use zeta_plugins::PluginVersion;
-use zeta_skills::SkillCatalog;
-use zeta_skills::SkillName;
-use zeta_skills::SkillSourceId;
-use zeta_skills::SkillSourceRoot;
-
+use crate::model::PackageId;
+use crate::model::PackageManifest;
+use crate::model::PackageType;
+use crate::model::PackageVersion;
+use crate::package::load_package;
 use crate::revocation::validate_revocation_source;
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
+
+#[derive(Clone, Debug)]
 pub(crate) struct Submission {
     pub(crate) root: PathBuf,
-    pub(crate) publisher: String,
-    pub(crate) id: PluginId,
-    pub(crate) version: PluginVersion,
+    pub(crate) manifest: PackageManifest,
 }
 
 pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submission>, String> {
@@ -26,125 +23,232 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
         .canonicalize()
         .map_err(|error| format!("repository root is unavailable: {error}"))?;
     let allowed_publishers = read_allowed_publishers(&repository_root)?;
-    validate_plugin(&repository_root.join("templates/plugin"), None)?;
+    validate_template(
+        &repository_root.join("templates/plugin"),
+        PackageType::Plugin,
+    )?;
+    validate_template(&repository_root.join("templates/skill"), PackageType::Skill)?;
+    validate_template(&repository_root.join("templates/mcp"), PackageType::Mcp)?;
+    validate_template(
+        &repository_root.join("templates/language"),
+        PackageType::Language,
+    )?;
+    validate_template(&repository_root.join("templates/theme"), PackageType::Theme)?;
 
     let mut submissions = Vec::new();
-    let plugins_root = repository_root.join("plugins");
-    if plugins_root.exists() {
-        for publisher_root in child_directories(&plugins_root)? {
-            let publisher = filename(&publisher_root)?.to_owned();
-            if !allowed_publishers.contains(&publisher) {
-                return Err(format!("publisher namespace '{publisher}' is not allowed"));
-            }
-            for plugin_root in child_directories(&publisher_root)? {
-                let plugin_name = filename(&plugin_root)?;
-                for version_root in child_directories(&plugin_root)? {
-                    let version = filename(&version_root)?;
-                    let id = PluginId::new(format!("{publisher}/{plugin_name}"))
-                        .map_err(|error| error.to_string())?;
-                    let version = PluginVersion::new(version).map_err(|error| error.to_string())?;
-                    validate_plugin(&version_root, Some((&id, &version)))?;
-                    submissions.push(Submission {
-                        root: version_root,
-                        publisher: publisher.clone(),
-                        id,
-                        version,
-                    });
+    for package_type in [
+        PackageType::Plugin,
+        PackageType::Skill,
+        PackageType::Mcp,
+        PackageType::Language,
+        PackageType::Theme,
+    ] {
+        let source_root = repository_root
+            .join("src")
+            .join(package_type.family_directory());
+        if !source_root.exists() {
+            continue;
+        }
+        let metadata = fs::symlink_metadata(&source_root)
+            .map_err(|error| format!("{} cannot be inspected: {error}", source_root.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err(format!(
+                "{} must be a real package source directory",
+                source_root.display()
+            ));
+        }
+        for package_root in child_directories(&source_root, true)? {
+            let package_name = filename(&package_root)?;
+            for version_root in child_directories(&package_root, false)? {
+                let version = PackageVersion::new(filename(&version_root)?)?;
+                let catalog_path = repository_root
+                    .join("catalog")
+                    .join(package_type.family_directory())
+                    .join(package_name)
+                    .join(format!("{version}.json"));
+                let manifest = read_manifest(&catalog_path)?;
+                if manifest.package_type != package_type {
+                    return Err(format!(
+                        "{} packageType '{}' does not match source root '{}'",
+                        catalog_path.display(),
+                        manifest.package_type,
+                        package_type.family_directory()
+                    ));
                 }
+                let manifest_package_name = manifest
+                    .id
+                    .as_str()
+                    .split_once('/')
+                    .expect("validated package identity")
+                    .1;
+                if manifest_package_name != package_name || manifest.version != version {
+                    return Err(format!(
+                        "{} identity {}@{} does not match package directory {}@{}",
+                        catalog_path.display(),
+                        manifest.id,
+                        manifest.version,
+                        package_name,
+                        version
+                    ));
+                }
+                let publisher = manifest.id.publisher().to_owned();
+                if !allowed_publishers.contains(&publisher) {
+                    return Err(format!("publisher namespace '{publisher}' is not allowed"));
+                }
+                let snapshot = load_package(&version_root, &manifest)?;
+                println!(
+                    "validated {} {}@{} {} ({} files, {} bytes; {} consumer adapter(s))",
+                    package_type,
+                    manifest.id,
+                    manifest.version,
+                    snapshot.digest,
+                    snapshot.stats.file_count,
+                    snapshot.stats.total_bytes,
+                    manifest.consumers.len()
+                );
+                submissions.push(Submission {
+                    root: version_root,
+                    manifest,
+                });
             }
         }
     }
 
-    submissions.sort_by(|left, right| (&left.id, &left.version).cmp(&(&right.id, &right.version)));
+    submissions.sort_by(|left, right| {
+        (&left.manifest.id, &left.manifest.version)
+            .cmp(&(&right.manifest.id, &right.manifest.version))
+    });
+    let mut package_versions = BTreeSet::new();
+    for submission in &submissions {
+        let identity = (&submission.manifest.id, &submission.manifest.version);
+        if !package_versions.insert(identity) {
+            return Err(format!(
+                "package identity {}@{} is duplicated across package types",
+                submission.manifest.id, submission.manifest.version
+            ));
+        }
+    }
+    reject_orphan_catalogs(&repository_root, &submissions)?;
+    crate::language_index::language_index_bytes(&submissions)?;
     validate_revocation_source(&repository_root, &submissions)?;
     println!(
-        "validated canonical template and {} immutable Plugin submission(s)",
+        "validated product-independent templates and {} immutable package submission(s)",
         submissions.len()
     );
     Ok(submissions)
 }
 
-fn validate_plugin(
-    plugin_root: &Path,
-    expected: Option<(&PluginId, &PluginVersion)>,
-) -> Result<(), String> {
-    require_regular_file(plugin_root, "README.md")?;
-    require_regular_file(plugin_root, "LICENSE")?;
-    let package = LocalPluginPackage::load(plugin_root)
-        .map_err(|error| format!("{}: {error}", plugin_root.display()))?;
-    let manifest = package.manifest();
-
-    if manifest.description.is_none() || manifest.license.is_none() {
+fn validate_template(template_root: &Path, expected_type: PackageType) -> Result<(), String> {
+    let manifest = read_manifest(&template_root.join("catalog.json"))?;
+    if manifest.package_type != expected_type {
         return Err(format!(
-            "{}: Marketplace submissions require description and license metadata",
-            plugin_root.display()
+            "{} must declare packageType '{}'",
+            template_root.display(),
+            expected_type
         ));
     }
-    if let Some((expected_id, expected_version)) = expected
-        && (&manifest.id != expected_id || &manifest.version != expected_version)
+    load_package(&template_root.join("package"), &manifest)?;
+    Ok(())
+}
+
+fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
+    let metadata = fs::symlink_metadata(path)
+        .map_err(|error| format!("{} is required: {error}", path.display()))?;
+    if metadata.file_type().is_symlink()
+        || !metadata.is_file()
+        || metadata.len() > MAX_CATALOG_MANIFEST_BYTES
     {
         return Err(format!(
-            "{}: manifest identity {}@{} does not match directory identity {}@{}",
-            plugin_root.display(),
-            manifest.id,
-            manifest.version,
-            expected_id,
-            expected_version
+            "{} must be a regular file under 1 MiB",
+            path.display()
         ));
     }
+    let manifest: PackageManifest = serde_json::from_slice(
+        &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
+    manifest
+        .validate()
+        .map_err(|error| format!("{}: {error}", path.display()))?;
+    Ok(manifest)
+}
 
-    validate_skills(plugin_root, &package)?;
-    let stats = package.stats();
-    println!(
-        "validated {}@{} {} ({} files, {} bytes)",
-        manifest.id,
-        manifest.version,
-        package.package_digest(),
-        stats.file_count,
-        stats.total_bytes
-    );
+fn reject_orphan_catalogs(
+    repository_root: &Path,
+    submissions: &[Submission],
+) -> Result<(), String> {
+    let expected = submissions
+        .iter()
+        .map(|submission| {
+            format!(
+                "catalog/{}/{}/{}.json",
+                submission.manifest.package_type.family_directory(),
+                submission
+                    .manifest
+                    .id
+                    .as_str()
+                    .split_once('/')
+                    .expect("validated identity")
+                    .1,
+                submission.manifest.version
+            )
+        })
+        .collect::<BTreeSet<_>>();
+    let mut actual = BTreeSet::new();
+    collect_catalog_files(
+        repository_root,
+        &repository_root.join("catalog"),
+        &mut actual,
+    )?;
+    if actual != expected {
+        return Err(format!(
+            "catalog manifests must map one-to-one to package versions: expected {expected:?}, got {actual:?}"
+        ));
+    }
     Ok(())
 }
 
-fn validate_skills(plugin_root: &Path, package: &LocalPluginPackage) -> Result<(), String> {
-    for contribution in &package.manifest().contributions.skills {
-        let source_id = SkillSourceId::new(format!(
-            "plugin-{}:skill-source:{}",
-            package.manifest().id,
-            contribution.id
-        ))
-        .map_err(|error| error.to_string())?;
-        let skill_name =
-            SkillName::new(contribution.id.as_str()).map_err(|error| error.to_string())?;
-        let source = SkillSourceRoot::plugin(
-            source_id,
-            skill_name,
-            plugin_root.join(contribution.path.as_str()),
-        )
-        .map_err(|error| error.to_string())?;
-        let catalog = SkillCatalog::discover(vec![source]).map_err(|error| error.to_string())?;
-        let snapshot = catalog.snapshot();
-        if let Some(diagnostic) = snapshot.diagnostics().first() {
-            return Err(format!(
-                "{}: Skill '{}' is invalid ({:?}): {}",
-                plugin_root.display(),
-                contribution.id,
-                diagnostic.code(),
-                diagnostic.message()
-            ));
+fn collect_catalog_files(
+    repository_root: &Path,
+    directory: &Path,
+    files: &mut BTreeSet<String>,
+) -> Result<(), String> {
+    let mut entries = fs::read_dir(directory)
+        .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?;
+    entries.sort_by_key(std::fs::DirEntry::file_name);
+    for entry in entries {
+        let path = entry.path();
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!("{} must not be a symlink", path.display()));
         }
-        if snapshot.list().len() != 1 {
-            return Err(format!(
-                "{}: Skill '{}' was not discovered",
-                plugin_root.display(),
-                contribution.id
-            ));
+        if metadata.is_dir() {
+            collect_catalog_files(repository_root, &path, files)?;
+        } else if metadata.is_file() {
+            if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
+                return Err(format!(
+                    "{} must be a JSON catalog manifest",
+                    path.display()
+                ));
+            }
+            let relative = path
+                .strip_prefix(repository_root)
+                .map_err(|_| "catalog path escaped repository root".to_owned())?
+                .to_str()
+                .ok_or_else(|| "catalog path is not portable UTF-8".to_owned())?
+                .replace('\\', "/");
+            files.insert(relative);
+        } else {
+            return Err(format!("{} must be a regular file", path.display()));
         }
     }
     Ok(())
 }
 
-fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, String> {
+pub(crate) fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, String> {
     let path = repository_root.join("policy/allowed-publishers.txt");
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("{} is unavailable: {error}", path.display()))?;
@@ -154,8 +258,7 @@ fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, S
         if publisher.is_empty() || publisher.starts_with('#') {
             continue;
         }
-        PluginId::new(format!("{publisher}/placeholder"))
-            .map_err(|error| format!("invalid publisher namespace '{publisher}': {error}"))?;
+        PackageId::new(format!("{publisher}/placeholder"))?;
         if !publishers.insert(publisher.to_owned()) {
             return Err(format!("publisher namespace '{publisher}' is duplicated"));
         }
@@ -163,15 +266,10 @@ fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, S
     if publishers.is_empty() {
         return Err("allowed publisher policy must not be empty".into());
     }
-    if publishers != BTreeSet::from(["chogng".to_owned()]) {
-        return Err(
-            "current signing configuration supports only the chogng publisher namespace".into(),
-        );
-    }
     Ok(publishers)
 }
 
-fn child_directories(parent: &Path) -> Result<Vec<PathBuf>, String> {
+fn child_directories(parent: &Path, allow_readme: bool) -> Result<Vec<PathBuf>, String> {
     let mut directories = Vec::new();
     let entries = fs::read_dir(parent)
         .map_err(|error| format!("{} cannot be read: {error}", parent.display()))?;
@@ -180,6 +278,9 @@ fn child_directories(parent: &Path) -> Result<Vec<PathBuf>, String> {
             entry.map_err(|error| format!("{} cannot be read: {error}", parent.display()))?;
         let metadata = fs::symlink_metadata(entry.path())
             .map_err(|error| format!("{} cannot be inspected: {error}", entry.path().display()))?;
+        if allow_readme && metadata.is_file() && filename(&entry.path())? == "README.md" {
+            continue;
+        }
         if metadata.file_type().is_symlink() || !metadata.is_dir() {
             return Err(format!(
                 "{} must contain directories only",
@@ -190,16 +291,6 @@ fn child_directories(parent: &Path) -> Result<Vec<PathBuf>, String> {
     }
     directories.sort();
     Ok(directories)
-}
-
-fn require_regular_file(root: &Path, relative: &str) -> Result<(), String> {
-    let path = root.join(relative);
-    let metadata = fs::symlink_metadata(&path)
-        .map_err(|error| format!("{} is required: {error}", path.display()))?;
-    if metadata.file_type().is_symlink() || !metadata.is_file() {
-        return Err(format!("{} must be a regular file", path.display()));
-    }
-    Ok(())
 }
 
 fn filename(path: &Path) -> Result<&str, String> {

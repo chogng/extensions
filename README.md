@@ -1,88 +1,94 @@
 # Marketplace
 
-Zeta 的私有、受审核 Plugin registry source。这个仓库负责规范 Plugin 投稿和发布输入；Zeta
-客户端负责验证、安装、启用、授权与调用。
+产品无关的、受签名保护的 capability registry。仓库负责 package 发现信息、不可变 payload、
+publisher namespace、精确撤销和 TUF 发行；任何产品都可以选择消费，也可以完全不使用它。
 
-作者从同一个最小模板开始，CI 使用 Zeta 自己的 package authority 验证结果。审核进入 `main` 后，
-发行流水线生成 deterministic ZIP、publisher delegation、兼容旧客户端的 exact package identity 和
-供新客户端浏览的签名 `zetaCatalog` metadata，由 GitHub Pages 作为静态 HTTPS origin 发布。生成的
-`metadata/` 与 `targets/` 不提交到 source tree。
+Marketplace 不解析某个产品的私有 manifest。产品额外语义只能作为可选
+`consumers.<consumer>` adapter metadata 存在；没有 consumer adapter 的 package 仍然是完整、可验证、
+可发布的 Marketplace package。
 
 ## 快速开始
 
-1. 复制 [`templates/plugin`](templates/plugin) 到不可变版本目录：
+1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language` 或
+   `templates/theme` 选择匹配的模板。
+2. 将 `package/` 和 `catalog.json` 放入对应的 source root 与 catalog root：
 
    ```text
-   plugins/<publisher>/<plugin-name>/<version>/
+   src/plugins/<package>/<version>/        catalog/plugins/<package>/<version>.json
+   src/skills/<package>/<version>/         catalog/skills/<package>/<version>.json
+   src/mcp/<package>/<version>/            catalog/mcp/<package>/<version>.json
+   src/languages/<package>/<version>/      catalog/languages/<package>/<version>.json
+   src/themes/<package>/<version>/         catalog/themes/<package>/<version>.json
    ```
 
-   当前允许的 publisher 在 [`policy/allowed-publishers.txt`](policy/allowed-publishers.txt)；MVP
-   只开放 `chogng/*`。
-
-2. 至少替换这些模板值：
-
-   - `chogng/example-plugin`
-   - `0.1.0`
-   - `Example Plugin`
-   - `example-workflow`
-   - 模板 README 和 LICENSE 中的作者信息
-
-3. 在仓库根目录运行：
+3. 将 publisher 加入 [`policy/allowed-publishers.txt`](policy/allowed-publishers.txt)，然后运行：
 
    ```bash
    cargo run --locked -p marketplace-tool -- validate .
    ```
 
-4. 提交 PR，并完整填写 Plugin submission checklist。
+模板使用中性的 `example/*` identity，不包含产品专属目录或 manifest。首批仓库自带 package 位于
+`marketplace/*` publisher identity，catalog manifest 通过 `source: "official"` 标记来源；publisher
+只保留在 manifest 和签名 delegation 中，不参与目录层级。
 
-完整步骤见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，字段说明见
-[`docs/plugin-authoring.md`](docs/plugin-authoring.md)。
-
-当前第一方 Plugin 包括 [`chogng/code-review`](plugins/chogng/code-review/0.1.0)、
-[`chogng/plugin-starter`](plugins/chogng/plugin-starter/0.1.0) 和首个声明式 Extension
-[`chogng/aurora-theme`](plugins/chogng/aurora-theme/0.1.0)。签名、密钥职责、本地 release
-rehearsal 和 CI 发布契约见 [`docs/publishing.md`](docs/publishing.md)。
-
-## Repository layout
+## Source layout
 
 ```text
 marketplace/
-├── templates/plugin/                     # 可复制、可验证的最小 Plugin
-├── plugins/<publisher>/<name>/<version>/ # 不可变投稿源
-├── policy/                               # namespace、权限与审核策略
-├── revocations/revocations.json          # 精确 package revocation source
-├── distribution/trusted-root.json        # Zeta pin 的公开 TUF root
-├── tools/marketplace-tool/               # canonical local/CI validator
-└── .github/                               # review ownership、PR 模板与 CI
+├── catalog/plugins/<package>/<version>.json                     # Plugin 发现信息
+├── catalog/skills/<package>/<version>.json                      # Skill 发现信息
+├── catalog/mcp/<package>/<version>.json                         # MCP 发现信息
+├── catalog/languages/<package>/<version>.json                   # Language 发现信息
+├── catalog/themes/<package>/<version>.json                      # Theme 发现信息
+├── src/
+│   ├── plugins/<package>/<version>/                             # Plugin payload
+│   ├── skills/<package>/<version>/                              # Skill payload
+│   ├── mcp/<package>/<version>/                                 # MCP payload
+│   ├── languages/<package>/<version>/                           # Language payload
+│   └── themes/<package>/<version>/                              # Theme payload
+├── templates/                                    # 无 consumer 依赖的起始模板
+├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
+├── revocations/revocations.json                   # exact package tombstones
+├── distribution/trusted-root.json                 # 公共 TUF trust anchor
+├── tools/marketplace-tool/                        # 独立 validator/publisher/verifier
+└── .github/                                       # 投稿验证和 main 发布
 ```
 
-## 不变量
+## Canonical contracts
 
-- Plugin ID 必须等于目录中的 `<publisher>/<name>`，version 必须等于版本目录名。
-- `.zeta-plugin/plugin.json` 必须 strict-parse，并至少声明一个 contribution。
-- 每个版本目录一经发布就不可修改；新内容必须使用新 SemVer。
-- 不接受 token、cookie、private key、OAuth secret 或任何用户凭据。
-- 权限必须最小化并在 PR 中逐项解释；签名不代表代码或提示内容安全。
-- Install、Enable、Grant 和 Invoke 是不同阶段，模板不得暗示安装即授权。
+| Surface | Authority |
+| --- | --- |
+| Package identity | package family + catalog path + `PackageManifest::{packageType, source, id, version}` |
+| Payload integrity | `package::load_package` + `marketplace-package-v1` normalized digest |
+| Capability paths | `PackageManifest::capabilities` + payload scanner |
+| Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
+| Consumer metadata | bounded opaque JSON in `.marketplace/consumers/`, bound to the package digest |
+| Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
+| Revocation | append-only exact `(id, version, digest)` tombstone |
+| Distribution verification | `verify::verify_distribution` using TUF directly |
 
-## 当前边界
+`marketplace-tool` 没有任何产品源码依赖。它只依赖通用 crates，并在没有 consumer repository、
+consumer release 或 consumer trust pin 的情况下完成 validate、build 和 verify。
+
+## 开发与投稿
+
+仓库所有者在早期开发 Marketplace 工具、schema 和自有 package 时，可以本地验证后直接更新
+`main`；不要求为了个人开发创建 PR。第三方提交 package、Skill、Theme，或修改 publisher、撤销、
+trust root 等安全边界时，应使用 PR 和独立审查。
+
+## 当前状态
 
 | 能力 | 状态 |
 | --- | --- |
-| 可复制的 Skills-only starter | ✅ |
-| 首个 `chogng/code-review` Plugin | ✅ |
-| 可安装的 `chogng/plugin-starter` Skill + template asset | ✅ |
-| 可安装的 `chogng/aurora-theme` 声明式 Editor Extension | ✅ |
-| Zeta manifest、package digest、path 和 Skill frontmatter 验证 | ✅ |
-| namespace、版本目录与基础 submission policy | ✅ |
-| PR base-history immutable version 与 append-only revocation gate | ✅ |
-| 声明式 Editor Extension package path 与 manifest file 预检 | ✅ |
-| MCP/Connector/可执行 Editor Extension 的领域级运行时预检 | 尚未完成 |
-| deterministic ZIP、`publishers/chogng` delegation 和 TUF 签名 | ✅ |
-| 签名 discovery metadata 与安装时 exact ZIP 下载 | ✅ |
-| Zeta `RemotePluginMarketplace` 消费端验收 | ✅ |
-| Zeta consumer-first revision 与 bundled root 跨仓库门禁 | ✅ |
-| GitHub Pages HTTPS 发布 | 已接线，合入后自动部署 |
-| 撤销数据发布 | ✅ |
-| exact digest 自动撤销工具 | ✅ |
-| 恶意包撤销与 durable tombstone 生产演练 | 尚未完成（runbook/门禁已具备） |
+| Plugin、Skill、MCP、Language、Theme 独立 packaging | ✅ |
+| 按语言发现与签名语言索引 | ✅ |
+| 产品无关模板与 catalog schema | ✅ |
+| 可选 opaque consumer adapters | ✅ |
+| deterministic ZIP 和通用 normalized digest | ✅ |
+| publisher delegation、TUF metadata 与独立 verifier | ✅ |
+| immutable history 与 append-only revocation | ✅ |
+| GitHub Pages 静态发布 | ✅ 已接线 |
+| 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
+
+Authoring 见 [`docs/package-authoring.md`](docs/package-authoring.md)，发布与密钥职责见
+[`docs/publishing.md`](docs/publishing.md)。

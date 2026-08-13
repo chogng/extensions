@@ -1,7 +1,13 @@
+use std::collections::BTreeMap;
 use std::fs;
-use zeta_plugins::LocalPluginPackage;
+
+use tough::TargetName;
 
 use super::*;
+use crate::model::ExactPackageRef;
+use crate::model::PackageDigest;
+use crate::model::PackageManifest;
+use crate::package::PackageFileStats;
 
 #[test]
 fn http_delegation_alias_matches_the_tuf_encoded_metadata() {
@@ -9,55 +15,59 @@ fn http_delegation_alias_matches_the_tuf_encoded_metadata() {
     let metadata = root.path().join("metadata");
     fs::create_dir(&metadata).unwrap();
     let signed = br#"{"signed":"publisher"}"#;
-    fs::write(metadata.join("publishers%2Fchogng.json"), signed).unwrap();
+    fs::write(metadata.join("publishers%2Fexample.json"), signed).unwrap();
 
-    write_http_delegation_aliases(&metadata, &["chogng".into()]).unwrap();
+    write_http_delegation_aliases(&metadata, &["example".into()]).unwrap();
 
     assert_eq!(
-        fs::read(metadata.join("publishers/chogng.json")).unwrap(),
+        fs::read(metadata.join("publishers/example.json")).unwrap(),
         signed
     );
 }
 
 #[test]
-fn signed_catalog_metadata_carries_discovery_without_changing_v1_identity() {
-    let root = tempfile::TempDir::new().unwrap();
-    let package_root = root.path().join("package");
-    fs::create_dir_all(package_root.join(".zeta-plugin")).unwrap();
-    fs::create_dir_all(package_root.join("skills/review")).unwrap();
-    fs::write(package_root.join("skills/review/SKILL.md"), "# Review").unwrap();
-    fs::write(
-        package_root.join(".zeta-plugin/plugin.json"),
-        r#"{
-          "schemaVersion": 1,
-          "id": "chogng/review",
-          "version": "1.0.0",
-          "displayName": "Review",
-          "compatibility": {"zeta": ">=0.1.0"},
-          "contributions": {"skills": [{"id": "review", "path": "skills/review"}]}
-        }"#,
-    )
+fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
+    let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
+        "schemaVersion": 1,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "example/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}],
+        "consumers": {"some-host": {"metadataPath": ".marketplace/consumers/some-host.json"}}
+    }))
     .unwrap();
-    let package = LocalPluginPackage::load(&package_root).unwrap();
+    let package = ExactPackageRef {
+        id: manifest.id.clone(),
+        version: manifest.version.clone(),
+        digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
+    };
     let artifact = PackageArtifact {
-        package: zeta_plugins::InstalledPluginRef {
-            id: package.manifest().id.clone(),
-            version: package.manifest().version.clone(),
-            digest: package.package_digest().clone(),
+        package,
+        manifest,
+        stats: PackageFileStats {
+            file_count: 4,
+            total_bytes: 512,
         },
-        manifest: package.manifest().clone(),
-        stats: package.stats(),
-        path: root.path().join("review.zip"),
-        target_name: TargetName::new("plugins/chogng/review/1.0.0.zip").unwrap(),
+        consumer_metadata: BTreeMap::from([(
+            "some-host".to_owned(),
+            serde_json::json!({"arbitrary": true}),
+        )]),
+        path: std::path::PathBuf::from("review.zip"),
+        target_name: TargetName::new("packages/example/review/1.0.0.zip").unwrap(),
     };
 
-    let identity = plugin_identity_metadata(&artifact);
-    let catalog = plugin_catalog_metadata(&artifact);
+    let identity = package_identity_metadata(&artifact);
+    let catalog = package_catalog_metadata(&artifact);
 
     assert_eq!(identity["schemaVersion"], 1);
-    assert_eq!(identity["id"], "chogng/review");
+    assert_eq!(identity["id"], "example/review");
     assert!(identity.get("manifest").is_none());
     assert_eq!(catalog["manifest"]["displayName"], "Review");
-    assert_eq!(catalog["packageFileCount"], 2);
-    assert!(catalog["packageSizeBytes"].as_u64().unwrap() > 0);
+    assert_eq!(catalog["consumerMetadata"]["some-host"]["arbitrary"], true);
+    assert_eq!(catalog["packageFileCount"], 4);
+    assert_eq!(catalog["packageSizeBytes"], 512);
 }

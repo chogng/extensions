@@ -1,96 +1,89 @@
-# Contributing a Plugin
+# Contributing a package
 
-## 1. 从模板创建不可变版本
+## 1. 创建不可变版本
 
-将 Skills starter `templates/plugin` 或静态 Extension starter
-`templates/declarative-extension-plugin` 复制到：
-
-```text
-plugins/<publisher>/<plugin-name>/<version>/
-```
-
-例如：
+从匹配的 `templates/<family>` 开始，并将 payload 和 catalog 放入对应路径：
 
 ```text
-plugins/chogng/code-review/0.1.0/
+src/plugins/<package>/<version>/
+catalog/plugins/<package>/<version>.json
+
+src/skills/<package>/<version>/
+catalog/skills/<package>/<version>.json
+
+src/mcp/<package>/<version>/
+catalog/mcp/<package>/<version>.json
+
+src/languages/<package>/<version>/
+catalog/languages/<package>/<version>.json
+
+src/themes/<package>/<version>/
+catalog/themes/<package>/<version>.json
 ```
 
-不要覆盖旧版本目录。对已经发布的 Plugin 做任何内容改动，都必须创建新的 SemVer 目录。
+例如 `src/skills/code-review/1.0.0/` 对应 `catalog/skills/code-review/1.0.0.json`；其他 package
+family 使用相同的相对结构和各自的根目录。
+manifest 中的 publisher ID 仍用于签名和撤销，但不参与目录层级。已经发布的版本不得修改；内容
+变化必须创建新 SemVer。
 
-## 2. 修改 manifest
+## 2. 填写 catalog
 
-编辑 `.zeta-plugin/plugin.json`：
+通用 `catalog.json` 必须声明：
 
-- `id` 必须与 `<publisher>/<plugin-name>` 完全相同；
-- `version` 必须与版本目录名完全相同；
-- `displayName` 和 `description` 面向用户说明用途；
-- `compatibility.zeta` 使用明确的 SemVer requirement；
-- contribution ID 使用 lowercase kebab-case；
-- package path 使用相对根目录的 slash-separated path；
-- `permissions` 只声明实际需要的最小 capability。
+- `packageType`：`plugin`、`skill`、`mcp`、`language` 或 `theme`，并匹配物理 source root；
+- `source`：`official` 或 `thirdParty`，只标记来源，不创建对应的目录或替代 publisher；
+- 与目录一致的 `id` 和 `version`；
+- 面向用户的 `displayName`、`description` 和 `license`；
+- Plugin 至少声明一个 `connector` 或 `mcp`，并可附带 Skills；
+- Skill 和 MCP 各声明一个同类型 capability；Language 只声明 asset 和可选 executable；
+- Theme 只声明 asset；只有 `language` 声明 `languages[]`；
+- 每个 capability 的 lowercase kebab-case ID 和 package-relative path。
 
-Manifest 是 strict schema。不要添加未定义字段；展示扩展信息只能放到使用
-`<publisher>/<key>` 命名的 `metadata` 中。
+默认不要添加 `consumers`。只有某个产品确实需要额外 manifest 时，才声明该 consumer 的
+`metadataPath` 和可选 compatibility。Adapter 必须位于 `.marketplace/consumers/<consumer>.json`；
+Marketplace 只保证它是 bounded JSON object、纳入 package digest 并签名其内容，不解释产品语义。
 
-## 3. 编写 Skills
+## 3. 编写 capability
 
-每个 Skill 目录至少包含 `SKILL.md`。其 YAML frontmatter 中的 `name` 必须和 manifest 的 Skill
-contribution ID 一致：
+Skill 路径必须是包含 `SKILL.md` 的目录；frontmatter `name` 必须等于 capability ID，并带非空
+`description`。Skill 内的 `assets/` 是配套文件，不是独立 capability。Language 必须提供
+`language/package.json` 并将 `language/` 声明为 `asset`；如果
+`languages[].lsp` 为 true，还必须在 `server/` 下提供 executable capability。Theme 必须提供
+`theme/package.json` 并将 `theme/` 声明为 `asset`。MCP 定义支持 stdio command 或 HTTP endpoint；所有路径禁止
+绝对路径、`..`、反斜杠、symlink 和 hard link。Marketplace 只验证、签名和分发 LSP，不执行它。
 
-```yaml
----
-name: code-review
-description: Reviews code changes for correctness and maintainability. Use for PR or diff review.
----
-```
+语言索引由发行工具从 `language` 的 `languages[]` 聚合生成；不要手工复制同一个 package 到多个
+语言目录。
 
-正文应说明：何时使用、所需输入、执行步骤、成功结果和停止条件。只有真正需要复用时才增加
-`scripts/`、`references/` 或 `assets/`。
-
-## 4. 编写声明式 Extensions
-
-`declarativeExtensions[]` 的每个 path 都是包含 `package.json` 的静态 Extension 目录。外层 Plugin
-version、内层 Extension version 和提交目录 version 应一起更新。静态包不得加入 executable 或把
-`editorExtensions[]` 当成别名；若需要执行代码，必须走独立的可执行 Extension threat model。
-
-## 5. 解释权限
-
-PR 必须逐项解释所有非空权限：
-
-| Permission | 必须说明 |
-| --- | --- |
-| `workspace` | 为什么需要 read/write，以及会访问哪些内容 |
-| `network` | 每个 exact host 的用途和发送的数据 |
-| `process` | package 内 executable 的用途、输入和副作用 |
-
-禁止 wildcard network host、模糊的全目录权限和未由 contribution 使用的 process permission。
-不得把 secrets 写入 manifest、Skill、MCP definition、fixture 或日志。
-
-## 6. 本地验证
-
-从仓库根目录运行：
+## 4. 验证
 
 ```bash
 cargo fmt --all -- --check
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo run --locked -p marketplace-tool -- validate .
+```
+
+维护者直接更新 `main` 前必须完成这些检查。外部投稿还应运行：
+
+```bash
 cargo run --locked -p marketplace-tool -- check-history . origin/main
 ```
 
-Validator 直接复用 pinned Zeta revision 中的 `LocalPluginPackage`、normalized digest 和
-`zeta-skills` frontmatter authority，不维护第二套 manifest parser。
+## 5. 何时使用 PR
 
-维护者可以在不发布的临时目录中执行完整发行验收；命令和密钥边界见
-[`docs/publishing.md`](docs/publishing.md)。投稿者不需要也不应获得任何 Marketplace signing key。
+| Change | Workflow |
+| --- | --- |
+| 仓库所有者开发 engine/schema/tool | 验证后可直接更新 `main` |
+| 仓库所有者维护早期自有 package | 验证后可直接更新 `main` |
+| 第三方 package、Skill、Theme | PR + 自动校验 + capability 审查 |
+| publisher policy、revocation、trust root | PR 或等价的独立安全审阅 |
 
-## 7. 提交 PR
-
-推荐标题：
+外部投稿标题建议：
 
 ```text
-plugin(chogng/code-review): publish 0.1.0
+package(example/code-review): publish 1.0.0
 ```
 
-PR 中必须列出 contribution、permissions、network/process 行为、验证结果和版本不可变性声明。
-审核通过不等于自动授予用户权限；Zeta 仍在安装后单独执行 Enable、Grant 和 Invoke 控制。
+PR 应列出 capabilities、任何 executable/network side effect、consumer adapters、验证结果与版本
+不可变性声明。Marketplace 签名只证明来源和内容完整性，不代表 consumer 自动授予运行权限。

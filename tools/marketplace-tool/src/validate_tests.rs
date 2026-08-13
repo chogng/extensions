@@ -1,25 +1,56 @@
-use std::path::PathBuf;
-
-use zeta_plugins::PluginId;
-use zeta_plugins::PluginVersion;
-
-use super::validate_plugin;
-
-fn template_root() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../templates/plugin")
-}
+use super::validate_repository;
+use crate::model::PackageType;
 
 #[test]
-fn canonical_template_passes_real_zeta_validation() {
-    validate_plugin(&template_root(), None).expect("canonical template should validate");
-}
+fn canonical_repository_passes_without_linking_a_consumer() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
 
-#[test]
-fn submission_directory_identity_must_match_manifest() {
-    let expected_id = PluginId::new("chogng/different-plugin").expect("valid expected ID");
-    let expected_version = PluginVersion::new("0.1.0").expect("valid expected version");
-    let error = validate_plugin(&template_root(), Some((&expected_id, &expected_version)))
-        .expect_err("mismatched directory identity should fail");
+    let submissions = validate_repository(&root).unwrap();
 
-    assert!(error.contains("does not match directory identity"));
+    assert_eq!(submissions.len(), 5);
+    assert!(
+        submissions
+            .iter()
+            .all(|submission| submission.manifest.id.publisher() == "marketplace")
+    );
+    assert!(
+        submissions
+            .iter()
+            .all(|submission| submission.manifest.source.to_string() == "official")
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.package_type == PackageType::Plugin)
+            .count(),
+        0
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.package_type == PackageType::Skill)
+            .count(),
+        2
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.package_type == PackageType::Mcp)
+            .count(),
+        0
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.package_type == PackageType::Language)
+            .count(),
+        2
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.package_type == PackageType::Theme)
+            .count(),
+        1
+    );
 }

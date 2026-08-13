@@ -1,0 +1,20 @@
+{
+  "colors": {
+    "background": "#111827",
+    "foreground": "#E5E7EB",
+    "cursor": "#93C5FD",
+    "selection": "#374151"
+  },
+  "syntax": {
+    "comment": {
+      "foreground": "#6B7280",
+      "fontStyle": "italic"
+    },
+    "keyword": {
+      "foreground": "#C084FC"
+    },
+    "string": {
+      "foreground": "#86EFAC"
+    }
+  }
+}

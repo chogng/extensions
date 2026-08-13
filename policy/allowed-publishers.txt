@@ -1,3 +1,4 @@
 # One lowercase publisher namespace per line.
-# MVP remains first-party until signing, update, and revocation drills are stable.
-chogng
+# Current first-party packages are published by the Marketplace authority. The source field in each catalog manifest
+# separately records whether a package is official or third-party.
+marketplace

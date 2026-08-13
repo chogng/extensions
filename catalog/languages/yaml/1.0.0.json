@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/yaml",
+  "version": "1.0.0",
+  "displayName": "YAML Language Support",
+  "description": "YAML language metadata, snippets, and a bundled language server.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "yaml",
+      "displayName": "YAML",
+      "aliases": ["yaml", "yml"],
+      "fileExtensions": [".yaml", ".yml"],
+      "lsp": true
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    },
+    {
+      "kind": "executable",
+      "id": "yaml-language-server",
+      "path": "server/yaml-language-server"
+    }
+  ]
+}

@@ -22,6 +22,8 @@ use tough::schema::RoleType;
 use tough::schema::Root;
 use tough::schema::Target;
 
+use crate::language_index::LANGUAGE_INDEX_TARGET;
+use crate::language_index::write_language_index;
 use crate::package::PackageArtifact;
 use crate::package::write_package;
 use crate::validate::validate_repository;
@@ -30,7 +32,7 @@ const ROOT_KEY: &str = "root.pk8";
 const TARGETS_KEY: &str = "targets.pk8";
 const SNAPSHOT_KEY: &str = "snapshot.pk8";
 const TIMESTAMP_KEY: &str = "timestamp.pk8";
-const PUBLISHER_KEY: &str = "publisher-chogng.pk8";
+const PUBLISHER_KEY: &str = "publisher.pk8";
 const KEY_FILES: [&str; 5] = [
     ROOT_KEY,
     TARGETS_KEY,
@@ -61,7 +63,7 @@ pub(crate) fn initialize_keys(key_root: &Path, trusted_root: &Path) -> Result<()
     fs::create_dir_all(parent)
         .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
     runtime()?.block_on(write_trusted_root(key_root, trusted_root))?;
-    println!("initialized separate root, targets, snapshot, timestamp, and chogng publisher keys");
+    println!("initialized separate root, targets, snapshot, timestamp, and publisher keys");
     Ok(())
 }
 
@@ -76,7 +78,7 @@ pub(crate) fn build_distribution(
         .ok_or_else(|| "metadata version must be greater than zero".to_owned())?;
     let submissions = validate_repository(repository_root)?;
     if submissions.is_empty() {
-        return Err("the distribution must contain at least one Plugin".into());
+        return Err("the distribution must contain at least one package".into());
     }
     require_signing_material(key_root, trusted_root)?;
     let parent = output_parent(output_root)?;
@@ -92,6 +94,7 @@ pub(crate) fn build_distribution(
     for submission in &submissions {
         artifacts.push(write_package(submission, &targets_root)?);
     }
+    write_language_index(&submissions, &targets_root)?;
     write_revocations(repository_root, &targets_root)?;
     runtime()?.block_on(sign_distribution(
         key_root,
@@ -112,7 +115,7 @@ pub(crate) fn build_distribution(
         )
     })?;
     println!(
-        "built metadata version {metadata_version} with {} signed Plugin target(s)",
+        "built metadata version {metadata_version} with {} signed package target(s)",
         artifacts.len()
     );
     Ok(())
@@ -231,7 +234,15 @@ async fn sign_distribution(
     let snapshot_keys = key_source(key_root.join(SNAPSHOT_KEY));
     let timestamp_keys = key_source(key_root.join(TIMESTAMP_KEY));
     let publisher_keys = key_source(key_root.join(PUBLISHER_KEY));
-    let revocations_name = TargetName::new("zeta/revocations.json")
+    let language_index_name = TargetName::new(LANGUAGE_INDEX_TARGET)
+        .map_err(|error| format!("invalid language index target name: {error}"))?;
+    let language_index_path = distribution_root
+        .join("targets")
+        .join(language_index_name.raw());
+    let language_index_target = Target::from_path(&language_index_path)
+        .await
+        .map_err(|error| format!("language index target cannot be described: {error}"))?;
+    let revocations_name = TargetName::new("marketplace/revocations.json")
         .map_err(|error| format!("invalid revocations target name: {error}"))?;
     let revocations_path = distribution_root
         .join("targets")
@@ -251,25 +262,18 @@ async fn sign_distribution(
         .snapshot_expires(snapshot_expires)
         .timestamp_version(version)
         .timestamp_expires(timestamp_expires)
+        .add_target(language_index_name, language_index_target)
+        .map_err(|error| format!("language index target cannot be added: {error}"))?
         .add_target(revocations_name, revocations_target)
         .map_err(|error| format!("revocations target cannot be added: {error}"))?;
 
     let mut by_publisher = BTreeMap::<String, Vec<&PackageArtifact>>::new();
     for artifact in artifacts {
-        let publisher = artifact
-            .package
-            .id
-            .as_str()
-            .split_once('/')
-            .map(|(publisher, _)| publisher)
-            .ok_or_else(|| format!("invalid Plugin ID {}", artifact.package.id))?;
+        let publisher = artifact.package.id.publisher();
         by_publisher
             .entry(publisher.to_owned())
             .or_default()
             .push(artifact);
-    }
-    if by_publisher.keys().any(|publisher| publisher != "chogng") {
-        return Err("a publisher signing key is not configured for this namespace".into());
     }
     let publishers = by_publisher.keys().cloned().collect::<Vec<_>>();
     for publisher in by_publisher.keys() {
@@ -278,7 +282,7 @@ async fn sign_distribution(
                 &format!("publishers/{publisher}"),
                 &publisher_keys,
                 PathSet::Paths(vec![
-                    PathPattern::new(format!("plugins/{publisher}/*"))
+                    PathPattern::new(format!("packages/{publisher}/*"))
                         .map_err(|error| format!("publisher target path is invalid: {error}"))?,
                 ]),
                 true,
@@ -306,12 +310,14 @@ async fn sign_distribution(
             let mut target = Target::from_path(&artifact.path).await.map_err(|error| {
                 format!("{} cannot be described: {error}", artifact.path.display())
             })?;
-            target
-                .custom
-                .insert("zetaPlugin".into(), plugin_identity_metadata(artifact));
-            target
-                .custom
-                .insert("zetaCatalog".into(), plugin_catalog_metadata(artifact));
+            target.custom.insert(
+                "marketplacePackage".into(),
+                package_identity_metadata(artifact),
+            );
+            target.custom.insert(
+                "marketplaceCatalog".into(),
+                package_catalog_metadata(artifact),
+            );
             editor
                 .add_target(artifact.target_name.clone(), target)
                 .map_err(|error| {
@@ -345,7 +351,7 @@ async fn sign_distribution(
     Ok(())
 }
 
-fn plugin_identity_metadata(artifact: &PackageArtifact) -> serde_json::Value {
+fn package_identity_metadata(artifact: &PackageArtifact) -> serde_json::Value {
     serde_json::json!({
         "schemaVersion": 1,
         "id": artifact.package.id,
@@ -354,10 +360,11 @@ fn plugin_identity_metadata(artifact: &PackageArtifact) -> serde_json::Value {
     })
 }
 
-fn plugin_catalog_metadata(artifact: &PackageArtifact) -> serde_json::Value {
+fn package_catalog_metadata(artifact: &PackageArtifact) -> serde_json::Value {
     serde_json::json!({
         "schemaVersion": 1,
         "manifest": artifact.manifest,
+        "consumerMetadata": artifact.consumer_metadata,
         "packageFileCount": artifact.stats.file_count,
         "packageSizeBytes": artifact.stats.total_bytes,
     })
@@ -389,7 +396,7 @@ fn write_revocations(repository_root: &Path, targets_root: &Path) -> Result<(), 
     let bytes = fs::read(&source)
         .map_err(|error| format!("{} cannot be read: {error}", source.display()))?;
     crate::revocation::parse_revocations(&bytes)?;
-    let destination = targets_root.join("zeta/revocations.json");
+    let destination = targets_root.join("marketplace/revocations.json");
     let parent = destination
         .parent()
         .ok_or_else(|| "revocations target has no parent directory".to_owned())?;

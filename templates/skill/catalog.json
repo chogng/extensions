@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "example/example-plugin",
+  "version": "0.1.0",
+  "displayName": "Example Plugin",
+  "description": "A minimal independently installable Skill package.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "example-workflow",
+      "path": "skill"
+    }
+  ]
+}

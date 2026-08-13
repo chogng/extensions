@@ -1,0 +1,71 @@
+# Package authoring contract
+
+Marketplace packages are product-independent, immutable payloads paired with signed catalog
+metadata. Choose the package family before authoring:
+
+| Family | Source root | Purpose |
+| --- | --- | --- |
+| Plugin | `src/plugins/` | Complete product integration such as GitHub or Linear |
+| Skill | `src/skills/` | One independently installable workflow |
+| MCP | `src/mcp/` | One local or remote MCP integration |
+| Language | `src/languages/` | Grammar, snippets, metadata, and optional LSP |
+| Theme | `src/themes/` | Static color theme assets |
+
+Each payload at `src/<family>/<package>/<version>/` has one matching catalog record at
+`catalog/<family>/<package>/<version>.json`. Start from the matching directory below `templates/`.
+
+## Family rules
+
+Plugin catalogs use `"packageType": "plugin"`. A Plugin must declare a `connector` or `mcp`
+capability and may bundle Skills. A Skill-only workflow is not a Plugin.
+
+Skill catalogs use `"packageType": "skill"` and declare exactly one `skill` capability at `skill/`:
+
+```text
+skill/SKILL.md
+```
+
+MCP catalogs use `"packageType": "mcp"` and declare exactly one `mcp` capability at
+`mcp/package.json`. The definition may use an HTTP endpoint:
+
+```json
+{"schemaVersion": 1, "transport": "http", "url": "https://example.com/mcp"}
+```
+
+Or a packaged stdio executable:
+
+```json
+{"schemaVersion": 1, "transport": "stdio", "command": "server/example", "args": []}
+```
+
+Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
+expose `language/` as an `asset`. If any language has `"lsp": true`, the package must expose an
+executable below `server/`.
+
+Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
+include `theme/package.json` and every declared theme JSON file.
+
+## Catalog fields
+
+Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`, `displayName`,
+`description`, `license`, and at least one capability. Only Language packages declare `languages[]`.
+Optional consumer metadata is referenced through `consumers` and stored at
+`.marketplace/consumers/<consumer>.json`.
+
+Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
+contain absolute paths, `..`, backslashes, symlinks, or hard links.
+
+## Publishing behavior
+
+The publisher validates and signs package bytes but does not install packages, execute MCP or LSP
+servers, grant permissions, or interpret consumer metadata. Language discovery is generated from
+signed `language` catalog records at `marketplace/languages/index.json`.
+
+Run:
+
+```bash
+cargo fmt --all -- --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo run --locked -p marketplace-tool -- validate .
+```

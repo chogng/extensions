@@ -1,0 +1,26 @@
+{
+  "name": "example-language",
+  "displayName": "Example",
+  "contributes": {
+    "languages": [
+      {
+        "id": "example",
+        "aliases": ["Example"],
+        "extensions": [".example"]
+      }
+    ],
+    "grammars": [
+      {
+        "language": "example",
+        "scopeName": "source.example",
+        "path": "./syntaxes/example.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "example",
+        "path": "./snippets/example.json"
+      }
+    ]
+  }
+}

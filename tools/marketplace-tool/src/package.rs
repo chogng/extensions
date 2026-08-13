@@ -1,44 +1,153 @@
+use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::fs;
+use std::fs::File;
+use std::fs::Metadata;
+use std::io::Read;
 use std::io::Write;
 use std::path::Path;
 use std::path::PathBuf;
 
+use serde::Deserialize;
+use sha2::Digest;
+use sha2::Sha256;
 use tough::TargetName;
-use zeta_plugins::InstalledPluginRef;
-use zeta_plugins::LocalPluginPackage;
-use zeta_plugins::PackageFileStats;
-use zeta_plugins::PluginManifest;
 use zip::CompressionMethod;
 use zip::DateTime;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use crate::model::CapabilityKind;
+use crate::model::ConsumerMetadata;
+use crate::model::ExactPackageRef;
+use crate::model::PackageDigest;
+use crate::model::PackageManifest;
+use crate::model::PackagePath;
+use crate::model::PackageType;
 use crate::validate::Submission;
+
+const MAX_PACKAGE_FILES: u64 = 10_000;
+const MAX_PACKAGE_FILE_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_PACKAGE_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_CONSUMER_METADATA_BYTES: u64 = 1024 * 1024;
+const PACKAGE_DIGEST_DOMAIN: &[u8] = b"marketplace-package-v1\0";
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct PackageFileStats {
+    pub(crate) file_count: u64,
+    pub(crate) total_bytes: u64,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct PackageSnapshot {
+    pub(crate) digest: PackageDigest,
+    pub(crate) stats: PackageFileStats,
+    pub(crate) consumer_metadata: ConsumerMetadata,
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct PackageArtifact {
-    pub(crate) package: InstalledPluginRef,
-    pub(crate) manifest: PluginManifest,
+    pub(crate) package: ExactPackageRef,
+    pub(crate) manifest: PackageManifest,
     pub(crate) stats: PackageFileStats,
+    pub(crate) consumer_metadata: ConsumerMetadata,
     pub(crate) path: PathBuf,
     pub(crate) target_name: TargetName,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ScannedEntryKind {
+    Directory,
+    File,
+}
+
+struct ScannedPackage {
+    digest: PackageDigest,
+    entries: BTreeMap<PackagePath, ScannedEntryKind>,
+    stats: PackageFileStats,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ThemePackageManifest {
+    schema_version: u32,
+    themes: Vec<ThemeDeclaration>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ThemeDeclaration {
+    id: String,
+    display_name: String,
+    appearance: ThemeAppearance,
+    path: PackagePath,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+enum ThemeAppearance {
+    Dark,
+    Light,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "transport", rename_all = "camelCase", deny_unknown_fields)]
+enum McpPackageManifest {
+    Stdio {
+        #[serde(rename = "schemaVersion")]
+        schema_version: u32,
+        command: PackagePath,
+        #[serde(default)]
+        args: Vec<String>,
+    },
+    Http {
+        #[serde(rename = "schemaVersion")]
+        schema_version: u32,
+        url: String,
+    },
+}
+
+pub(crate) fn load_package(
+    root: &Path,
+    manifest: &PackageManifest,
+) -> Result<PackageSnapshot, String> {
+    let root = validate_root(root)?;
+    let scanned = scan_and_digest(&root)?;
+    require_entry(
+        &scanned.entries,
+        &PackagePath::new("README.md")?,
+        ScannedEntryKind::File,
+        "README.md",
+    )?;
+    require_entry(
+        &scanned.entries,
+        &PackagePath::new("LICENSE")?,
+        ScannedEntryKind::File,
+        "LICENSE",
+    )?;
+    validate_capabilities(&root, manifest, &scanned.entries)?;
+    validate_package_layout(&root, manifest, &scanned.entries)?;
+    let consumer_metadata = read_consumer_metadata(&root, manifest, &scanned.entries)?;
+    Ok(PackageSnapshot {
+        digest: scanned.digest,
+        stats: scanned.stats,
+        consumer_metadata,
+    })
 }
 
 pub(crate) fn write_package(
     submission: &Submission,
     targets_root: &Path,
 ) -> Result<PackageArtifact, String> {
-    let package = LocalPluginPackage::load(&submission.root)
-        .map_err(|error| format!("{}: {error}", submission.root.display()))?;
-    let package_ref = InstalledPluginRef {
-        id: package.manifest().id.clone(),
-        version: package.manifest().version.clone(),
-        digest: package.package_digest().clone(),
+    let snapshot = load_package(&submission.root, &submission.manifest)?;
+    let package = ExactPackageRef {
+        id: submission.manifest.id.clone(),
+        version: submission.manifest.version.clone(),
+        digest: snapshot.digest,
     };
     let target_name = TargetName::new(format!(
-        "plugins/{}/{}.zip",
-        submission.id.as_str(),
-        submission.version
+        "packages/{}/{}.zip",
+        submission.manifest.id, submission.manifest.version
     ))
     .map_err(|error| error.to_string())?;
     let destination = targets_root.join(target_name.raw());
@@ -50,26 +159,35 @@ pub(crate) fn write_package(
     write_deterministic_archive(&submission.root, &destination)?;
 
     Ok(PackageArtifact {
-        package: package_ref,
-        manifest: package.manifest().clone(),
-        stats: package.stats(),
+        package,
+        manifest: submission.manifest.clone(),
+        stats: snapshot.stats,
+        consumer_metadata: snapshot.consumer_metadata,
         path: destination,
         target_name,
     })
 }
 
-fn write_deterministic_archive(source: &Path, destination: &Path) -> Result<(), String> {
+pub(crate) fn write_deterministic_archive(source: &Path, destination: &Path) -> Result<(), String> {
     let files = regular_files(source)?;
     let output = fs::File::create(destination)
         .map_err(|error| format!("{} cannot be created: {error}", destination.display()))?;
     let mut archive = ZipWriter::new(output);
-    let options = SimpleFileOptions::default()
-        .compression_method(CompressionMethod::Deflated)
-        .compression_level(Some(9))
-        .last_modified_time(DateTime::default())
-        .unix_permissions(0o644);
 
     for path in files {
+        let metadata = fs::symlink_metadata(&path)
+            .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(format!(
+                "{} changed during archive creation",
+                path.display()
+            ));
+        }
+        let options = SimpleFileOptions::default()
+            .compression_method(CompressionMethod::Deflated)
+            .compression_level(Some(9))
+            .last_modified_time(DateTime::default())
+            .unix_permissions(archive_file_permissions(&metadata));
         let relative = path
             .strip_prefix(source)
             .map_err(|_| format!("{} is outside the package root", path.display()))?;
@@ -93,6 +211,507 @@ fn write_deterministic_archive(source: &Path, destination: &Path) -> Result<(), 
     Ok(())
 }
 
+#[cfg(unix)]
+fn archive_file_permissions(metadata: &Metadata) -> u32 {
+    use std::os::unix::fs::PermissionsExt;
+
+    if metadata.permissions().mode() & 0o111 != 0 {
+        0o755
+    } else {
+        0o644
+    }
+}
+
+#[cfg(not(unix))]
+fn archive_file_permissions(_: &Metadata) -> u32 {
+    0o644
+}
+
+fn validate_root(root: &Path) -> Result<PathBuf, String> {
+    let metadata = fs::symlink_metadata(root)
+        .map_err(|error| format!("{} cannot be inspected: {error}", root.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err(format!("{} must be a real directory", root.display()));
+    }
+    root.canonicalize()
+        .map_err(|error| format!("{} cannot be canonicalized: {error}", root.display()))
+}
+
+fn scan_and_digest(root: &Path) -> Result<ScannedPackage, String> {
+    let mut entries = BTreeMap::new();
+    let mut files = Vec::new();
+    walk_directory(root, root, &mut entries, &mut files)?;
+    files.sort_by(|left, right| left.0.cmp(&right.0));
+
+    let mut hasher = Sha256::new();
+    hasher.update(PACKAGE_DIGEST_DOMAIN);
+    let mut total_bytes = 0_u64;
+    for (relative, absolute, expected_metadata) in &files {
+        total_bytes = total_bytes
+            .checked_add(expected_metadata.len())
+            .ok_or_else(|| "package total size overflowed".to_owned())?;
+        if total_bytes > MAX_PACKAGE_TOTAL_BYTES {
+            return Err("package exceeds the 256 MiB total size limit".into());
+        }
+        update_length(&mut hasher, relative.as_str().len() as u64);
+        hasher.update(relative.as_str().as_bytes());
+        update_length(&mut hasher, expected_metadata.len());
+        hash_file(&mut hasher, absolute, relative, expected_metadata)?;
+    }
+    Ok(ScannedPackage {
+        digest: PackageDigest::from_hex(hasher.finalize()),
+        entries,
+        stats: PackageFileStats {
+            file_count: files.len() as u64,
+            total_bytes,
+        },
+    })
+}
+
+fn walk_directory(
+    root: &Path,
+    directory: &Path,
+    entries: &mut BTreeMap<PackagePath, ScannedEntryKind>,
+    files: &mut Vec<(PackagePath, PathBuf, Metadata)>,
+) -> Result<(), String> {
+    let mut children = fs::read_dir(directory)
+        .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?;
+    children.sort_by_key(std::fs::DirEntry::file_name);
+    for child in children {
+        let absolute = child.path();
+        let relative_path = absolute
+            .strip_prefix(root)
+            .map_err(|_| "package entry escaped its root".to_owned())?;
+        let relative = PackagePath::new(
+            relative_path
+                .to_str()
+                .ok_or_else(|| "package path is not portable UTF-8".to_owned())?
+                .replace('\\', "/"),
+        )?;
+        let metadata = fs::symlink_metadata(&absolute)
+            .map_err(|error| format!("{} cannot be inspected: {error}", absolute.display()))?;
+        if metadata.file_type().is_symlink() {
+            return Err(format!("package path '{relative}' is a symbolic link"));
+        }
+        if metadata.is_dir() {
+            entries.insert(relative, ScannedEntryKind::Directory);
+            walk_directory(root, &absolute, entries, files)?;
+            continue;
+        }
+        if !metadata.is_file() || regular_file_has_multiple_links(&metadata) {
+            return Err(format!(
+                "package path '{relative}' is not an independent regular file"
+            ));
+        }
+        if metadata.len() > MAX_PACKAGE_FILE_BYTES {
+            return Err(format!("package path '{relative}' exceeds 16 MiB"));
+        }
+        if files.len() as u64 >= MAX_PACKAGE_FILES {
+            return Err("package exceeds the 10000-file limit".into());
+        }
+        entries.insert(relative.clone(), ScannedEntryKind::File);
+        files.push((relative, absolute, metadata));
+    }
+    Ok(())
+}
+
+fn validate_capabilities(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    for capability in &manifest.capabilities {
+        match capability.kind {
+            CapabilityKind::Skill => {
+                require_entry(
+                    entries,
+                    &capability.path,
+                    ScannedEntryKind::Directory,
+                    "Skill",
+                )?;
+                let skill_manifest = PackagePath::new(format!("{}/SKILL.md", capability.path))?;
+                require_entry(entries, &skill_manifest, ScannedEntryKind::File, "SKILL.md")?;
+                validate_skill_manifest(&root.join(skill_manifest.as_str()), &capability.id)?;
+            }
+            CapabilityKind::Mcp => {
+                require_entry(
+                    entries,
+                    &capability.path,
+                    ScannedEntryKind::File,
+                    "MCP definition",
+                )?;
+                validate_mcp_manifest(root, &capability.path, entries)?;
+            }
+            CapabilityKind::Executable => {
+                require_entry(
+                    entries,
+                    &capability.path,
+                    ScannedEntryKind::File,
+                    "executable",
+                )?;
+                validate_executable_mode(&root.join(capability.path.as_str()), &capability.path)?;
+            }
+            CapabilityKind::Connector => {
+                require_entry(
+                    entries,
+                    &capability.path,
+                    ScannedEntryKind::File,
+                    "connector definition",
+                )?;
+                require_json_object(&root.join(capability.path.as_str()), "connector definition")?;
+            }
+            CapabilityKind::Asset => {
+                if !entries.contains_key(&capability.path) {
+                    return Err(format!(
+                        "capability path '{}' does not exist",
+                        capability.path
+                    ));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn validate_executable_mode(path: &Path, relative: &PackagePath) -> Result<(), String> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let metadata = fs::metadata(path)
+        .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
+    if metadata.permissions().mode() & 0o111 == 0 {
+        return Err(format!(
+            "executable capability path '{relative}' must have an executable mode"
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn validate_executable_mode(_: &Path, _: &PackagePath) -> Result<(), String> {
+    Ok(())
+}
+
+fn validate_package_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    match manifest.package_type {
+        PackageType::Plugin => Ok(()),
+        PackageType::Skill => validate_skill_package_layout(manifest),
+        PackageType::Mcp => validate_mcp_package_layout(manifest),
+        PackageType::Language => validate_language_layout(root, manifest, entries),
+        PackageType::Theme => validate_theme_layout(root, manifest, entries),
+    }
+}
+
+fn validate_skill_package_layout(manifest: &PackageManifest) -> Result<(), String> {
+    if manifest.capabilities[0].path != PackagePath::new("skill")? {
+        return Err("skill packages must expose the skill/ directory".into());
+    }
+    Ok(())
+}
+
+fn validate_mcp_package_layout(manifest: &PackageManifest) -> Result<(), String> {
+    if manifest.capabilities[0].path != PackagePath::new("mcp/package.json")? {
+        return Err("mcp packages must expose mcp/package.json".into());
+    }
+    Ok(())
+}
+
+fn validate_language_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    validate_asset_package_layout(root, manifest, entries, "language", "language")?;
+    if manifest.languages.iter().any(|language| language.lsp)
+        && !manifest.capabilities.iter().any(|capability| {
+            capability.kind == CapabilityKind::Executable
+                && capability.path.as_str().starts_with("server/")
+        })
+    {
+        return Err(
+            "language packages with lsp languages must expose an executable below server/".into(),
+        );
+    }
+    Ok(())
+}
+
+fn validate_mcp_manifest(
+    root: &Path,
+    manifest_path: &PackagePath,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    let path = root.join(manifest_path.as_str());
+    let manifest: McpPackageManifest = serde_json::from_slice(
+        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("MCP definition is invalid: {error}"))?;
+    match manifest {
+        McpPackageManifest::Stdio {
+            schema_version,
+            command,
+            args,
+        } => {
+            if schema_version != 1 {
+                return Err("MCP definition schemaVersion must be 1".into());
+            }
+            if args.len() > 64 || args.iter().any(|argument| argument.len() > 4096) {
+                return Err("MCP stdio args are too large".into());
+            }
+            require_entry(entries, &command, ScannedEntryKind::File, "MCP command")?;
+            validate_executable_mode(&root.join(command.as_str()), &command)
+        }
+        McpPackageManifest::Http {
+            schema_version,
+            url,
+        } => {
+            if schema_version != 1 {
+                return Err("MCP definition schemaVersion must be 1".into());
+            }
+            if url.len() > 4096 || !(url.starts_with("https://") || url.starts_with("http://")) {
+                return Err("MCP HTTP url must be an http or https URL".into());
+            }
+            Ok(())
+        }
+    }
+}
+
+fn validate_theme_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    validate_asset_package_layout(root, manifest, entries, "theme", "theme")?;
+    validate_theme_manifest(root, entries)
+}
+
+fn validate_theme_manifest(
+    root: &Path,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    let path = root.join("theme/package.json");
+    let theme_manifest: ThemePackageManifest = serde_json::from_slice(
+        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("theme package.json is invalid: {error}"))?;
+    if theme_manifest.schema_version != 1 {
+        return Err("theme package.json schemaVersion must be 1".into());
+    }
+    if theme_manifest.themes.is_empty() {
+        return Err("theme package.json must declare at least one theme".into());
+    }
+    let mut ids = BTreeSet::new();
+    let mut paths = BTreeSet::new();
+    for theme in theme_manifest.themes {
+        if theme.id.trim().is_empty() || theme.display_name.trim().is_empty() {
+            return Err("theme id and displayName must not be empty".into());
+        }
+        if !ids.insert(theme.id.clone()) {
+            return Err(format!("theme '{}' is duplicated", theme.id));
+        }
+        if !paths.insert(theme.path.clone()) {
+            return Err(format!("theme path '{}' is reused", theme.path));
+        }
+        if !theme.path.as_str().starts_with("themes/") {
+            return Err(format!(
+                "theme '{}' path must be below theme/themes/",
+                theme.id
+            ));
+        }
+        let payload_path = PackagePath::new(format!("theme/{}", theme.path))?;
+        require_entry(entries, &payload_path, ScannedEntryKind::File, "theme file")?;
+        require_json_object(&root.join(payload_path.as_str()), "theme file")?;
+        match theme.appearance {
+            ThemeAppearance::Dark | ThemeAppearance::Light => {}
+        }
+    }
+    Ok(())
+}
+
+fn validate_asset_package_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    asset_directory: &str,
+    label: &str,
+) -> Result<(), String> {
+    let asset_root = PackagePath::new(asset_directory)?;
+    require_entry(
+        entries,
+        &asset_root,
+        ScannedEntryKind::Directory,
+        &format!("{label} assets"),
+    )?;
+    let asset_manifest = PackagePath::new(format!("{asset_directory}/package.json"))?;
+    require_entry(
+        entries,
+        &asset_manifest,
+        ScannedEntryKind::File,
+        &format!("{label} package.json"),
+    )?;
+    require_json_object(
+        &root.join(asset_manifest.as_str()),
+        &format!("{label} package.json"),
+    )?;
+    if !manifest
+        .capabilities
+        .iter()
+        .any(|capability| capability.kind == CapabilityKind::Asset && capability.path == asset_root)
+    {
+        return Err(format!(
+            "{} packages must expose the {asset_directory}/ directory as an asset capability",
+            manifest.package_type
+        ));
+    }
+    Ok(())
+}
+
+fn read_consumer_metadata(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<ConsumerMetadata, String> {
+    let mut metadata = BTreeMap::new();
+    let mut paths = BTreeSet::new();
+    for (consumer, declaration) in &manifest.consumers {
+        require_entry(
+            entries,
+            &declaration.metadata_path,
+            ScannedEntryKind::File,
+            "consumer metadata",
+        )?;
+        if !paths.insert(&declaration.metadata_path) {
+            return Err(format!(
+                "consumer metadata path '{}' is reused",
+                declaration.metadata_path
+            ));
+        }
+        let path = root.join(declaration.metadata_path.as_str());
+        let file_metadata = fs::metadata(&path)
+            .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
+        if file_metadata.len() > MAX_CONSUMER_METADATA_BYTES {
+            return Err(format!("consumer '{consumer}' metadata exceeds 1 MiB"));
+        }
+        let value: serde_json::Value = serde_json::from_slice(
+            &fs::read(&path)
+                .map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+        )
+        .map_err(|error| format!("consumer '{consumer}' metadata is invalid JSON: {error}"))?;
+        if !value.is_object() {
+            return Err(format!(
+                "consumer '{consumer}' metadata must be a JSON object"
+            ));
+        }
+        metadata.insert(consumer.clone(), value);
+    }
+    Ok(metadata)
+}
+
+fn validate_skill_manifest(path: &Path, expected_name: &str) -> Result<(), String> {
+    let contents = fs::read_to_string(path)
+        .map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
+    let mut lines = contents.lines();
+    if lines.next() != Some("---") {
+        return Err(format!(
+            "{} must start with YAML frontmatter",
+            path.display()
+        ));
+    }
+    let frontmatter = lines
+        .by_ref()
+        .take_while(|line| *line != "---")
+        .collect::<Vec<_>>();
+    if !contents.lines().skip(1).any(|line| line == "---") {
+        return Err(format!(
+            "{} has unterminated YAML frontmatter",
+            path.display()
+        ));
+    }
+    let name = frontmatter
+        .iter()
+        .find_map(|line| line.strip_prefix("name:").map(str::trim));
+    let description = frontmatter
+        .iter()
+        .find_map(|line| line.strip_prefix("description:").map(str::trim));
+    if name != Some(expected_name) || description.is_none_or(str::is_empty) {
+        return Err(format!(
+            "{} frontmatter must declare matching name and non-empty description",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn require_json_object(path: &Path, label: &str) -> Result<(), String> {
+    let value: serde_json::Value = serde_json::from_slice(
+        &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("{label} is invalid JSON: {error}"))?;
+    if !value.is_object() {
+        return Err(format!("{label} must be a JSON object"));
+    }
+    Ok(())
+}
+
+fn require_entry(
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    path: &PackagePath,
+    expected: ScannedEntryKind,
+    label: &str,
+) -> Result<(), String> {
+    if entries.get(path) != Some(&expected) {
+        return Err(format!(
+            "{label} path '{path}' does not exist with the required file type"
+        ));
+    }
+    Ok(())
+}
+
+fn hash_file(
+    hasher: &mut Sha256,
+    absolute: &Path,
+    relative: &PackagePath,
+    expected_metadata: &Metadata,
+) -> Result<(), String> {
+    let mut file = File::open(absolute)
+        .map_err(|error| format!("package path '{relative}' cannot be read: {error}"))?;
+    let mut bytes_read = 0_u64;
+    let mut buffer = [0_u8; 64 * 1024];
+    loop {
+        let count = file
+            .read(&mut buffer)
+            .map_err(|error| format!("package path '{relative}' cannot be read: {error}"))?;
+        if count == 0 {
+            break;
+        }
+        bytes_read += count as u64;
+        if bytes_read > MAX_PACKAGE_FILE_BYTES {
+            return Err(format!(
+                "package path '{relative}' changed during validation"
+            ));
+        }
+        hasher.update(&buffer[..count]);
+    }
+    let observed = fs::symlink_metadata(absolute)
+        .map_err(|error| format!("package path '{relative}' changed: {error}"))?;
+    if observed.file_type().is_symlink()
+        || !observed.is_file()
+        || observed.len() != expected_metadata.len()
+        || bytes_read != expected_metadata.len()
+        || !same_file(expected_metadata, &observed)
+    {
+        return Err(format!(
+            "package path '{relative}' changed during validation"
+        ));
+    }
+    Ok(())
+}
+
 fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     let mut pending = vec![root.to_path_buf()];
     let mut files = Vec::new();
@@ -110,15 +729,66 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
             }
             if metadata.is_dir() {
                 pending.push(path);
-            } else if metadata.is_file() {
+            } else if metadata.is_file() && !regular_file_has_multiple_links(&metadata) {
                 files.push(path);
             } else {
-                return Err(format!("{} must be a regular file", path.display()));
+                return Err(format!(
+                    "{} must be an independent regular file",
+                    path.display()
+                ));
             }
         }
     }
     files.sort();
     Ok(files)
+}
+
+fn update_length(hasher: &mut Sha256, length: u64) {
+    hasher.update(length.to_be_bytes());
+}
+
+#[cfg(unix)]
+fn regular_file_has_multiple_links(metadata: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    metadata.nlink() > 1
+}
+
+#[cfg(windows)]
+fn regular_file_has_multiple_links(metadata: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    metadata.number_of_links().is_some_and(|links| links > 1)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn regular_file_has_multiple_links(_: &Metadata) -> bool {
+    false
+}
+
+#[cfg(unix)]
+fn same_file(before: &Metadata, after: &Metadata) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    before.dev() == after.dev() && before.ino() == after.ino()
+}
+
+#[cfg(windows)]
+fn same_file(before: &Metadata, after: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    match (
+        before.volume_serial_number(),
+        before.file_index(),
+        after.volume_serial_number(),
+        after.file_index(),
+    ) {
+        (Some(before_volume), Some(before_file), Some(after_volume), Some(after_file)) => {
+            before_volume == after_volume && before_file == after_file
+        }
+        _ => true,
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn same_file(_: &Metadata, _: &Metadata) -> bool {
+    true
 }
 
 #[cfg(test)]

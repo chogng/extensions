@@ -1,28 +1,74 @@
 use super::TrustedRootChange;
+use super::catalog_manifest_path;
 use super::check_release_history;
-use super::plugin_version_root;
+use super::package_version_root;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
 #[test]
-fn plugin_changes_are_grouped_by_immutable_version_root() {
+fn package_changes_are_grouped_by_immutable_version_root() {
     assert_eq!(
-        plugin_version_root("plugins/chogng/review/1.2.3/skills/review/SKILL.md").unwrap(),
-        Some("plugins/chogng/review/1.2.3".to_owned())
+        package_version_root("src/plugins/review/1.2.3/skills/review/SKILL.md").unwrap(),
+        Some("src/plugins/review/1.2.3".to_owned())
     );
-    assert_eq!(plugin_version_root("docs/publishing.md").unwrap(), None);
+    assert_eq!(
+        package_version_root("src/languages/rust/1.2.3/language/package.json").unwrap(),
+        Some("src/languages/rust/1.2.3".to_owned())
+    );
+    assert_eq!(
+        package_version_root("src/skills/review/1.2.3/skill/SKILL.md").unwrap(),
+        Some("src/skills/review/1.2.3".to_owned())
+    );
+    assert_eq!(
+        package_version_root("src/mcp/example/1.2.3/mcp/package.json").unwrap(),
+        Some("src/mcp/example/1.2.3".to_owned())
+    );
+    assert_eq!(
+        package_version_root("src/themes/aurora/1.2.3/theme/package.json").unwrap(),
+        Some("src/themes/aurora/1.2.3".to_owned())
+    );
+    assert_eq!(package_version_root("docs/publishing.md").unwrap(), None);
+    assert_eq!(
+        package_version_root("src/languages/README.md").unwrap(),
+        None
+    );
 }
 
 #[test]
-fn plugin_changes_must_live_below_a_version_directory() {
-    assert!(plugin_version_root("plugins/chogng/review").is_err());
+fn package_changes_must_live_below_a_version_directory() {
+    assert!(package_version_root("src/plugins/review").is_err());
+}
+
+#[test]
+fn catalog_manifests_are_independently_immutable() {
+    assert_eq!(
+        catalog_manifest_path("catalog/plugins/review/1.2.3.json").unwrap(),
+        Some("catalog/plugins/review/1.2.3.json".to_owned())
+    );
+    assert_eq!(
+        catalog_manifest_path("catalog/languages/rust/1.2.3.json").unwrap(),
+        Some("catalog/languages/rust/1.2.3.json".to_owned())
+    );
+    assert_eq!(
+        catalog_manifest_path("catalog/skills/review/1.2.3.json").unwrap(),
+        Some("catalog/skills/review/1.2.3.json".to_owned())
+    );
+    assert_eq!(
+        catalog_manifest_path("catalog/mcp/example/1.2.3.json").unwrap(),
+        Some("catalog/mcp/example/1.2.3.json".to_owned())
+    );
+    assert_eq!(
+        catalog_manifest_path("catalog/themes/aurora/1.2.3.json").unwrap(),
+        Some("catalog/themes/aurora/1.2.3.json".to_owned())
+    );
+    assert!(catalog_manifest_path("catalog/plugins/review/notes.txt").is_err());
 }
 
 #[test]
 fn history_rejects_mutating_a_version_present_in_the_base_revision() {
     let root = tempfile::TempDir::new().unwrap();
-    let version = root.path().join("plugins/chogng/review/1.0.0");
+    let version = root.path().join("src/plugins/review/1.0.0");
     fs::create_dir_all(&version).unwrap();
     fs::create_dir_all(root.path().join("revocations")).unwrap();
     fs::write(version.join("README.md"), "published").unwrap();

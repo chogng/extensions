@@ -1,93 +1,180 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
-use std::path::PathBuf;
-use std::sync::Arc;
 
+use tough::ExpirationEnforcement;
+use tough::FilesystemTransport;
+use tough::IntoVec;
+use tough::RepositoryLoader;
+use tough::TargetName;
 use url::Url;
-use zeta_http_client::HttpClient;
-use zeta_http_client::HttpClientError;
-use zeta_http_client::HttpRequest;
-use zeta_http_client::HttpResponse;
-use zeta_plugin_marketplace::RemotePluginMarketplace;
-use zeta_plugin_marketplace::RemotePluginMarketplaceConfig;
-use zeta_plugins::PluginMarketplaceId;
 
+use crate::language_index::LANGUAGE_INDEX_TARGET;
+use crate::language_index::language_index_bytes;
+use crate::model::ExactPackageRef;
+use crate::package::load_package;
+use crate::validate::Submission;
 use crate::validate::validate_repository;
+
+const REVOCATIONS_TARGET: &str = "marketplace/revocations.json";
 
 pub(crate) fn verify_distribution(
     repository_root: &Path,
     distribution_root: &Path,
     trusted_root: &Path,
 ) -> Result<(), String> {
-    let expected = validate_repository(repository_root)?
-        .into_iter()
-        .map(|submission| (submission.id, submission.version))
-        .collect::<BTreeSet<_>>();
+    let submissions = validate_repository(repository_root)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
-    let cache = tempfile::TempDir::new()
-        .map_err(|error| format!("verification cache cannot be created: {error}"))?;
-    let config = RemotePluginMarketplaceConfig::new(
-        PluginMarketplaceId::new("zeta")
-            .map_err(|error| format!("Marketplace ID is invalid: {error}"))?,
-        Url::parse("https://marketplace.invalid/metadata/")
-            .map_err(|error| format!("verification metadata URL is invalid: {error}"))?,
-        Url::parse("https://marketplace.invalid/targets/")
-            .map_err(|error| format!("verification targets URL is invalid: {error}"))?,
-        trusted_root,
-        cache.path(),
-    )
-    .map_err(|error| format!("remote Marketplace configuration is invalid: {error}"))?;
-    let marketplace = RemotePluginMarketplace::new(
-        config,
-        Arc::new(DistributionClient {
-            root: distribution_root.to_path_buf(),
-        }),
-    );
-    let snapshot = marketplace
-        .sync()
-        .map_err(|error| format!("Zeta rejected the signed distribution: {error}"))?;
-    let actual = snapshot
-        .marketplace()
-        .list()
-        .into_iter()
-        .map(|entry| {
-            let package = entry.package_ref();
-            (package.id.clone(), package.version.clone())
-        })
+    let metadata_url = directory_url(&distribution_root.join("metadata"))?;
+    let targets_url = directory_url(&distribution_root.join("targets"))?;
+    runtime()?.block_on(async {
+        let repository = RepositoryLoader::new(&trusted_root, metadata_url, targets_url)
+            .transport(FilesystemTransport)
+            .expiration_enforcement(ExpirationEnforcement::Safe)
+            .load()
+            .await
+            .map_err(|error| format!("signed distribution is invalid: {error}"))?;
+        verify_target_set(&repository, &submissions)?;
+        verify_revocations(&repository, repository_root).await?;
+        verify_language_index(&repository, &submissions).await?;
+        for submission in &submissions {
+            verify_submission(&repository, submission).await?;
+        }
+        println!(
+            "Marketplace independently accepted metadata version {} and {} package(s)",
+            repository.targets().signed.version,
+            submissions.len()
+        );
+        Ok(())
+    })
+}
+
+fn verify_target_set(
+    repository: &tough::Repository,
+    submissions: &[Submission],
+) -> Result<(), String> {
+    let mut expected = BTreeSet::from([
+        REVOCATIONS_TARGET.to_owned(),
+        LANGUAGE_INDEX_TARGET.to_owned(),
+    ]);
+    expected.extend(submissions.iter().map(|submission| {
+        format!(
+            "packages/{}/{}.zip",
+            submission.manifest.id, submission.manifest.version
+        )
+    }));
+    let actual = repository
+        .all_targets()
+        .map(|(name, _)| name.raw().to_owned())
         .collect::<BTreeSet<_>>();
     if actual != expected {
         return Err(format!(
-            "verified Marketplace contents do not match submissions: expected {expected:?}, got {actual:?}"
+            "signed target set does not match source: expected {expected:?}, got {actual:?}"
         ));
     }
-    println!(
-        "Zeta accepted metadata version {} and {} Plugin package(s)",
-        snapshot.targets_version(),
-        actual.len()
-    );
     Ok(())
 }
 
-struct DistributionClient {
-    root: PathBuf,
+async fn verify_language_index(
+    repository: &tough::Repository,
+    submissions: &[Submission],
+) -> Result<(), String> {
+    let name = TargetName::new(LANGUAGE_INDEX_TARGET)
+        .map_err(|error| format!("language index target name is invalid: {error}"))?;
+    let actual = read_target(repository, &name).await?;
+    let expected = language_index_bytes(submissions)?;
+    if actual != expected {
+        return Err("signed language index does not match source packages".into());
+    }
+    Ok(())
 }
 
-impl HttpClient for DistributionClient {
-    fn execute(&self, request: &HttpRequest) -> Result<HttpResponse, HttpClientError> {
-        let url = Url::parse(request.url())
-            .map_err(|_| HttpClientError::InvalidRequest("invalid verification URL".into()))?;
-        let relative = url.path().trim_start_matches('/');
-        let candidate = self.root.join(relative);
-        match fs::read(candidate) {
-            Ok(bytes) => Ok(HttpResponse::new(200, Vec::new(), bytes)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                Ok(HttpResponse::new(404, Vec::new(), Vec::new()))
-            }
-            Err(_) => Err(HttpClientError::Transport(
-                "distribution fixture read failed".into(),
-            )),
-        }
+async fn verify_revocations(
+    repository: &tough::Repository,
+    repository_root: &Path,
+) -> Result<(), String> {
+    let name = TargetName::new(REVOCATIONS_TARGET)
+        .map_err(|error| format!("revocations target name is invalid: {error}"))?;
+    let actual = read_target(repository, &name).await?;
+    let expected = fs::read(repository_root.join("revocations/revocations.json"))
+        .map_err(|error| format!("revocation source cannot be read: {error}"))?;
+    if actual != expected {
+        return Err("signed revocations do not match repository source".into());
     }
+    Ok(())
+}
+
+async fn verify_submission(
+    repository: &tough::Repository,
+    submission: &Submission,
+) -> Result<(), String> {
+    let snapshot = load_package(&submission.root, &submission.manifest)?;
+    let package = ExactPackageRef {
+        id: submission.manifest.id.clone(),
+        version: submission.manifest.version.clone(),
+        digest: snapshot.digest,
+    };
+    let target_name = TargetName::new(format!("packages/{}/{}.zip", package.id, package.version))
+        .map_err(|error| format!("package target name is invalid: {error}"))?;
+    let role_name = format!("publishers/{}", package.id.publisher());
+    let role = repository
+        .delegated_role(&role_name)
+        .ok_or_else(|| format!("publisher role '{role_name}' is missing"))?;
+    let target = role
+        .targets
+        .as_ref()
+        .and_then(|targets| targets.signed.targets.get(&target_name))
+        .ok_or_else(|| format!("signed package target '{}' is missing", target_name.raw()))?;
+    let expected_identity = serde_json::json!({
+        "schemaVersion": 1,
+        "id": package.id,
+        "version": package.version,
+        "packageDigest": package.digest,
+    });
+    let expected_catalog = serde_json::json!({
+        "schemaVersion": 1,
+        "manifest": submission.manifest,
+        "consumerMetadata": snapshot.consumer_metadata,
+        "packageFileCount": snapshot.stats.file_count,
+        "packageSizeBytes": snapshot.stats.total_bytes,
+    });
+    if target.custom.get("marketplacePackage") != Some(&expected_identity)
+        || target.custom.get("marketplaceCatalog") != Some(&expected_catalog)
+    {
+        return Err(format!(
+            "signed catalog metadata for {}@{} does not match source",
+            submission.manifest.id, submission.manifest.version
+        ));
+    }
+    let bytes = read_target(repository, &target_name).await?;
+    if bytes.len() as u64 != target.length {
+        return Err(format!(
+            "signed package {}@{} has an inconsistent length",
+            submission.manifest.id, submission.manifest.version
+        ));
+    }
+    Ok(())
+}
+
+async fn read_target(repository: &tough::Repository, name: &TargetName) -> Result<Vec<u8>, String> {
+    repository
+        .read_target(name)
+        .await
+        .map_err(|error| format!("target '{}' cannot be read: {error}", name.raw()))?
+        .ok_or_else(|| format!("target '{}' is missing", name.raw()))?
+        .into_vec()
+        .await
+        .map_err(|error| format!("target '{}' failed digest validation: {error}", name.raw()))
+}
+
+fn directory_url(path: &Path) -> Result<Url, String> {
+    Url::from_directory_path(path)
+        .map_err(|_| format!("{} cannot be represented as a file URL", path.display()))
+}
+
+fn runtime() -> Result<tokio::runtime::Runtime, String> {
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .map_err(|error| format!("async runtime cannot be created: {error}"))
 }

@@ -1,31 +1,291 @@
 use std::fs;
-use std::path::PathBuf;
+use std::fs::File;
 
+use serde_json::json;
 use tempfile::TempDir;
-use zeta_plugins::PluginId;
-use zeta_plugins::PluginVersion;
+use zip::ZipArchive;
 
-use super::write_package;
-use crate::validate::Submission;
+use super::load_package;
+use super::write_deterministic_archive;
+use crate::model::PackageManifest;
 
-fn template_submission() -> Submission {
-    Submission {
-        root: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../templates/plugin"),
-        publisher: "chogng".into(),
-        id: PluginId::new("chogng/example-plugin").expect("valid ID"),
-        version: PluginVersion::new("0.1.0").expect("valid version"),
-    }
+#[test]
+fn generic_package_does_not_require_consumer_metadata() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("skill")).unwrap();
+    fs::write(root.path().join("README.md"), "# Review\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("skill/SKILL.md"),
+        "---\nname: review\ndescription: Reviews changes.\n---\n\n# Review\n",
+    )
+    .unwrap();
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "community/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+
+    let package = load_package(root.path(), &manifest).unwrap();
+
+    assert_eq!(package.stats.file_count, 3);
+    assert!(package.consumer_metadata.is_empty());
+    assert!(package.digest.to_string().starts_with("sha256:"));
 }
 
 #[test]
-fn archives_are_byte_for_byte_deterministic() {
-    let first = TempDir::new().expect("first output");
-    let second = TempDir::new().expect("second output");
-    let first = write_package(&template_submission(), first.path()).expect("first package");
-    let second = write_package(&template_submission(), second.path()).expect("second package");
+fn declared_consumer_metadata_is_collected_without_product_parsing() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("skill")).unwrap();
+    fs::create_dir_all(root.path().join(".marketplace/consumers")).unwrap();
+    fs::write(root.path().join("README.md"), "# Review\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("skill/SKILL.md"),
+        "---\nname: review\ndescription: Reviews changes.\n---\n\n# Review\n",
+    )
+    .unwrap();
+    fs::write(
+        root.path().join(".marketplace/consumers/some-host.json"),
+        r#"{"arbitraryProductField":true}"#,
+    )
+    .unwrap();
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "community/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}],
+        "consumers": {"some-host": {"metadataPath": ".marketplace/consumers/some-host.json"}}
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+
+    let package = load_package(root.path(), &manifest).unwrap();
 
     assert_eq!(
-        fs::read(first.path).expect("first bytes"),
-        fs::read(second.path).expect("second bytes")
+        package.consumer_metadata["some-host"]["arbitraryProductField"],
+        true
     );
+}
+
+#[test]
+fn remote_mcp_package_validates_without_a_local_server() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("mcp")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example MCP\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("mcp/package.json"),
+        r#"{"schemaVersion":1,"transport":"http","url":"https://example.invalid/mcp"}"#,
+    )
+    .unwrap();
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "mcp",
+        "source": "thirdParty",
+        "id": "community/example-mcp",
+        "version": "1.0.0",
+        "displayName": "Example MCP",
+        "description": "A remote MCP integration.",
+        "license": "MIT",
+        "capabilities": [{"kind": "mcp", "id": "example-mcp", "path": "mcp/package.json"}]
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    load_package(root.path(), &manifest).unwrap();
+}
+
+#[test]
+fn theme_requires_a_theme_asset_package() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("theme/themes")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example Theme\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("theme/package.json"),
+        r#"{
+            "schemaVersion": 1,
+            "themes": [{
+                "id": "example-dark",
+                "displayName": "Example Dark",
+                "appearance": "dark",
+                "path": "themes/example-dark.json"
+            }]
+        }"#,
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("theme/themes/example-dark.json"),
+        r##"{"colors":{"background":"#111111","foreground":"#eeeeee"}}"##,
+    )
+    .unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "theme",
+        "source": "thirdParty",
+        "id": "community/example-theme",
+        "version": "1.0.0",
+        "displayName": "Example Theme",
+        "description": "A static color theme.",
+        "license": "MIT",
+        "capabilities": [{
+            "kind": "asset",
+            "id": "theme-assets",
+            "path": "theme"
+        }]
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    load_package(root.path(), &manifest).unwrap();
+}
+
+#[test]
+fn language_pairs_language_assets_with_consumer_launch_metadata() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("language")).unwrap();
+    fs::create_dir_all(root.path().join("server/example-language")).unwrap();
+    fs::create_dir_all(root.path().join(".marketplace/consumers")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example LSP\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("language/package.json"),
+        r#"{"name":"example-language","contributes":{"languages":[{"id":"example"}]}}"#,
+    )
+    .unwrap();
+    let server = root.path().join("server/example-language/server");
+    fs::write(&server, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::write(
+        root.path().join(".marketplace/consumers/example-host.json"),
+        r#"{"transport":"stdio","command":"server/example-language/server","languages":["example"]}"#,
+    )
+    .unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/example-lsp",
+        "version": "1.0.0",
+        "displayName": "Example LSP",
+        "description": "A Language package with an LSP server.",
+        "license": "MIT",
+        "languages": [{
+            "id": "example",
+            "displayName": "Example",
+            "fileExtensions": [".example"],
+            "lsp": true
+        }],
+        "capabilities": [
+            {
+                "kind": "asset",
+                "id": "language-assets",
+                "path": "language"
+            },
+            {
+                "kind": "executable",
+                "id": "example-language-server",
+                "path": "server/example-language/server"
+            }
+        ],
+        "consumers": {
+            "example-host": {
+                "compatibility": ">=2.0.0",
+                "metadataPath": ".marketplace/consumers/example-host.json"
+            }
+        }
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    let package = load_package(root.path(), &manifest).unwrap();
+
+    assert_eq!(
+        package.consumer_metadata["example-host"]["transport"],
+        "stdio"
+    );
+    assert_eq!(
+        package.consumer_metadata["example-host"]["languages"][0],
+        "example"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn executable_capability_requires_executable_mode() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("language")).unwrap();
+    fs::create_dir_all(root.path().join("server")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example LSP\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(root.path().join("language/package.json"), "{}").unwrap();
+    fs::write(root.path().join("server/language-server"), "server\n").unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 1,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/example-lsp",
+        "version": "1.0.0",
+        "displayName": "Example LSP",
+        "description": "A language package with an LSP server.",
+        "license": "MIT",
+        "languages": [{
+            "id": "example",
+            "displayName": "Example",
+            "fileExtensions": [".example"],
+            "lsp": true
+        }],
+        "capabilities": [
+            {"kind": "asset", "id": "language-assets", "path": "language"},
+            {
+                "kind": "executable",
+                "id": "example-language-server",
+                "path": "server/language-server"
+            }
+        ]
+    }))
+    .unwrap();
+
+    let error = load_package(root.path(), &manifest).unwrap_err();
+    assert!(error.contains("must have an executable mode"));
+}
+
+#[cfg(unix)]
+#[test]
+fn deterministic_archive_preserves_executable_server_mode() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = TempDir::new().unwrap();
+    let server = root.path().join("server");
+    fs::write(&server, "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
+    let archive = root.path().join("package.zip");
+
+    write_deterministic_archive(root.path(), &archive).unwrap();
+
+    let mut zip = ZipArchive::new(File::open(archive).unwrap()).unwrap();
+    let entry = zip.by_name("server").unwrap();
+    assert_eq!(entry.unix_mode().unwrap() & 0o111, 0o111);
 }

@@ -3,6 +3,8 @@ use std::path::Path;
 use std::process;
 
 mod history;
+mod language_index;
+mod model;
 mod package;
 mod revocation;
 mod signing;
@@ -75,5 +77,5 @@ fn run() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <plugin-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>"
+    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>"
 }

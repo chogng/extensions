@@ -21,15 +21,26 @@ pub(crate) fn check_release_history(
     require_revision(repository_root, base_revision)?;
     let changed = changed_paths(repository_root, base_revision)?;
     let mut changed_version_roots = BTreeSet::new();
+    let mut changed_catalog_manifests = BTreeSet::new();
     for path in &changed {
-        if let Some(version_root) = plugin_version_root(path)? {
+        if let Some(version_root) = package_version_root(path)? {
             changed_version_roots.insert(version_root);
+        }
+        if let Some(catalog_manifest) = catalog_manifest_path(path)? {
+            changed_catalog_manifests.insert(catalog_manifest);
         }
     }
     for version_root in changed_version_roots {
         if path_exists_at_revision(repository_root, base_revision, &version_root)? {
             return Err(format!(
-                "published Plugin version '{version_root}' is immutable; create a new SemVer directory"
+                "published package version '{version_root}' is immutable; create a new SemVer directory"
+            ));
+        }
+    }
+    for catalog_manifest in changed_catalog_manifests {
+        if path_exists_at_revision(repository_root, base_revision, &catalog_manifest)? {
+            return Err(format!(
+                "published catalog manifest '{catalog_manifest}' is immutable; create a new SemVer release"
             ));
         }
     }
@@ -83,15 +94,30 @@ fn changed_paths(repository_root: &Path, base_revision: &str) -> Result<BTreeSet
         .collect()
 }
 
-fn plugin_version_root(path: &str) -> Result<Option<String>, String> {
+fn package_version_root(path: &str) -> Result<Option<String>, String> {
     let components = Path::new(path).components().collect::<Vec<_>>();
-    if !matches!(components.first(), Some(Component::Normal(value)) if value.to_str() == Some("plugins"))
+    if !matches!(components.first(), Some(Component::Normal(value)) if value.to_str() == Some("src"))
+    {
+        return Ok(None);
+    }
+    let family = components.get(1).and_then(|component| match component {
+        Component::Normal(value) => value.to_str(),
+        _ => None,
+    });
+    if !matches!(
+        family,
+        Some("plugins") | Some("skills") | Some("mcp") | Some("languages") | Some("themes")
+    ) {
+        return Ok(None);
+    }
+    if components.len() == 3
+        && matches!(components.get(2), Some(Component::Normal(value)) if *value == "README.md")
     {
         return Ok(None);
     }
     if components.len() < 4 {
         return Err(format!(
-            "Plugin change '{path}' is outside a version directory"
+            "package change '{path}' is outside a package version directory"
         ));
     }
     let segments = components[..4]
@@ -100,11 +126,35 @@ fn plugin_version_root(path: &str) -> Result<Option<String>, String> {
             Component::Normal(value) => value
                 .to_str()
                 .map(str::to_owned)
-                .ok_or_else(|| "Plugin path is not portable UTF-8".to_owned()),
-            _ => Err("Plugin path is not canonical".to_owned()),
+                .ok_or_else(|| "package path is not portable UTF-8".to_owned()),
+            _ => Err("package path is not canonical".to_owned()),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(Some(segments.join("/")))
+}
+
+fn catalog_manifest_path(path: &str) -> Result<Option<String>, String> {
+    let components = Path::new(path).components().collect::<Vec<_>>();
+    if !matches!(components.first(), Some(Component::Normal(value)) if value.to_str() == Some("catalog"))
+    {
+        return Ok(None);
+    }
+    let source_root = components.get(1).and_then(|component| match component {
+        Component::Normal(value) => value.to_str(),
+        _ => None,
+    });
+    if components.len() != 4
+        || !matches!(
+            source_root,
+            Some("plugins") | Some("skills") | Some("mcp") | Some("languages") | Some("themes")
+        )
+        || !matches!(components.last(), Some(Component::Normal(value)) if value.to_str().is_some_and(|value| value.ends_with(".json")))
+    {
+        return Err(format!(
+            "catalog change '{path}' must be catalog/<plugins|skills|mcp|languages|themes>/<package>/<version>.json"
+        ));
+    }
+    Ok(Some(path.to_owned()))
 }
 
 fn path_exists_at_revision(

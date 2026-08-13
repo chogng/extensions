@@ -1,4 +1,0 @@
-interface:
-  display_name: "Plugin Starter"
-  short_description: "Create a valid Zeta Plugin from the bundled template"
-  default_prompt: "Use $plugin-starter to create a new Zeta Plugin package from the bundled template."

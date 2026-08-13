@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "packageType": "theme",
+  "source": "thirdParty",
+  "id": "example/example-theme",
+  "version": "0.1.0",
+  "displayName": "Example Theme",
+  "description": "A minimal portable color theme.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "theme-assets",
+      "path": "theme"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "packageType": "mcp",
+  "source": "thirdParty",
+  "id": "example/example-mcp",
+  "version": "0.1.0",
+  "displayName": "Example MCP",
+  "description": "A minimal remote MCP integration.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "mcp",
+      "id": "example-mcp",
+      "path": "mcp/package.json"
+    }
+  ]
+}

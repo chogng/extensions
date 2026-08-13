@@ -1,108 +1,95 @@
 # Signed publishing pipeline
 
-Source submissions and generated distribution files have separate owners:
+## Ownership
 
 | Surface | Source of truth | Published result |
 | --- | --- | --- |
-| Plugin content | `plugins/<publisher>/<name>/<version>/` | immutable ZIP target |
-| Revocations | `revocations/revocations.json` | `targets/zeta/revocations.json` |
-| Trust anchor | `distribution/trusted-root.json` | pinned in Zeta; emitted as versioned root metadata |
-| Online roles | GitHub Actions secrets | targets, delegated targets, snapshot, timestamp metadata |
+| Plugin discovery | `catalog/plugins/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Skill discovery | `catalog/skills/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| MCP discovery | `catalog/mcp/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Language discovery | `catalog/languages/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Theme discovery | `catalog/themes/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Language index | `language` `languages[]` declarations | signed `targets/marketplace/languages/index.json` |
+| Plugin payload | `src/plugins/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| Skill payload | `src/skills/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| MCP payload | `src/mcp/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| Language payload | `src/languages/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| Theme payload | `src/themes/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| Revocations | `revocations/revocations.json` | `targets/marketplace/revocations.json` |
+| Publisher policy | `policy/allowed-publishers.txt` | `publishers/<publisher>` delegations |
+| Trust anchor | `distribution/trusted-root.json` | versioned TUF root metadata |
+| Online keys | GitHub secrets | targets, delegated targets, snapshot, timestamp signatures |
 
-The `dist/` directory is generated and ignored. Never hand-edit it or commit a generated
-Marketplace catalog. Zeta projects the signed TUF discovery metadata in memory and materializes only
-the exact package selected for installation or update.
+Marketplace validation and publication require no consumer source tree, dependency, release status or pinned root.
 
 ## Local release rehearsal
 
-Use protected signing material outside the repository:
+Keep test or production keys outside the repository:
 
 ```bash
+cargo run --locked -p marketplace-tool -- init-keys \
+  /absolute/path/to/keys /absolute/path/to/trusted-root.json
 cargo run --locked -p marketplace-tool -- build \
-  . /absolute/path/to/keys distribution/trusted-root.json dist 1
+  . /absolute/path/to/keys /absolute/path/to/trusted-root.json dist 1
 cargo run --locked -p marketplace-tool -- verify \
-  . dist distribution/trusted-root.json
+  . dist /absolute/path/to/trusted-root.json
 ```
 
-`build` validates every submission, writes deterministic ZIPs, computes Zeta's normalized package
-digest, preserves the v1 `zetaPlugin` exact identity metadata, adds a separate `zetaCatalog` manifest
-and package-statistics projection, creates the exact `publishers/<publisher>` delegation, and signs all
-TUF roles. Keeping discovery in a separate custom field lets existing strict clients ignore the new
-metadata while newer clients avoid prefetching ZIPs. `verify` routes the result through Zeta's real
-`RemotePluginMarketplace`; a wrong role, target path, manifest identity, digest, signature, revocation
-document, or archive fails before deployment.
+`build` validates source, writes deterministic ZIPs, calculates `marketplace-package-v1` digests,
+creates every configured publisher delegation, signs generic `marketplacePackage` and
+`marketplaceCatalog` metadata, writes the aggregated signed language index, and writes the exact revocation target.
+`verify::verify_distribution`
+loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
+revocations and one-to-one source identity without invoking a product client.
 
-Before reviewing a release PR, also compare it with the target branch:
+## Immutable history
 
 ```bash
-cargo run --locked -p marketplace-tool -- check-history . origin/main
+cargo run --locked -p marketplace-tool -- check-history . <base-revision>
 ```
 
-This rejects every change below a Plugin version directory that already exists in the base revision,
-rejects removal of an exact revocation tombstone, and blocks ordinary trusted-root edits. A planned
-root rotation uses `--allow-trust-root-rotation` only after the PR has the maintainer-controlled
-`trust-root-rotation` label and the new root is already pinned on Zeta `main`.
-
-Manifest schema additions must ship in Zeta before a Plugin using them reaches Marketplace `main`.
-In particular, `declarativeExtensions[]` requires Zeta commit
-`9f3317b6b66e6667d156b0331a3d0f7df75eb6f1` or a descendant. This repository pins that exact parser
-for validation, but deployment order remains an operator responsibility: merge/release the Zeta
-consumer first, then merge the Marketplace submission. Older consumers remain fail-closed rather
-than silently ignoring an unknown contribution.
-Validation CI enforces this ordering: all Zeta git dependencies must pin one exact revision already
-contained by `chogng/zeta` `main`, and this repository's trusted root must be byte-identical to the
-root bundled on Zeta `main`. A Marketplace PR that uses a newer schema therefore remains
-intentionally blocked until its companion Zeta consumer PR merges.
-If the consumer PR is squash-merged, update every Zeta `rev` in `Cargo.toml` to the resulting
-released `main` commit and refresh `Cargo.lock`; a feature-branch commit that is no longer an
-ancestor of `main` is intentionally not accepted as release evidence.
+The gate rejects changes to any payload version root or catalog version manifest already present in the base,
+removal of revocation tombstones, and ordinary trusted-root edits. A reviewed root rotation may explicitly add
+`--allow-trust-root-rotation`; this flag does not make an invalid TUF rotation valid.
 
 ## CI release
 
-`.github/workflows/publish.yml` builds and deploys the static repository to GitHub Pages on every
-accepted `main` change and weekly to refresh expirations. It uses repository-wide `GITHUB_RUN_ID` as
-the monotonic metadata version, avoiding the per-workflow counter reset caused by renaming a workflow.
-Any replacement release system must still publish a version greater than every version clients may
-have observed.
+`.github/workflows/publish.yml` publishes static TUF metadata and targets from `main`, and refreshes metadata
+weekly before expiration. Metadata versions use repository-wide `GITHUB_RUN_ID`; timestamp expires after 14
+days, snapshot after 30 days, and targets/delegations after 90 days.
 
-Metadata lifetimes are 14 days for timestamp, 30 days for snapshot, and 90 days for targets and the
-publisher delegation. Weekly refresh keeps the repository available while preserving fail-closed
-expiration behavior.
+The workflow expects these neutral secrets:
 
-The signing job runs in the `marketplace-production` GitHub environment. Configure the targets,
-snapshot, timestamp, and `chogng` publisher secrets there (or as repository secrets visible to that
-environment), and require reviewer approval for production when the repository plan supports it.
-The root private key remains offline. CI checks for missing secrets before decoding them and erases
-materialized online key files after the build attempt.
+- `TUF_TARGETS_KEY_PK8_BASE64`
+- `TUF_SNAPSHOT_KEY_PK8_BASE64`
+- `TUF_TIMESTAMP_KEY_PK8_BASE64`
+- `TUF_PUBLISHER_KEY_PK8_BASE64`
 
-Repository settings protect `main`: changes require a pull request with the up-to-date `validate`
-check, unresolved review conversations block merge, administrators cannot bypass the rule, and
-force-push or branch deletion is disabled. The `marketplace-production` environment additionally
-admits only the `main` branch; the current private-repository plan does not expose environment
-reviewer protection, so the workflow must not claim that a second approval gate exists.
+The root private key remains offline. The current deployment uses one online publisher key for namespaces listed
+in policy; opening third-party self-service publishing should replace that with independent publisher key custody,
+not share this key.
 
-## Exact package revocation
+Repository-owner engine development may update `main` directly after local validation. External package
+submissions and trust-sensitive changes should still receive independent review. CI validates both pushes and PRs;
+publication happens only from `main`.
 
-Do not hand-calculate or hand-edit a package digest. From a clean branch based on current `main`, run:
+## Exact revocation
 
 ```bash
-cargo run --locked -p marketplace-tool -- revoke . chogng/plugin-name 1.2.3
+cargo run --locked -p marketplace-tool -- revoke . marketplace/package-name 1.2.3
 cargo run --locked -p marketplace-tool -- validate .
-cargo run --locked -p marketplace-tool -- check-history . origin/main
 ```
 
-`revoke` loads the immutable source package through Zeta, calculates its normalized digest, and
-atomically inserts the exact ref into `revocations/revocations.json`. Revocations are append-only;
-the history gate rejects deleting an existing tombstone. Merge the emergency PR, confirm the Pages
-deployment contains the updated `targets/zeta/revocations.json`, then verify an affected Zeta profile
-records the durable tombstone. Removing a source entry later is not a recovery mechanism.
+`revoke` derives the generic normalized digest from immutable source and atomically inserts the exact ref.
+Tombstones are append-only. After publishing, verify the new `targets/marketplace/revocations.json`; each consumer
+owns how it durably remembers and enforces a verified revocation.
 
 ## Key custody
 
-- Root key: offline from CI; used only for planned root rotation.
-- Targets key: signs top-level targets and publisher delegation policy.
-- Snapshot and timestamp keys: online metadata freshness roles.
-- `chogng` publisher key: signs only `plugins/chogng/*` targets.
+- Root: offline trust rotation only.
+- Targets: signs top-level targets and delegation policy.
+- Snapshot/timestamp: freshness and rollback protection.
+- Publisher: signs only delegated `packages/<publisher>/*` targets.
 
-Compromise of any online key requires stopping the workflow, rotating the affected role through a
-trusted metadata update, publishing a newer version, and revoking any malicious exact package refs.
+Online key compromise requires stopping publication, rotating the affected role, publishing a higher metadata
+version, and revoking every malicious exact package.

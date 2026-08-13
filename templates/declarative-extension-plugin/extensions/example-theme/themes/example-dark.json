@@ -1,8 +1,0 @@
-{
-  "name": "Example Dark",
-  "colors": {
-    "editor.background": "#111827",
-    "editor.foreground": "#E5E7EB"
-  },
-  "tokenColors": []
-}

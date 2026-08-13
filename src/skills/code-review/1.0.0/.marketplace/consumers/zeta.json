@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "marketplace/code-review",
+  "version": "1.0.0",
+  "displayName": "Code Review",
+  "description": "Reviews a concrete code change for correctness, regressions, security risks, and missing tests, with findings ordered by severity.",
+  "license": "MIT",
+  "compatibility": {
+    "zeta": ">=0.1.0"
+  },
+  "contributions": {
+    "skills": [
+      {
+        "id": "code-review",
+        "path": "skill"
+      }
+    ]
+  },
+  "permissions": [],
+  "credentialSlots": []
+}

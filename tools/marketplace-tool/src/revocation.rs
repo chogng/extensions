@@ -4,11 +4,10 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use zeta_plugins::InstalledPluginRef;
-use zeta_plugins::LocalPluginPackage;
-use zeta_plugins::PluginId;
-use zeta_plugins::PluginVersion;
-
+use crate::model::ExactPackageRef;
+use crate::model::PackageId;
+use crate::model::PackageVersion;
+use crate::package::load_package;
 use crate::validate::Submission;
 use crate::validate::validate_repository;
 
@@ -19,30 +18,32 @@ pub(crate) fn revoke_package(
     id: &str,
     version: &str,
 ) -> Result<(), String> {
-    let id = PluginId::new(id).map_err(|error| error.to_string())?;
-    let version = PluginVersion::new(version).map_err(|error| error.to_string())?;
+    let id = PackageId::new(id)?;
+    let version = PackageVersion::new(version)?;
     let submissions = validate_repository(repository_root)?;
     let submission = submissions
         .iter()
-        .find(|submission| submission.id == id && submission.version == version)
-        .ok_or_else(|| format!("Plugin {id}@{version} is not present in Marketplace source"))?;
-    let package = LocalPluginPackage::load(&submission.root)
-        .map_err(|error| format!("{}: {error}", submission.root.display()))?;
-    let package_ref = InstalledPluginRef {
+        .find(|submission| submission.manifest.id == id && submission.manifest.version == version)
+        .ok_or_else(|| format!("package {id}@{version} is not present in Marketplace source"))?;
+    let snapshot = load_package(&submission.root, &submission.manifest)?;
+    let package = ExactPackageRef {
         id,
         version,
-        digest: package.package_digest().clone(),
+        digest: snapshot.digest,
     };
     let path = repository_root.join(REVOCATIONS_PATH);
     let mut revoked = read_revocations(&path)?;
-    if !revoked.insert(package_ref.clone()) {
-        println!("revocation already contains {package_ref:?}");
+    if !revoked.insert(package.clone()) {
+        println!(
+            "revocation already contains {}@{} {}",
+            package.id, package.version, package.digest
+        );
         return Ok(());
     }
     write_revocations(&path, &revoked)?;
     println!(
         "revoked {}@{} {}",
-        package_ref.id, package_ref.version, package_ref.digest
+        package.id, package.version, package.digest
     );
     Ok(())
 }
@@ -54,12 +55,11 @@ pub(crate) fn validate_revocation_source(
     let revoked = read_revocations(&repository_root.join(REVOCATIONS_PATH))?;
     let mut available = BTreeSet::new();
     for submission in submissions {
-        let package = LocalPluginPackage::load(&submission.root)
-            .map_err(|error| format!("{}: {error}", submission.root.display()))?;
-        available.insert(InstalledPluginRef {
-            id: submission.id.clone(),
-            version: submission.version.clone(),
-            digest: package.package_digest().clone(),
+        let snapshot = load_package(&submission.root, &submission.manifest)?;
+        available.insert(ExactPackageRef {
+            id: submission.manifest.id.clone(),
+            version: submission.manifest.version.clone(),
+            digest: snapshot.digest,
         });
     }
     if let Some(missing) = revoked.iter().find(|package| !available.contains(*package)) {
@@ -71,13 +71,13 @@ pub(crate) fn validate_revocation_source(
     Ok(())
 }
 
-pub(crate) fn read_revocations(path: &Path) -> Result<BTreeSet<InstalledPluginRef>, String> {
+pub(crate) fn read_revocations(path: &Path) -> Result<BTreeSet<ExactPackageRef>, String> {
     let bytes =
         fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
     parse_revocations(&bytes)
 }
 
-pub(crate) fn parse_revocations(bytes: &[u8]) -> Result<BTreeSet<InstalledPluginRef>, String> {
+pub(crate) fn parse_revocations(bytes: &[u8]) -> Result<BTreeSet<ExactPackageRef>, String> {
     let value: serde_json::Value = serde_json::from_slice(bytes)
         .map_err(|error| format!("revocations JSON is invalid: {error}"))?;
     let object = value
@@ -108,20 +108,20 @@ pub(crate) fn parse_revocations(bytes: &[u8]) -> Result<BTreeSet<InstalledPlugin
         {
             return Err("each revocation must contain only id, version, and digest".into());
         }
-        let package: InstalledPluginRef = serde_json::from_value(value.clone())
+        let package: ExactPackageRef = serde_json::from_value(value.clone())
             .map_err(|error| format!("revocation package reference is invalid: {error}"))?;
         let key = (package.id.clone(), package.version.clone());
         if let Some(existing) = exact_versions.insert(key, package.digest.clone())
             && existing != package.digest
         {
-            return Err("one Plugin version cannot be revoked with multiple digests".into());
+            return Err("one package version cannot be revoked with multiple digests".into());
         }
         revoked.insert(package);
     }
     Ok(revoked)
 }
 
-fn write_revocations(path: &Path, revoked: &BTreeSet<InstalledPluginRef>) -> Result<(), String> {
+fn write_revocations(path: &Path, revoked: &BTreeSet<ExactPackageRef>) -> Result<(), String> {
     let parent = path
         .parent()
         .ok_or_else(|| "revocations path has no parent directory".to_owned())?;

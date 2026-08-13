@@ -1,15 +1,19 @@
 # Distribution trust anchor
 
-`trusted-root.json` is the public TUF root pinned into Zeta product resources. It authorizes separate
-targets, snapshot, and timestamp signing keys. The `publishers/chogng` key is introduced by signed
-top-level targets metadata and can only publish under `plugins/chogng/*`.
+`trusted-root.json` is public TUF root metadata. Marketplace itself publishes it; each consumer independently
+chooses whether and how to pin it. No consumer repository is the authority for this file.
 
-No private key belongs in this repository. The root private key is kept offline from GitHub Actions;
-the four online keys are stored as repository secrets and materialized only in an ephemeral runner.
+Root private material never belongs in this repository or CI. Online targets, snapshot, timestamp and publisher
+keys are ephemeral runner inputs. Publisher delegations are generated from `policy/allowed-publishers.txt` and may
+sign only `packages/<publisher>/*`.
 
-Root rotation is a deliberate product update. Do not replace this file without producing a valid TUF
-root rotation and updating Zeta's pinned copy.
+The source tree has separate roots for Plugin, Skill, MCP, Language, and Theme payloads. Discovery
+records use matching roots below `catalog/`. All families keep the same published ZIP target shape,
+while `packageType` distinguishes their semantics.
 
-Published delegated metadata keeps both the TUF percent-encoded filename and an identical nested
-path alias because static HTTP hosts decode `%2F` before file lookup. The alias is transport
-compatibility only; the signed delegated role remains exactly `publishers/chogng`.
+Static hosts receive both TUF's percent-encoded delegated metadata filename and an identical nested path alias.
+The alias is transport compatibility only; the signed role remains `publishers/<publisher>`.
+
+The top-level signed target `marketplace/languages/index.json` is the browseable language index. It is generated
+from `language` catalog `languages[]` declarations, so it lists only languages actually provided by
+published Language packages and cannot drift from the signed package metadata.
