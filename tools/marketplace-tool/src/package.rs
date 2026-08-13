@@ -68,6 +68,23 @@ struct ScannedPackage {
 }
 
 #[derive(Deserialize)]
+struct LanguageAssetManifest {
+    contributes: LanguageContributions,
+}
+
+#[derive(Deserialize)]
+struct LanguageContributions {
+    languages: Vec<LanguageAssetDeclaration>,
+}
+
+#[derive(Deserialize)]
+struct LanguageAssetDeclaration {
+    id: String,
+    #[serde(default)]
+    extensions: Vec<String>,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ThemePackageManifest {
     schema_version: u32,
@@ -428,7 +445,10 @@ fn validate_language_layout(
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
     validate_asset_package_layout(root, manifest, entries, "language", "language")?;
-    if manifest.languages.iter().any(|language| language.lsp)
+    if manifest.schema_version == 2 {
+        validate_language_asset_manifest(root, manifest)?;
+    }
+    if manifest.languages.iter().any(|language| language.has_lsp())
         && !manifest.capabilities.iter().any(|capability| {
             capability.kind == CapabilityKind::Executable
                 && capability.path.as_str().starts_with("server/")
@@ -437,6 +457,48 @@ fn validate_language_layout(
         return Err(
             "language packages with lsp languages must expose an executable below server/".into(),
         );
+    }
+    Ok(())
+}
+
+fn validate_language_asset_manifest(root: &Path, manifest: &PackageManifest) -> Result<(), String> {
+    let path = root.join("language/package.json");
+    let asset_manifest: LanguageAssetManifest = serde_json::from_slice(
+        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("language package.json is invalid: {error}"))?;
+
+    let mut asset_languages = BTreeMap::<String, BTreeSet<String>>::new();
+    for language in asset_manifest.contributes.languages {
+        let extensions = language.extensions.into_iter().collect::<BTreeSet<_>>();
+        if asset_languages
+            .insert(language.id.clone(), extensions)
+            .is_some()
+        {
+            return Err(format!(
+                "language package.json declares language '{}' more than once",
+                language.id
+            ));
+        }
+    }
+    let catalog_languages = manifest
+        .languages
+        .iter()
+        .map(|language| {
+            (
+                language.id.clone(),
+                language
+                    .file_extensions
+                    .iter()
+                    .cloned()
+                    .collect::<BTreeSet<_>>(),
+            )
+        })
+        .collect::<BTreeMap<_, _>>();
+    if asset_languages != catalog_languages {
+        return Err(format!(
+            "language package.json language IDs and extensions must match catalog languages: expected {catalog_languages:?}, got {asset_languages:?}"
+        ));
     }
     Ok(())
 }

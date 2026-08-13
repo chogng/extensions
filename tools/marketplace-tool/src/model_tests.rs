@@ -85,6 +85,132 @@ fn language_metadata_is_explicit_and_bounded() {
 }
 
 #[test]
+fn schema_two_language_server_is_an_explicit_runtime_bound_capability() {
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/rust-tools",
+        "version": "2.0.0",
+        "displayName": "Rust Tools",
+        "description": "Language support for Rust.",
+        "license": "MIT",
+        "languages": [{
+            "id": "rust",
+            "displayName": "Rust",
+            "fileExtensions": [".rs"],
+            "languageServer": "rust-language-server"
+        }],
+        "capabilities": [
+            {
+                "kind": "asset",
+                "id": "language-assets",
+                "path": "language"
+            },
+            {
+                "kind": "executable",
+                "id": "rust-language-server",
+                "path": "server/rust-language-server",
+                "runtime": "node"
+            }
+        ]
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    assert_eq!(
+        manifest.languages[0].language_server.as_deref(),
+        Some("rust-language-server")
+    );
+    assert!(manifest.languages[0].has_lsp());
+}
+
+#[test]
+fn schema_two_rejects_legacy_lsp_flags() {
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/rust-tools",
+        "version": "2.0.0",
+        "displayName": "Rust Tools",
+        "description": "Language support for Rust.",
+        "license": "MIT",
+        "languages": [{
+            "id": "rust",
+            "displayName": "Rust",
+            "fileExtensions": [".rs"],
+            "lsp": true
+        }],
+        "capabilities": [{
+            "kind": "asset",
+            "id": "language-assets",
+            "path": "language"
+        }]
+    }))
+    .unwrap();
+
+    let error = manifest.validate().unwrap_err();
+    assert!(error.contains("must use languageServer instead of lsp"));
+}
+
+#[test]
+fn schema_two_rejects_an_unknown_language_server_capability() {
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/rust-tools",
+        "version": "2.0.0",
+        "displayName": "Rust Tools",
+        "description": "Language support for Rust.",
+        "license": "MIT",
+        "languages": [{
+            "id": "rust",
+            "displayName": "Rust",
+            "languageServer": "missing-server"
+        }],
+        "capabilities": [{
+            "kind": "asset",
+            "id": "language-assets",
+            "path": "language"
+        }]
+    }))
+    .unwrap();
+
+    let error = manifest.validate().unwrap_err();
+    assert!(error.contains("must reference an executable capability"));
+}
+
+#[test]
+fn schema_two_executables_require_a_runtime() {
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/rust-tools",
+        "version": "2.0.0",
+        "displayName": "Rust Tools",
+        "description": "Language support for Rust.",
+        "license": "MIT",
+        "languages": [{
+            "id": "rust",
+            "displayName": "Rust",
+            "languageServer": "rust-language-server"
+        }],
+        "capabilities": [{
+            "kind": "executable",
+            "id": "rust-language-server",
+            "path": "server/rust-language-server"
+        }]
+    }))
+    .unwrap();
+
+    let error = manifest.validate().unwrap_err();
+    assert!(error.contains("must declare runtime"));
+}
+
+#[test]
 fn plugin_rejects_asset_as_a_top_level_capability() {
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 1,

@@ -231,6 +231,49 @@ fn language_pairs_language_assets_with_consumer_launch_metadata() {
     );
 }
 
+#[test]
+fn schema_two_language_assets_must_match_catalog_discovery_metadata() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("language")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example Language\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("language/package.json"),
+        r#"{
+            "contributes": {
+                "languages": [{"id": "example", "extensions": [".different"]}]
+            }
+        }"#,
+    )
+    .unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/example-language",
+        "version": "2.0.0",
+        "displayName": "Example Language",
+        "description": "Example language support.",
+        "license": "MIT",
+        "languages": [{
+            "id": "example",
+            "displayName": "Example",
+            "fileExtensions": [".example"]
+        }],
+        "capabilities": [{
+            "kind": "asset",
+            "id": "language-assets",
+            "path": "language"
+        }]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+
+    let error = load_package(root.path(), &manifest).unwrap_err();
+    assert!(error.contains("must match catalog languages"));
+}
+
 #[cfg(unix)]
 #[test]
 fn executable_capability_requires_executable_mode() {

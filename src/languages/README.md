@@ -8,5 +8,7 @@ src/languages/<package>/<version>/
 catalog/languages/<package>/<version>.json
 ```
 
-Static assets live below `language/`. Optional LSP executables live below `server/`. Marketplace
-validates, signs, and distributes the package but does not execute it.
+Static assets live below `language/`. Optional LSP executables live below `server/`. New catalog
+manifests map each LSP-enabled language to an executable capability through `languageServer`; the
+capability declares a `direct` or `node` runtime. Marketplace validates, signs, and distributes the
+package but does not provide runtimes or execute it.

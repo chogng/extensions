@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "packageType": "plugin",
   "source": "thirdParty",
   "id": "example/example-integration",

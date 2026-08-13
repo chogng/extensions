@@ -62,6 +62,7 @@ marketplace/
 | Payload integrity | `package::load_package` + `marketplace-package-v1` normalized digest |
 | Capability paths | `PackageManifest::capabilities` + payload scanner |
 | Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
+| Language server launch | `languages[].languageServer` + referenced executable `runtime` |
 | Consumer metadata | bounded opaque JSON in `.marketplace/consumers/`, bound to the package digest |
 | Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
 | Revocation | append-only exact `(id, version, digest)` tombstone |

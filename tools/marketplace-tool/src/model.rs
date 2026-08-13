@@ -232,8 +232,8 @@ pub(crate) struct PackageManifest {
 
 impl PackageManifest {
     pub(crate) fn validate(&self) -> Result<(), String> {
-        if self.schema_version != 1 {
-            return Err("catalog manifest schemaVersion must be 1".into());
+        if !matches!(self.schema_version, 1 | 2) {
+            return Err("catalog manifest schemaVersion must be 1 or 2".into());
         }
         match self.package_type {
             PackageType::Language if self.languages.is_empty() => {
@@ -287,6 +287,27 @@ impl PackageManifest {
             if !valid_local_id(&capability.id) {
                 return Err(format!("capability ID '{}' is invalid", capability.id));
             }
+            if capability.runtime.is_some() && capability.kind != CapabilityKind::Executable {
+                return Err(format!(
+                    "non-executable capability '{}' must not declare runtime",
+                    capability.id
+                ));
+            }
+            if self.schema_version == 1 && capability.runtime.is_some() {
+                return Err(format!(
+                    "catalog schemaVersion 1 capability '{}' must not declare runtime",
+                    capability.id
+                ));
+            }
+            if self.schema_version == 2
+                && capability.kind == CapabilityKind::Executable
+                && capability.runtime.is_none()
+            {
+                return Err(format!(
+                    "catalog schemaVersion 2 executable capability '{}' must declare runtime",
+                    capability.id
+                ));
+            }
             if !capability_ids.insert((&capability.kind, &capability.id)) {
                 return Err(format!("capability '{}' is duplicated", capability.id));
             }
@@ -319,6 +340,41 @@ impl PackageManifest {
             language.validate()?;
             if !language_ids.insert(&language.id) {
                 return Err(format!("language '{}' is duplicated", language.id));
+            }
+            match self.schema_version {
+                1 if language.language_server.is_some() => {
+                    return Err(format!(
+                        "catalog schemaVersion 1 language '{}' must use lsp instead of languageServer",
+                        language.id
+                    ));
+                }
+                2 if language.lsp => {
+                    return Err(format!(
+                        "catalog schemaVersion 2 language '{}' must use languageServer instead of lsp",
+                        language.id
+                    ));
+                }
+                2 => {
+                    if let Some(server_id) = &language.language_server {
+                        let capability = self.capabilities.iter().find(|capability| {
+                            capability.kind == CapabilityKind::Executable
+                                && capability.id == *server_id
+                        });
+                        let Some(capability) = capability else {
+                            return Err(format!(
+                                "language '{}' languageServer '{}' must reference an executable capability",
+                                language.id, server_id
+                            ));
+                        };
+                        if !capability.path.as_str().starts_with("server/") {
+                            return Err(format!(
+                                "language '{}' languageServer '{}' must reference an executable below server/",
+                                language.id, server_id
+                            ));
+                        }
+                    }
+                }
+                _ => {}
             }
         }
         for (consumer, declaration) in &self.consumers {
@@ -399,6 +455,8 @@ pub(crate) struct Capability {
     pub(crate) kind: CapabilityKind,
     pub(crate) id: String,
     pub(crate) path: PackagePath,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) runtime: Option<ExecutableRuntime>,
 }
 
 /// Product-independent language discovery metadata for a package.
@@ -413,9 +471,15 @@ pub(crate) struct LanguageDeclaration {
     pub(crate) file_extensions: Vec<String>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub(crate) lsp: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) language_server: Option<String>,
 }
 
 impl LanguageDeclaration {
+    pub(crate) fn has_lsp(&self) -> bool {
+        self.lsp || self.language_server.is_some()
+    }
+
     fn validate(&self) -> Result<(), String> {
         if !valid_local_id(&self.id) {
             return Err(format!("language ID '{}' is invalid", self.id));
@@ -458,8 +522,26 @@ impl LanguageDeclaration {
                 self.id
             ));
         }
+        if let Some(server_id) = &self.language_server
+            && !valid_local_id(server_id)
+        {
+            return Err(format!(
+                "language '{}' languageServer capability ID '{}' is invalid",
+                self.id, server_id
+            ));
+        }
         Ok(())
     }
+}
+
+/// How a consumer launches an executable capability from an unpacked package.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum ExecutableRuntime {
+    /// Execute the capability path directly.
+    Direct,
+    /// Invoke the capability path with a consumer-provided Node.js runtime.
+    Node,
 }
 
 /// Portable capability classes understood by the registry rather than a specific consumer.

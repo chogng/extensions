@@ -16,7 +16,9 @@
 
 - Use `"packageType": "language"` and declare at least one entry in `languages[]`.
 - Expose `language/` as an `asset` capability.
-- If any `languages[].lsp` is `true`, expose an executable below `server/`.
+- New manifests use `schemaVersion: 2`. An LSP-enabled language declares `languageServer` with the
+  ID of an executable capability below `server/`.
+- Every schema 2 executable declares `runtime: "direct"` or `runtime: "node"`.
 - One package may support multiple languages; do not duplicate it per language.
 
 ## Theme
@@ -26,9 +28,13 @@
 
 ## Shared rules
 
+- Author new catalog manifests with `schemaVersion: 2`; schema 1 remains supported for immutable
+  published packages.
 - Every catalog manifest declares `source` as `official` or `thirdParty`. This is provenance, not publisher identity or a directory level.
 - Published payload directories and catalog manifests are immutable.
-- Keep the ZIP target path `packages/<publisher>/<package>/<version>.zip`.
+- Derive the ZIP target path from the manifest identity as
+  `packages/<manifest-id>/<version>.zip`; do not add publisher as a source or catalog directory
+  level.
 - The publisher validates, archives, signs, and revokes packages; it does not install or run them.
 - Preserve unrelated worktree changes.
 - Validate changes with formatting, workspace tests, Clippy, and

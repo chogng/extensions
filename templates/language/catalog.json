@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "packageType": "language",
   "source": "thirdParty",
   "id": "example/example-language",
@@ -12,8 +12,7 @@
       "id": "example",
       "displayName": "Example",
       "aliases": ["example"],
-      "fileExtensions": [".example"],
-      "lsp": false
+      "fileExtensions": [".example"]
     }
   ],
   "capabilities": [

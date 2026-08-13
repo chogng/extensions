@@ -35,6 +35,8 @@ struct LanguagePackageRef {
     version: String,
     #[serde(skip_serializing_if = "is_false")]
     lsp: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language_server: Option<String>,
 }
 
 struct AggregatedLanguage {
@@ -70,7 +72,8 @@ pub(crate) fn language_index_bytes(submissions: &[Submission]) -> Result<Vec<u8>
             entry.packages.insert(LanguagePackageRef {
                 id: submission.manifest.id.to_string(),
                 version: submission.manifest.version.to_string(),
-                lsp: language.lsp,
+                lsp: language.has_lsp(),
+                language_server: language.language_server.clone(),
             });
         }
     }
@@ -86,7 +89,7 @@ pub(crate) fn language_index_bytes(submissions: &[Submission]) -> Result<Vec<u8>
         })
         .collect();
     let index = LanguageIndex {
-        schema_version: 1,
+        schema_version: 2,
         languages,
     };
     let mut bytes = serde_json::to_vec_pretty(&index)

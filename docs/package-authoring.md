@@ -39,8 +39,34 @@ Or a packaged stdio executable:
 ```
 
 Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
-expose `language/` as an `asset`. If any language has `"lsp": true`, the package must expose an
-executable below `server/`.
+expose `language/` as an `asset`. An LSP-enabled schema 2 language references an executable
+capability by ID; the capability declares whether consumers execute it directly or with Node.js:
+
+```json
+{
+  "schemaVersion": 2,
+  "languages": [
+    {
+      "id": "example",
+      "displayName": "Example",
+      "languageServer": "example-language-server"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "executable",
+      "id": "example-language-server",
+      "path": "server/example-language-server",
+      "runtime": "node"
+    }
+  ]
+}
+```
+
+`runtime: "node"` means the consumer invokes `node <capability path>` with a supplied Node.js
+runtime. `runtime: "direct"` means it executes the package path itself. Language server entrypoints
+use LSP over stdio with no required arguments. Schema 1 `lsp` flags remain valid only for existing
+immutable packages; new packages use the explicit schema 2 mapping.
 
 Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.
@@ -52,8 +78,17 @@ Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`
 Optional consumer metadata is referenced through `consumers` and stored at
 `.marketplace/consumers/<consumer>.json`.
 
+Author new catalogs with `schemaVersion: 2`. The validator still accepts schema 1 so published
+records remain verifiable. In schema 2, every `executable` capability declares its `runtime`, and
+`runtime` is invalid on other capability kinds.
+
 Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
 contain absolute paths, `..`, backslashes, symlinks, or hard links.
+
+For Language packages, catalog `languages[]` is authoritative for discovery and LSP launch. The
+payload's `language/package.json` is authoritative for editor assets such as grammar, snippet, and
+configuration paths. Schema 2 validation requires both surfaces to declare the same language IDs
+and file extensions.
 
 ## Publishing behavior
 
