@@ -14,5 +14,8 @@ Marketplace 撤销以 exact `(id, version, digest)` 为单位。发现恶意或�
 先停止新的发布操作，再更新 `revocations/revocations.json`，生成新的顶层 TUF metadata，并验证
 Zeta 将撤销持久化为 durable tombstone。
 
+维护者应使用 `cargo run --locked -p marketplace-tool -- revoke . <plugin-id> <version>` 写入 exact
+digest，并保持 tombstone append-only；完整顺序见 [`docs/publishing.md`](docs/publishing.md)。
+
 TUF root 私钥不得进入 GitHub。targets、snapshot、timestamp 或 publisher 在线密钥疑似泄露时，
 立即禁用发布 workflow 并按 [`docs/publishing.md`](docs/publishing.md) 的职责边界执行轮换与撤销。

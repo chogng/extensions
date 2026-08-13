@@ -32,23 +32,61 @@ metadata while newer clients avoid prefetching ZIPs. `verify` routes the result 
 `RemotePluginMarketplace`; a wrong role, target path, manifest identity, digest, signature, revocation
 document, or archive fails before deployment.
 
+Before reviewing a release PR, also compare it with the target branch:
+
+```bash
+cargo run --locked -p marketplace-tool -- check-history . origin/main
+```
+
+This rejects every change below a Plugin version directory that already exists in the base revision,
+rejects removal of an exact revocation tombstone, and blocks ordinary trusted-root edits. A planned
+root rotation uses `--allow-trust-root-rotation` only after the PR has the maintainer-controlled
+`trust-root-rotation` label and the new root is already pinned on Zeta `main`.
+
 Manifest schema additions must ship in Zeta before a Plugin using them reaches Marketplace `main`.
 In particular, `declarativeExtensions[]` requires Zeta commit
 `9f3317b6b66e6667d156b0331a3d0f7df75eb6f1` or a descendant. This repository pins that exact parser
 for validation, but deployment order remains an operator responsibility: merge/release the Zeta
 consumer first, then merge the Marketplace submission. Older consumers remain fail-closed rather
 than silently ignoring an unknown contribution.
+Validation CI enforces this ordering: all Zeta git dependencies must pin one exact revision already
+contained by `chogng/zeta` `main`, and this repository's trusted root must be byte-identical to the
+root bundled on Zeta `main`. A Marketplace PR that uses a newer schema therefore remains
+intentionally blocked until its companion Zeta consumer PR merges.
 
 ## CI release
 
 `.github/workflows/publish.yml` builds and deploys the static repository to GitHub Pages on every
-accepted `main` change and weekly to refresh expirations. It uses `GITHUB_RUN_NUMBER` as the monotonic
-metadata version. Renaming or replacing this workflow requires preserving that monotonic sequence;
-resetting versions would be rejected by clients that have observed a newer snapshot.
+accepted `main` change and weekly to refresh expirations. It uses repository-wide `GITHUB_RUN_ID` as
+the monotonic metadata version, avoiding the per-workflow counter reset caused by renaming a workflow.
+Any replacement release system must still publish a version greater than every version clients may
+have observed.
 
 Metadata lifetimes are 14 days for timestamp, 30 days for snapshot, and 90 days for targets and the
 publisher delegation. Weekly refresh keeps the repository available while preserving fail-closed
 expiration behavior.
+
+The signing job runs in the `marketplace-production` GitHub environment. Configure the targets,
+snapshot, timestamp, and `chogng` publisher secrets there (or as repository secrets visible to that
+environment), and require reviewer approval for production when the repository plan supports it.
+The root private key remains offline. CI checks for missing secrets before decoding them and erases
+materialized online key files after the build attempt.
+
+## Exact package revocation
+
+Do not hand-calculate or hand-edit a package digest. From a clean branch based on current `main`, run:
+
+```bash
+cargo run --locked -p marketplace-tool -- revoke . chogng/plugin-name 1.2.3
+cargo run --locked -p marketplace-tool -- validate .
+cargo run --locked -p marketplace-tool -- check-history . origin/main
+```
+
+`revoke` loads the immutable source package through Zeta, calculates its normalized digest, and
+atomically inserts the exact ref into `revocations/revocations.json`. Revocations are append-only;
+the history gate rejects deleting an existing tombstone. Merge the emergency PR, confirm the Pages
+deployment contains the updated `targets/zeta/revocations.json`, then verify an affected Zeta profile
+records the durable tombstone. Removing a source entry later is not a recovery mechanism.
 
 ## Key custody
 

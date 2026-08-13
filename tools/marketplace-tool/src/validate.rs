@@ -11,6 +11,8 @@ use zeta_skills::SkillName;
 use zeta_skills::SkillSourceId;
 use zeta_skills::SkillSourceRoot;
 
+use crate::revocation::validate_revocation_source;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(crate) struct Submission {
     pub(crate) root: PathBuf,
@@ -54,6 +56,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
     }
 
     submissions.sort_by(|left, right| (&left.id, &left.version).cmp(&(&right.id, &right.version)));
+    validate_revocation_source(&repository_root, &submissions)?;
     println!(
         "validated canonical template and {} immutable Plugin submission(s)",
         submissions.len()
@@ -159,6 +162,11 @@ fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, S
     }
     if publishers.is_empty() {
         return Err("allowed publisher policy must not be empty".into());
+    }
+    if publishers != BTreeSet::from(["chogng".to_owned()]) {
+        return Err(
+            "current signing configuration supports only the chogng publisher namespace".into(),
+        );
     }
     Ok(publishers)
 }

@@ -25,6 +25,7 @@
 - [ ] `cargo test --locked --workspace` passes.
 - [ ] `cargo clippy --locked --workspace --all-targets -- -D warnings` passes.
 - [ ] `cargo run --locked -p marketplace-tool -- validate .` passes.
+- [ ] `cargo run --locked -p marketplace-tool -- check-history . origin/main` passes.
 
 ## Verification output
 

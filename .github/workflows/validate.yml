@@ -11,10 +11,42 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Install Rust stable
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+      - name: Preserve immutable release history
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+          ALLOW_ROOT_ROTATION: ${{ contains(github.event.pull_request.labels.*.name, 'trust-root-rotation') }}
+        run: |
+          args=(cargo +stable run --locked -p marketplace-tool -- check-history . "$BASE_REVISION")
+          if [[ "$ALLOW_ROOT_ROTATION" == "true" ]]; then
+            args+=(--allow-trust-root-rotation)
+          fi
+          "${args[@]}"
+      - name: Verify Zeta consumer release ordering
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zeta_revision="$(sed -n 's/.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | sort -u)"
+          if [[ "$(printf '%s\n' "$zeta_revision" | sed '/^$/d' | wc -l)" -ne 1 ]]; then
+            echo "Marketplace dependencies must pin one exact Zeta revision" >&2
+            exit 1
+          fi
+          status="$(gh api "repos/chogng/zeta/compare/${zeta_revision}...main" --jq .status)"
+          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
+            echo "Pinned Zeta consumer revision is not yet contained in chogng/zeta main" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/chogng/zeta/main/resources/product-services/marketplace-root.json \
+            --output "$RUNNER_TEMP/zeta-marketplace-root.json"
+          cmp distribution/trusted-root.json "$RUNNER_TEMP/zeta-marketplace-root.json"
       - name: Check formatting
         run: cargo +stable fmt --all -- --check
       - name: Run tests

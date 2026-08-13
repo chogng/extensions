@@ -75,11 +75,14 @@ marketplace/
 | 可安装的 `chogng/aurora-theme` 声明式 Editor Extension | ✅ |
 | Zeta manifest、package digest、path 和 Skill frontmatter 验证 | ✅ |
 | namespace、版本目录与基础 submission policy | ✅ |
+| PR base-history immutable version 与 append-only revocation gate | ✅ |
 | 声明式 Editor Extension package path 与 manifest file 预检 | ✅ |
 | MCP/Connector/可执行 Editor Extension 的领域级运行时预检 | 尚未完成 |
 | deterministic ZIP、`publishers/chogng` delegation 和 TUF 签名 | ✅ |
 | 签名 discovery metadata 与安装时 exact ZIP 下载 | ✅ |
 | Zeta `RemotePluginMarketplace` 消费端验收 | ✅ |
+| Zeta consumer-first revision 与 bundled root 跨仓库门禁 | ✅ |
 | GitHub Pages HTTPS 发布 | 已接线，合入后自动部署 |
 | 撤销数据发布 | ✅ |
-| 恶意包撤销与 durable tombstone 生产演练 | 尚未完成 |
+| exact digest 自动撤销工具 | ✅ |
+| 恶意包撤销与 durable tombstone 生产演练 | 尚未完成（runbook/门禁已具备） |

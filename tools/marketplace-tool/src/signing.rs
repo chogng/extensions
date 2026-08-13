@@ -388,18 +388,7 @@ fn write_revocations(repository_root: &Path, targets_root: &Path) -> Result<(), 
     let source = repository_root.join("revocations/revocations.json");
     let bytes = fs::read(&source)
         .map_err(|error| format!("{} cannot be read: {error}", source.display()))?;
-    let document: serde_json::Value = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("{} is invalid JSON: {error}", source.display()))?;
-    if document
-        .get("schemaVersion")
-        .and_then(|value| value.as_u64())
-        != Some(1)
-        || !document
-            .get("revoked")
-            .is_some_and(serde_json::Value::is_array)
-    {
-        return Err("revocations document must use schemaVersion 1 and a revoked array".into());
-    }
+    crate::revocation::parse_revocations(&bytes)?;
     let destination = targets_root.join("zeta/revocations.json");
     let parent = destination
         .parent()

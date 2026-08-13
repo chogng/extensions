@@ -2,7 +2,9 @@ use std::env;
 use std::path::Path;
 use std::process;
 
+mod history;
 mod package;
+mod revocation;
 mod signing;
 mod validate;
 mod verify;
@@ -19,6 +21,25 @@ fn run() -> Result<(), String> {
     match arguments.as_slice() {
         [command, repository_root] if command == "validate" => {
             validate::validate_repository(Path::new(repository_root)).map(|_| ())
+        }
+        [command, repository_root, base_revision] if command == "check-history" => {
+            history::check_release_history(
+                Path::new(repository_root),
+                base_revision,
+                history::TrustedRootChange::Reject,
+            )
+        }
+        [command, repository_root, base_revision, flag]
+            if command == "check-history" && flag == "--allow-trust-root-rotation" =>
+        {
+            history::check_release_history(
+                Path::new(repository_root),
+                base_revision,
+                history::TrustedRootChange::AllowReviewedRotation,
+            )
+        }
+        [command, repository_root, id, version] if command == "revoke" => {
+            revocation::revoke_package(Path::new(repository_root), id, version)
         }
         [command, key_root, trusted_root] if command == "init-keys" => {
             signing::initialize_keys(Path::new(key_root), Path::new(trusted_root))
@@ -54,5 +75,5 @@ fn run() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>"
+    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <plugin-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>"
 }

@@ -18,11 +18,35 @@ concurrency:
 
 jobs:
   build:
+    environment:
+      name: marketplace-production
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
       - name: Install Rust stable
         run: rustup toolchain install stable --profile minimal
+      - name: Verify release history and Zeta trust pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cargo +stable run --locked -p marketplace-tool -- check-history . HEAD^ --allow-trust-root-rotation
+          zeta_revision="$(sed -n 's/.*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | sort -u)"
+          if [[ "$(printf '%s\n' "$zeta_revision" | sed '/^$/d' | wc -l)" -ne 1 ]]; then
+            echo "Marketplace dependencies must pin one exact Zeta revision" >&2
+            exit 1
+          fi
+          status="$(gh api "repos/chogng/zeta/compare/${zeta_revision}...main" --jq .status)"
+          if [[ "$status" != "ahead" && "$status" != "identical" ]]; then
+            echo "Pinned Zeta consumer revision is not yet contained in chogng/zeta main" >&2
+            exit 1
+          fi
+          curl --fail --silent --show-error --retry 3 \
+            https://raw.githubusercontent.com/chogng/zeta/main/resources/product-services/marketplace-root.json \
+            --output "$RUNNER_TEMP/zeta-marketplace-root.json"
+          cmp distribution/trusted-root.json "$RUNNER_TEMP/zeta-marketplace-root.json"
       - name: Materialize online signing keys
         env:
           TARGETS_KEY: ${{ secrets.TUF_TARGETS_KEY_PK8_BASE64 }}
@@ -30,6 +54,12 @@ jobs:
           TIMESTAMP_KEY: ${{ secrets.TUF_TIMESTAMP_KEY_PK8_BASE64 }}
           PUBLISHER_KEY: ${{ secrets.TUF_PUBLISHER_CHOGNG_KEY_PK8_BASE64 }}
         run: |
+          for value in "$TARGETS_KEY" "$SNAPSHOT_KEY" "$TIMESTAMP_KEY" "$PUBLISHER_KEY"; do
+            if [[ -z "$value" ]]; then
+              echo "Marketplace production signing secrets are incomplete" >&2
+              exit 1
+            fi
+          done
           install -d -m 700 "$RUNNER_TEMP/marketplace-keys"
           printf '%s' "$TARGETS_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/targets.pk8"
           printf '%s' "$SNAPSHOT_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/snapshot.pk8"
@@ -37,9 +67,16 @@ jobs:
           printf '%s' "$PUBLISHER_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/publisher-chogng.pk8"
           chmod 600 "$RUNNER_TEMP/marketplace-keys"/*.pk8
       - name: Build signed distribution
-        run: cargo +stable run --locked -p marketplace-tool -- build . "$RUNNER_TEMP/marketplace-keys" distribution/trusted-root.json dist "$GITHUB_RUN_NUMBER"
+        run: cargo +stable run --locked -p marketplace-tool -- build . "$RUNNER_TEMP/marketplace-keys" distribution/trusted-root.json dist "$GITHUB_RUN_ID"
       - name: Verify through Zeta consumer
         run: cargo +stable run --locked -p marketplace-tool -- verify . dist distribution/trusted-root.json
+      - name: Remove materialized signing keys
+        if: always()
+        run: |
+          if [[ -d "$RUNNER_TEMP/marketplace-keys" ]]; then
+            find "$RUNNER_TEMP/marketplace-keys" -type f -delete
+            rmdir "$RUNNER_TEMP/marketplace-keys"
+          fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -51,7 +88,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    timeout-minutes: 15
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
@@ -60,5 +99,12 @@ jobs:
           MARKETPLACE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/timestamp.json" >/dev/null
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/snapshot.json" >/dev/null
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/targets.json" >/dev/null
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/publishers%2Fchogng.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/plugins/chogng/code-review/0.1.0.zip" >/dev/null
+          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/zeta/revocations.json" >/dev/null
+          find plugins -mindepth 3 -maxdepth 3 -type d -print0 | while IFS= read -r -d '' version_root; do
+            target="${version_root#plugins/}.zip"
+            curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
+              "${MARKETPLACE_URL}targets/plugins/${target}" >/dev/null
+          done

@@ -75,6 +75,7 @@ cargo fmt --all -- --check
 cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo run --locked -p marketplace-tool -- validate .
+cargo run --locked -p marketplace-tool -- check-history . origin/main
 ```
 
 Validator 直接复用 pinned Zeta revision 中的 `LocalPluginPackage`、normalized digest 和
