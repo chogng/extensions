@@ -53,6 +53,9 @@ Validation CI enforces this ordering: all Zeta git dependencies must pin one exa
 contained by `chogng/zeta` `main`, and this repository's trusted root must be byte-identical to the
 root bundled on Zeta `main`. A Marketplace PR that uses a newer schema therefore remains
 intentionally blocked until its companion Zeta consumer PR merges.
+If the consumer PR is squash-merged, update every Zeta `rev` in `Cargo.toml` to the resulting
+released `main` commit and refresh `Cargo.lock`; a feature-branch commit that is no longer an
+ancestor of `main` is intentionally not accepted as release evidence.
 
 ## CI release
 
