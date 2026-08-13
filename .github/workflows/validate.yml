@@ -29,6 +29,14 @@ jobs:
             args+=(--allow-trust-root-rotation)
           fi
           "${args[@]}"
+      - name: Check formatting
+        run: cargo +stable fmt --all -- --check
+      - name: Run tests
+        run: cargo +stable test --locked --workspace
+      - name: Run Clippy
+        run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+      - name: Validate Marketplace source
+        run: cargo +stable run --locked -p marketplace-tool -- validate .
       - name: Verify Zeta consumer release ordering
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,11 +55,3 @@ jobs:
             https://raw.githubusercontent.com/chogng/zeta/main/resources/product-services/marketplace-root.json \
             --output "$RUNNER_TEMP/zeta-marketplace-root.json"
           cmp distribution/trusted-root.json "$RUNNER_TEMP/zeta-marketplace-root.json"
-      - name: Check formatting
-        run: cargo +stable fmt --all -- --check
-      - name: Run tests
-        run: cargo +stable test --locked --workspace
-      - name: Run Clippy
-        run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
-      - name: Validate Marketplace source
-        run: cargo +stable run --locked -p marketplace-tool -- validate .
