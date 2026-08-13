@@ -9,3 +9,7 @@ the four online keys are stored as repository secrets and materialized only in a
 
 Root rotation is a deliberate product update. Do not replace this file without producing a valid TUF
 root rotation and updating Zeta's pinned copy.
+
+Published delegated metadata keeps both the TUF percent-encoded filename and an identical nested
+path alias because static HTTP hosts decode `%2F` before file lookup. The alias is transport
+compatibility only; the signed delegated role remains exactly `publishers/chogng`.

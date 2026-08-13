@@ -271,6 +271,7 @@ async fn sign_distribution(
     if by_publisher.keys().any(|publisher| publisher != "chogng") {
         return Err("a publisher signing key is not configured for this namespace".into());
     }
+    let publishers = by_publisher.keys().cloned().collect::<Vec<_>>();
     for publisher in by_publisher.keys() {
         editor
             .delegate_role(
@@ -338,10 +339,33 @@ async fn sign_distribution(
         .sign(&top_role_keys)
         .await
         .map_err(|error| format!("TUF repository cannot be signed: {error}"))?;
+    let metadata_root = distribution_root.join("metadata");
     signed
-        .write(distribution_root.join("metadata"))
+        .write(&metadata_root)
         .await
         .map_err(|error| format!("TUF metadata cannot be written: {error}"))?;
+    write_http_delegation_aliases(&metadata_root, &publishers)?;
+    Ok(())
+}
+
+fn write_http_delegation_aliases(
+    metadata_root: &Path,
+    publishers: &[String],
+) -> Result<(), String> {
+    let aliases = metadata_root.join("publishers");
+    fs::create_dir_all(&aliases)
+        .map_err(|error| format!("{} cannot be created: {error}", aliases.display()))?;
+    for publisher in publishers {
+        let source = metadata_root.join(format!("publishers%2F{publisher}.json"));
+        let destination = aliases.join(format!("{publisher}.json"));
+        fs::copy(&source, &destination).map_err(|error| {
+            format!(
+                "delegated metadata alias {} cannot be written from {}: {error}",
+                destination.display(),
+                source.display()
+            )
+        })?;
+    }
     Ok(())
 }
 
@@ -434,3 +458,7 @@ fn restrict_file(path: &Path) -> Result<(), String> {
 fn restrict_file(_path: &Path) -> Result<(), String> {
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "signing_tests.rs"]
+mod tests;
