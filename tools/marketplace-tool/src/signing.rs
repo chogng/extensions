@@ -79,13 +79,10 @@ pub(crate) fn build_distribution(
         return Err("the distribution must contain at least one Plugin".into());
     }
     require_signing_material(key_root, trusted_root)?;
-    ensure_safe_output(repository_root, key_root, output_root)?;
-
-    let parent = output_root
-        .parent()
-        .ok_or_else(|| "distribution output has no parent directory".to_owned())?;
+    let parent = output_parent(output_root)?;
     fs::create_dir_all(parent)
         .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
+    ensure_safe_output(repository_root, key_root, output_root)?;
     let staging = tempfile::Builder::new()
         .prefix(".marketplace-dist-")
         .tempdir_in(parent)
@@ -132,9 +129,7 @@ fn ensure_safe_output(
     if filename.is_empty() {
         return Err("distribution output must be a named directory".into());
     }
-    let parent = output_root
-        .parent()
-        .ok_or_else(|| "distribution output has no parent directory".to_owned())?
+    let parent = output_parent(output_root)?
         .canonicalize()
         .map_err(|error| format!("distribution output parent is unavailable: {error}"))?;
     let resolved = parent.join(filename);
@@ -157,6 +152,17 @@ fn ensure_safe_output(
         }
     }
     Ok(())
+}
+
+fn output_parent(output_root: &Path) -> Result<&Path, String> {
+    let parent = output_root
+        .parent()
+        .ok_or_else(|| "distribution output has no parent directory".to_owned())?;
+    if parent.as_os_str().is_empty() {
+        Ok(Path::new("."))
+    } else {
+        Ok(parent)
+    }
 }
 
 async fn write_trusted_root(key_root: &Path, destination: &Path) -> Result<(), String> {
