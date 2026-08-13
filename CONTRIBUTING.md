@@ -73,6 +73,9 @@ cargo run --locked -p marketplace-tool -- validate .
 Validator 直接复用 pinned Zeta revision 中的 `LocalPluginPackage`、normalized digest 和
 `zeta-skills` frontmatter authority，不维护第二套 manifest parser。
 
+维护者可以在不发布的临时目录中执行完整发行验收；命令和密钥边界见
+[`docs/publishing.md`](docs/publishing.md)。投稿者不需要也不应获得任何 Marketplace signing key。
+
 ## 6. 提交 PR
 
 推荐标题：
