@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/toml",
+  "version": "1.0.0",
+  "displayName": "TOML Language Support",
+  "description": "TOML language metadata, TextMate grammars, and Markdown frontmatter support.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "toml",
+      "displayName": "TOML",
+      "aliases": ["TOML"],
+      "fileExtensions": [".toml"]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/python",
+  "version": "1.0.0",
+  "displayName": "Python Language Support",
+  "description": "Python language metadata, indentation configuration, and TextMate grammars.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "python",
+      "displayName": "Python",
+      "aliases": ["Python", "py"],
+      "fileExtensions": [
+        ".py",
+        ".rpy",
+        ".pyw",
+        ".cpy",
+        ".gyp",
+        ".gypi",
+        ".pyi",
+        ".ipy",
+        ".pyt"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

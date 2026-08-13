@@ -75,6 +75,10 @@ struct LanguageAssetManifest {
 #[derive(Deserialize)]
 struct LanguageContributions {
     languages: Vec<LanguageAssetDeclaration>,
+    #[serde(default)]
+    grammars: Vec<LanguageGrammarDeclaration>,
+    #[serde(default)]
+    snippets: Vec<LanguageSnippetDeclaration>,
 }
 
 #[derive(Deserialize)]
@@ -82,6 +86,21 @@ struct LanguageAssetDeclaration {
     id: String,
     #[serde(default)]
     extensions: Vec<String>,
+    #[serde(default)]
+    configuration: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LanguageGrammarDeclaration {
+    #[serde(default)]
+    language: Option<String>,
+    path: String,
+}
+
+#[derive(Deserialize)]
+struct LanguageSnippetDeclaration {
+    language: String,
+    path: String,
 }
 
 #[derive(Deserialize)]
@@ -446,7 +465,7 @@ fn validate_language_layout(
 ) -> Result<(), String> {
     validate_asset_package_layout(root, manifest, entries, "language", "language")?;
     if manifest.schema_version == 2 {
-        validate_language_asset_manifest(root, manifest)?;
+        validate_language_asset_manifest(root, manifest, entries)?;
     }
     if manifest.languages.iter().any(|language| language.has_lsp())
         && !manifest.capabilities.iter().any(|capability| {
@@ -461,15 +480,27 @@ fn validate_language_layout(
     Ok(())
 }
 
-fn validate_language_asset_manifest(root: &Path, manifest: &PackageManifest) -> Result<(), String> {
+fn validate_language_asset_manifest(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
     let path = root.join("language/package.json");
     let asset_manifest: LanguageAssetManifest = serde_json::from_slice(
         &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
     )
     .map_err(|error| format!("language package.json is invalid: {error}"))?;
 
+    let LanguageContributions {
+        languages,
+        grammars,
+        snippets,
+    } = asset_manifest.contributes;
     let mut asset_languages = BTreeMap::<String, BTreeSet<String>>::new();
-    for language in asset_manifest.contributes.languages {
+    for language in languages {
+        if let Some(configuration) = &language.configuration {
+            require_language_asset_file(entries, configuration, "language configuration")?;
+        }
         let extensions = language.extensions.into_iter().collect::<BTreeSet<_>>();
         if asset_languages
             .insert(language.id.clone(), extensions)
@@ -480,6 +511,25 @@ fn validate_language_asset_manifest(root: &Path, manifest: &PackageManifest) -> 
                 language.id
             ));
         }
+    }
+    for grammar in grammars {
+        if let Some(language) = &grammar.language
+            && !asset_languages.contains_key(language)
+        {
+            return Err(format!(
+                "language grammar references undeclared language '{language}'"
+            ));
+        }
+        require_language_asset_file(entries, &grammar.path, "language grammar")?;
+    }
+    for snippet in snippets {
+        if !asset_languages.contains_key(&snippet.language) {
+            return Err(format!(
+                "language snippet references undeclared language '{}'",
+                snippet.language
+            ));
+        }
+        require_language_asset_file(entries, &snippet.path, "language snippet")?;
     }
     let catalog_languages = manifest
         .languages
@@ -501,6 +551,17 @@ fn validate_language_asset_manifest(root: &Path, manifest: &PackageManifest) -> 
         ));
     }
     Ok(())
+}
+
+fn require_language_asset_file(
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    reference: &str,
+    label: &str,
+) -> Result<(), String> {
+    let relative = reference.strip_prefix("./").unwrap_or(reference);
+    let path = PackagePath::new(format!("language/{relative}"))
+        .map_err(|error| format!("{label} path '{reference}' is invalid: {error}"))?;
+    require_entry(entries, &path, ScannedEntryKind::File, label)
 }
 
 fn validate_mcp_manifest(

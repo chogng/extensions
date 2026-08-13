@@ -88,7 +88,8 @@ contain absolute paths, `..`, backslashes, symlinks, or hard links.
 For Language packages, catalog `languages[]` is authoritative for discovery and LSP launch. The
 payload's `language/package.json` is authoritative for editor assets such as grammar, snippet, and
 configuration paths. Schema 2 validation requires both surfaces to declare the same language IDs
-and file extensions.
+and file extensions, every referenced editor asset to be a real package file, and every grammar or
+snippet language ID to be declared by the package.
 
 ## Publishing behavior
 

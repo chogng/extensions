@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/github",
+  "version": "1.0.0",
+  "displayName": "GitHub",
+  "description": "Connects GitHub repositories, issues, pull requests, reviews, and workflow status to compatible hosts.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "github",
+      "path": "connectors/github.json"
+    },
+    {
+      "kind": "skill",
+      "id": "github-workflow",
+      "path": "skills/github-workflow"
+    }
+  ]
+}

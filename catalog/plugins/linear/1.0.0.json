@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/linear",
+  "version": "1.0.0",
+  "displayName": "Linear",
+  "description": "Connects Linear issues, projects, cycles, and team planning workflows to compatible hosts.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "linear",
+      "path": "connectors/linear.json"
+    },
+    {
+      "kind": "skill",
+      "id": "linear-workflow",
+      "path": "skills/linear-workflow"
+    }
+  ]
+}

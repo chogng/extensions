@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "linear",
+  "displayName": "Linear",
+  "authentication": "oauth"
+}

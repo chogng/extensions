@@ -274,6 +274,136 @@ fn schema_two_language_assets_must_match_catalog_discovery_metadata() {
     assert!(error.contains("must match catalog languages"));
 }
 
+#[test]
+fn schema_two_language_assets_require_referenced_editor_files() {
+    let cases = [
+        (
+            json!({
+                "languages": [{
+                    "id": "example",
+                    "extensions": [".example"],
+                    "configuration": "./language-configuration.json"
+                }]
+            }),
+            "language configuration path",
+        ),
+        (
+            json!({
+                "languages": [{"id": "example", "extensions": [".example"]}],
+                "grammars": [{
+                    "language": "example",
+                    "scopeName": "source.example",
+                    "path": "./syntaxes/example.tmLanguage.json"
+                }]
+            }),
+            "language grammar path",
+        ),
+        (
+            json!({
+                "languages": [{"id": "example", "extensions": [".example"]}],
+                "snippets": [{
+                    "language": "example",
+                    "path": "./snippets/example.json"
+                }]
+            }),
+            "language snippet path",
+        ),
+    ];
+
+    for (contributes, expected_error) in cases {
+        let root = TempDir::new().unwrap();
+        fs::create_dir_all(root.path().join("language")).unwrap();
+        fs::write(root.path().join("README.md"), "# Example Language\n").unwrap();
+        fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+        fs::write(
+            root.path().join("language/package.json"),
+            serde_json::to_vec(&json!({"contributes": contributes})).unwrap(),
+        )
+        .unwrap();
+
+        let manifest: PackageManifest = serde_json::from_value(json!({
+            "schemaVersion": 2,
+            "packageType": "language",
+            "source": "thirdParty",
+            "id": "community/example-language",
+            "version": "2.0.0",
+            "displayName": "Example Language",
+            "description": "Example language support.",
+            "license": "MIT",
+            "languages": [{
+                "id": "example",
+                "displayName": "Example",
+                "fileExtensions": [".example"]
+            }],
+            "capabilities": [{
+                "kind": "asset",
+                "id": "language-assets",
+                "path": "language"
+            }]
+        }))
+        .unwrap();
+        manifest.validate().unwrap();
+
+        let error = load_package(root.path(), &manifest).unwrap_err();
+        assert!(error.contains(expected_error), "{error}");
+        assert!(error.contains("does not exist"), "{error}");
+    }
+}
+
+#[test]
+fn schema_two_language_assets_reject_undeclared_contribution_language_ids() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("language/syntaxes")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example Language\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("language/package.json"),
+        r#"{
+            "contributes": {
+                "languages": [{"id": "example", "extensions": [".example"]}],
+                "grammars": [{
+                    "language": "different",
+                    "scopeName": "source.example",
+                    "path": "./syntaxes/example.tmLanguage.json"
+                }]
+            }
+        }"#,
+    )
+    .unwrap();
+    fs::write(
+        root.path()
+            .join("language/syntaxes/example.tmLanguage.json"),
+        "{}",
+    )
+    .unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "language",
+        "source": "thirdParty",
+        "id": "community/example-language",
+        "version": "2.0.0",
+        "displayName": "Example Language",
+        "description": "Example language support.",
+        "license": "MIT",
+        "languages": [{
+            "id": "example",
+            "displayName": "Example",
+            "fileExtensions": [".example"]
+        }],
+        "capabilities": [{
+            "kind": "asset",
+            "id": "language-assets",
+            "path": "language"
+        }]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+
+    let error = load_package(root.path(), &manifest).unwrap_err();
+    assert!(error.contains("references undeclared language 'different'"));
+}
+
 #[cfg(unix)]
 #[test]
 fn executable_capability_requires_executable_mode() {
