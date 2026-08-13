@@ -1,0 +1,10 @@
+[package]
+name = "marketplace-tool"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+zeta-plugins.workspace = true
+zeta-skills.workspace = true

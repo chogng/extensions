@@ -1,0 +1,3 @@
+# One lowercase publisher namespace per line.
+# MVP remains first-party until signing, update, and revocation drills are stable.
+chogng

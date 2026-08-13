@@ -1,0 +1,12 @@
+[workspace]
+members = ["tools/marketplace-tool"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+version = "0.1.0"
+
+[workspace.dependencies]
+zeta-plugins = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
+zeta-skills = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
