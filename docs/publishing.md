@@ -10,8 +10,8 @@ Source submissions and generated distribution files have separate owners:
 | Online roles | GitHub Actions secrets | targets, delegated targets, snapshot, timestamp metadata |
 
 The `dist/` directory is generated and ignored. Never hand-edit it or commit a generated
-`.zeta-marketplace/marketplace.json`; Zeta creates that local snapshot only after verifying the
-remote repository and every package.
+Marketplace catalog. Zeta projects the signed TUF discovery metadata in memory and materializes only
+the exact package selected for installation or update.
 
 ## Local release rehearsal
 
@@ -25,9 +25,12 @@ cargo run --locked -p marketplace-tool -- verify \
 ```
 
 `build` validates every submission, writes deterministic ZIPs, computes Zeta's normalized package
-digest, creates the exact `publishers/<publisher>` delegation and signs all TUF roles. `verify` routes
-the result through Zeta's real `RemotePluginMarketplace`; a wrong role, target path, manifest identity,
-digest, signature, revocation document, or archive fails before deployment.
+digest, preserves the v1 `zetaPlugin` exact identity metadata, adds a separate `zetaCatalog` manifest
+and package-statistics projection, creates the exact `publishers/<publisher>` delegation, and signs all
+TUF roles. Keeping discovery in a separate custom field lets existing strict clients ignore the new
+metadata while newer clients avoid prefetching ZIPs. `verify` routes the result through Zeta's real
+`RemotePluginMarketplace`; a wrong role, target path, manifest identity, digest, signature, revocation
+document, or archive fails before deployment.
 
 ## CI release
 

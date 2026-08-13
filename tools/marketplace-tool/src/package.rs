@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use tough::TargetName;
 use zeta_plugins::InstalledPluginRef;
 use zeta_plugins::LocalPluginPackage;
+use zeta_plugins::PackageFileStats;
+use zeta_plugins::PluginManifest;
 use zip::CompressionMethod;
 use zip::DateTime;
 use zip::ZipWriter;
@@ -16,6 +18,8 @@ use crate::validate::Submission;
 #[derive(Clone, Debug)]
 pub(crate) struct PackageArtifact {
     pub(crate) package: InstalledPluginRef,
+    pub(crate) manifest: PluginManifest,
+    pub(crate) stats: PackageFileStats,
     pub(crate) path: PathBuf,
     pub(crate) target_name: TargetName,
 }
@@ -47,6 +51,8 @@ pub(crate) fn write_package(
 
     Ok(PackageArtifact {
         package: package_ref,
+        manifest: package.manifest().clone(),
+        stats: package.stats(),
         path: destination,
         target_name,
     })

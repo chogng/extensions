@@ -306,15 +306,12 @@ async fn sign_distribution(
             let mut target = Target::from_path(&artifact.path).await.map_err(|error| {
                 format!("{} cannot be described: {error}", artifact.path.display())
             })?;
-            target.custom.insert(
-                "zetaPlugin".into(),
-                serde_json::json!({
-                    "schemaVersion": 1,
-                    "id": artifact.package.id,
-                    "version": artifact.package.version,
-                    "packageDigest": artifact.package.digest,
-                }),
-            );
+            target
+                .custom
+                .insert("zetaPlugin".into(), plugin_identity_metadata(artifact));
+            target
+                .custom
+                .insert("zetaCatalog".into(), plugin_catalog_metadata(artifact));
             editor
                 .add_target(artifact.target_name.clone(), target)
                 .map_err(|error| {
@@ -346,6 +343,24 @@ async fn sign_distribution(
         .map_err(|error| format!("TUF metadata cannot be written: {error}"))?;
     write_http_delegation_aliases(&metadata_root, &publishers)?;
     Ok(())
+}
+
+fn plugin_identity_metadata(artifact: &PackageArtifact) -> serde_json::Value {
+    serde_json::json!({
+        "schemaVersion": 1,
+        "id": artifact.package.id,
+        "version": artifact.package.version,
+        "packageDigest": artifact.package.digest,
+    })
+}
+
+fn plugin_catalog_metadata(artifact: &PackageArtifact) -> serde_json::Value {
+    serde_json::json!({
+        "schemaVersion": 1,
+        "manifest": artifact.manifest,
+        "packageFileCount": artifact.stats.file_count,
+        "packageSizeBytes": artifact.stats.total_bytes,
+    })
 }
 
 fn write_http_delegation_aliases(
