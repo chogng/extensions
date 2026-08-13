@@ -75,6 +75,12 @@ environment), and require reviewer approval for production when the repository p
 The root private key remains offline. CI checks for missing secrets before decoding them and erases
 materialized online key files after the build attempt.
 
+Repository settings protect `main`: changes require a pull request with the up-to-date `validate`
+check, unresolved review conversations block merge, administrators cannot bypass the rule, and
+force-push or branch deletion is disabled. The `marketplace-production` environment additionally
+admits only the `main` branch; the current private-repository plan does not expose environment
+reviewer protection, so the workflow must not claim that a second approval gate exists.
+
 ## Exact package revocation
 
 Do not hand-calculate or hand-edit a package digest. From a clean branch based on current `main`, run:
