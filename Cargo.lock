@@ -1961,12 +1961,12 @@ dependencies = [
 [[package]]
 name = "zeta-async-utils"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 
 [[package]]
 name = "zeta-file-identity"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "windows-sys 0.59.0",
 ]
@@ -1974,7 +1974,7 @@ dependencies = [
 [[package]]
 name = "zeta-http-client"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "rustls",
  "rustls-native-certs",
@@ -1985,7 +1985,7 @@ dependencies = [
 [[package]]
 name = "zeta-plugin-marketplace"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "futures",
  "serde",
@@ -2003,7 +2003,7 @@ dependencies = [
 [[package]]
 name = "zeta-plugins"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "getrandom 0.2.17",
  "semver",
@@ -2017,7 +2017,7 @@ dependencies = [
 [[package]]
 name = "zeta-protocol"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "schemars",
  "serde",
@@ -2029,7 +2029,7 @@ dependencies = [
 [[package]]
 name = "zeta-sandboxing"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "zeta-workspace",
 ]
@@ -2037,7 +2037,7 @@ dependencies = [
 [[package]]
 name = "zeta-skills"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "serde",
  "serde_yaml",
@@ -2049,7 +2049,7 @@ dependencies = [
 [[package]]
 name = "zeta-tools"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "bm25",
  "regex",
@@ -2063,7 +2063,7 @@ dependencies = [
 [[package]]
 name = "zeta-workspace"
 version = "0.1.0"
-source = "git+https://github.com/chogng/zeta?rev=0b058d228dd40e7d24d1644975f5f041dc976ec6#0b058d228dd40e7d24d1644975f5f041dc976ec6"
+source = "git+https://github.com/chogng/zeta?rev=9f3317b6b66e6667d156b0331a3d0f7df75eb6f1#9f3317b6b66e6667d156b0331a3d0f7df75eb6f1"
 dependencies = [
  "dunce",
  "serde",

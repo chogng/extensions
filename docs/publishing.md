@@ -32,6 +32,13 @@ metadata while newer clients avoid prefetching ZIPs. `verify` routes the result 
 `RemotePluginMarketplace`; a wrong role, target path, manifest identity, digest, signature, revocation
 document, or archive fails before deployment.
 
+Manifest schema additions must ship in Zeta before a Plugin using them reaches Marketplace `main`.
+In particular, `declarativeExtensions[]` requires Zeta commit
+`9f3317b6b66e6667d156b0331a3d0f7df75eb6f1` or a descendant. This repository pins that exact parser
+for validation, but deployment order remains an operator responsibility: merge/release the Zeta
+consumer first, then merge the Marketplace submission. Older consumers remain fail-closed rather
+than silently ignoring an unknown contribution.
+
 ## CI release
 
 `.github/workflows/publish.yml` builds and deploys the static repository to GitHub Pages on every

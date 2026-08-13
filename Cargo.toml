@@ -16,7 +16,7 @@ tokio = { version = "1", features = ["rt"] }
 tough = "0.24"
 url = "2"
 zip = { version = "4.6.1", default-features = false, features = ["deflate-flate2"] }
-zeta-http-client = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
-zeta-plugin-marketplace = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
-zeta-plugins = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
-zeta-skills = { git = "https://github.com/chogng/zeta", rev = "0b058d228dd40e7d24d1644975f5f041dc976ec6" }
+zeta-http-client = { git = "https://github.com/chogng/zeta", rev = "9f3317b6b66e6667d156b0331a3d0f7df75eb6f1" }
+zeta-plugin-marketplace = { git = "https://github.com/chogng/zeta", rev = "9f3317b6b66e6667d156b0331a3d0f7df75eb6f1" }
+zeta-plugins = { git = "https://github.com/chogng/zeta", rev = "9f3317b6b66e6667d156b0331a3d0f7df75eb6f1" }
+zeta-skills = { git = "https://github.com/chogng/zeta", rev = "9f3317b6b66e6667d156b0331a3d0f7df75eb6f1" }

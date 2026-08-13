@@ -38,8 +38,9 @@ Zeta 的私有、受审核 Plugin registry source。这个仓库负责规范 Plu
 完整步骤见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，字段说明见
 [`docs/plugin-authoring.md`](docs/plugin-authoring.md)。
 
-当前第一方 Plugin 包括 [`chogng/code-review`](plugins/chogng/code-review/0.1.0) 和
-[`chogng/plugin-starter`](plugins/chogng/plugin-starter/0.1.0)。签名、密钥职责、本地 release
+当前第一方 Plugin 包括 [`chogng/code-review`](plugins/chogng/code-review/0.1.0)、
+[`chogng/plugin-starter`](plugins/chogng/plugin-starter/0.1.0) 和首个声明式 Extension
+[`chogng/aurora-theme`](plugins/chogng/aurora-theme/0.1.0)。签名、密钥职责、本地 release
 rehearsal 和 CI 发布契约见 [`docs/publishing.md`](docs/publishing.md)。
 
 ## Repository layout
@@ -71,9 +72,11 @@ marketplace/
 | 可复制的 Skills-only starter | ✅ |
 | 首个 `chogng/code-review` Plugin | ✅ |
 | 可安装的 `chogng/plugin-starter` Skill + template asset | ✅ |
+| 可安装的 `chogng/aurora-theme` 声明式 Editor Extension | ✅ |
 | Zeta manifest、package digest、path 和 Skill frontmatter 验证 | ✅ |
 | namespace、版本目录与基础 submission policy | ✅ |
-| MCP/Connector/Editor Extension 的领域级运行时预检 | 尚未完成 |
+| 声明式 Editor Extension package path 与 manifest file 预检 | ✅ |
+| MCP/Connector/可执行 Editor Extension 的领域级运行时预检 | 尚未完成 |
 | deterministic ZIP、`publishers/chogng` delegation 和 TUF 签名 | ✅ |
 | 签名 discovery metadata 与安装时 exact ZIP 下载 | ✅ |
 | Zeta `RemotePluginMarketplace` 消费端验收 | ✅ |

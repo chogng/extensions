@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "chogng/example-theme",
+  "version": "0.1.0",
+  "displayName": "Example Theme",
+  "description": "A minimal permission-free declarative Editor Extension Plugin.",
+  "license": "MIT",
+  "compatibility": {
+    "zeta": ">=0.1.0"
+  },
+  "contributions": {
+    "declarativeExtensions": [
+      {
+        "id": "example-theme",
+        "path": "extensions/example-theme"
+      }
+    ]
+  },
+  "permissions": [],
+  "credentialSlots": []
+}

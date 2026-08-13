@@ -31,7 +31,7 @@ plugin-root/
 | `description` | 简洁说明用户价值和使用边界 |
 | `license` | SPDX identifier 或明确的 license label |
 | `compatibility.zeta` | Zeta SemVer requirement |
-| `contributions` | Skills、MCP servers、Connectors、assets 或 executable Editor Extensions |
+| `contributions` | Skills、MCP servers、Connectors、assets、declarative 或 executable Editor Extensions |
 | `permissions` | tagged permission list；空数组表示不请求额外 capability |
 | `credentialSlots` | 只声明 credential 需求，绝不包含 secret value |
 | `metadata` | 可选；key 必须是 `<publisher>/<key>` |
@@ -44,10 +44,28 @@ plugin-root/
 - Skill frontmatter `name` 必须等于 manifest-local Skill contribution ID；
 - 同一 `(Plugin ID, version)` 只能对应一个 normalized package digest。
 
-## 为什么 starter 只包含 Skill
+## 声明式 Editor Extension
+
+静态 language、grammar、snippet、theme 或 debugger package 放在 Plugin 内部，并由外层 manifest
+显式引用：
+
+```json
+{
+  "declarativeExtensions": [
+    { "id": "example-theme", "path": "extensions/example-theme" }
+  ]
+}
+```
+
+该目录必须包含 regular `package.json`。它不声明 executable，不需要 `process` permission，也不获得
+workspace、network 或 credential authority。可以从
+[`templates/declarative-extension-plugin`](../templates/declarative-extension-plugin) 开始，完整可安装
+例子是 [`chogng/aurora-theme`](../plugins/chogng/aurora-theme/0.1.0)。
+
+## 为什么默认 starter 只包含 Skill
 
 Skills-only Plugin 没有默认 process、network 或 workspace permission，最适合验证 authoring 和安装
-链路。需要 MCP、Connector 或 executable Editor Extension 时可以扩展 manifest，但 PR 必须补充领域
+链路。声明式 Extension 可以使用专用模板；需要 MCP、Connector 或 executable Editor Extension 时可以扩展 manifest，但 PR 必须补充领域
 定义、credential、权限和运行时 threat model；当前 CI 还没有覆盖这些贡献的全部 runtime 预检。
 
 Zeta 的完整跨域契约见

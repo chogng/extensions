@@ -2,7 +2,8 @@
 
 ## 1. 从模板创建不可变版本
 
-将 `templates/plugin` 复制到：
+将 Skills starter `templates/plugin` 或静态 Extension starter
+`templates/declarative-extension-plugin` 复制到：
 
 ```text
 plugins/<publisher>/<plugin-name>/<version>/
@@ -46,7 +47,13 @@ description: Reviews code changes for correctness and maintainability. Use for P
 正文应说明：何时使用、所需输入、执行步骤、成功结果和停止条件。只有真正需要复用时才增加
 `scripts/`、`references/` 或 `assets/`。
 
-## 4. 解释权限
+## 4. 编写声明式 Extensions
+
+`declarativeExtensions[]` 的每个 path 都是包含 `package.json` 的静态 Extension 目录。外层 Plugin
+version、内层 Extension version 和提交目录 version 应一起更新。静态包不得加入 executable 或把
+`editorExtensions[]` 当成别名；若需要执行代码，必须走独立的可执行 Extension threat model。
+
+## 5. 解释权限
 
 PR 必须逐项解释所有非空权限：
 
@@ -59,7 +66,7 @@ PR 必须逐项解释所有非空权限：
 禁止 wildcard network host、模糊的全目录权限和未由 contribution 使用的 process permission。
 不得把 secrets 写入 manifest、Skill、MCP definition、fixture 或日志。
 
-## 5. 本地验证
+## 6. 本地验证
 
 从仓库根目录运行：
 
@@ -76,7 +83,7 @@ Validator 直接复用 pinned Zeta revision 中的 `LocalPluginPackage`、normal
 维护者可以在不发布的临时目录中执行完整发行验收；命令和密钥边界见
 [`docs/publishing.md`](docs/publishing.md)。投稿者不需要也不应获得任何 Marketplace signing key。
 
-## 6. 提交 PR
+## 7. 提交 PR
 
 推荐标题：
 
