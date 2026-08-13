@@ -7,16 +7,25 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 
     let submissions = validate_repository(&root).unwrap();
 
-    assert_eq!(submissions.len(), 13);
+    assert_eq!(submissions.len(), 19);
     assert!(
         submissions
             .iter()
             .all(|submission| submission.manifest.id.publisher() == "marketplace")
     );
-    assert!(
+    assert_eq!(
         submissions
             .iter()
-            .all(|submission| submission.manifest.source.to_string() == "official")
+            .filter(|submission| submission.manifest.source.to_string() == "official")
+            .count(),
+        15
+    );
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.manifest.source.to_string() == "thirdParty")
+            .count(),
+        4
     );
     assert_eq!(
         submissions
@@ -30,14 +39,14 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Skill)
             .count(),
-        2
+        6
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Mcp)
             .count(),
-        0
+        2
     );
     assert_eq!(
         submissions

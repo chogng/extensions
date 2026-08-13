@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/playwright-interactive",
+  "version": "1.0.0",
+  "displayName": "Playwright Interactive",
+  "description": "Runs persistent browser and Electron sessions for iterative functional, visual, and viewport QA.",
+  "license": "Apache-2.0",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "playwright-interactive",
+      "path": "skill"
+    }
+  ]
+}

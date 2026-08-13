@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "packageType": "mcp",
+  "source": "thirdParty",
+  "id": "marketplace/chrome-devtools-mcp",
+  "version": "1.7.0",
+  "displayName": "Chrome DevTools MCP",
+  "description": "Controls and inspects Chrome with DevTools automation, debugging, network, and performance tools.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "mcp",
+      "id": "chrome-devtools-mcp",
+      "path": "mcp/package.json"
+    }
+  ]
+}
