@@ -25,6 +25,11 @@ Skill catalogs use `"packageType": "skill"` and declare exactly one `skill` capa
 skill/SKILL.md
 ```
 
+Marketplace verifies that the declared directory and `SKILL.md` exist, but does not parse or
+constrain Skill frontmatter. Frontmatter and instruction semantics belong to the consuming host.
+Authors should follow the target host's conventions without turning them into registry integrity
+requirements.
+
 MCP catalogs use `"packageType": "mcp"` and declare exactly one `mcp` capability at
 `mcp/package.json`. The definition may use an HTTP endpoint:
 
@@ -37,6 +42,12 @@ Or a packaged stdio executable:
 ```json
 {"schemaVersion": 1, "transport": "stdio", "command": "server/example", "args": []}
 ```
+
+When an authoritative upstream MCP is already available from a public runtime registry, the
+packaged command may be a thin launcher that obtains an exact pinned upstream version. Do not use a
+moving tag such as `latest`. Document the required runtime, package manager, first-run network
+access, and cache behavior in the package README. Vendor the complete upstream dependency tree only
+when the package explicitly promises offline or fully self-contained execution.
 
 Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
 expose `language/` as an `asset`. An LSP-enabled schema 2 language references an executable

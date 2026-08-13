@@ -42,6 +42,34 @@ fn generic_package_does_not_require_consumer_metadata() {
 }
 
 #[test]
+fn skill_contents_are_owned_by_the_consumer() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("skill")).unwrap();
+    fs::write(root.path().join("README.md"), "# Review\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("skill/SKILL.md"),
+        "# Review\n\nUse the host's supported Skill format.\n",
+    )
+    .unwrap();
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "community/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    load_package(root.path(), &manifest).unwrap();
+}
+
+#[test]
 fn declared_consumer_metadata_is_collected_without_product_parsing() {
     let root = TempDir::new().unwrap();
     fs::create_dir_all(root.path().join("skill")).unwrap();

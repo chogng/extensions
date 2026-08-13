@@ -369,7 +369,6 @@ fn validate_capabilities(
                 )?;
                 let skill_manifest = PackagePath::new(format!("{}/SKILL.md", capability.path))?;
                 require_entry(entries, &skill_manifest, ScannedEntryKind::File, "SKILL.md")?;
-                validate_skill_manifest(&root.join(skill_manifest.as_str()), &capability.id)?;
             }
             CapabilityKind::Mcp => {
                 require_entry(
@@ -733,41 +732,6 @@ fn read_consumer_metadata(
         metadata.insert(consumer.clone(), value);
     }
     Ok(metadata)
-}
-
-fn validate_skill_manifest(path: &Path, expected_name: &str) -> Result<(), String> {
-    let contents = fs::read_to_string(path)
-        .map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
-    let mut lines = contents.lines();
-    if lines.next() != Some("---") {
-        return Err(format!(
-            "{} must start with YAML frontmatter",
-            path.display()
-        ));
-    }
-    let frontmatter = lines
-        .by_ref()
-        .take_while(|line| *line != "---")
-        .collect::<Vec<_>>();
-    if !contents.lines().skip(1).any(|line| line == "---") {
-        return Err(format!(
-            "{} has unterminated YAML frontmatter",
-            path.display()
-        ));
-    }
-    let name = frontmatter
-        .iter()
-        .find_map(|line| line.strip_prefix("name:").map(str::trim));
-    let description = frontmatter
-        .iter()
-        .find_map(|line| line.strip_prefix("description:").map(str::trim));
-    if name != Some(expected_name) || description.is_none_or(str::is_empty) {
-        return Err(format!(
-            "{} frontmatter must declare matching name and non-empty description",
-            path.display()
-        ));
-    }
-    Ok(())
 }
 
 fn require_json_object(path: &Path, label: &str) -> Result<(), String> {

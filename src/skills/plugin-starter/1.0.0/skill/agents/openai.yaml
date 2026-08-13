@@ -1,4 +1,0 @@
-interface:
-  display_name: "Plugin Starter"
-  short_description: "Create a valid Marketplace package from the bundled template"
-  default_prompt: "Use $plugin-starter to create a product-independent Marketplace package from the bundled template."

@@ -45,12 +45,18 @@ Marketplace 只保证它是 bounded JSON object、纳入 package digest 并签�
 
 ## 3. 编写 capability
 
-Skill 路径必须是包含 `SKILL.md` 的目录；frontmatter `name` 必须等于 capability ID，并带非空
-`description`。Skill 内的 `assets/` 是配套文件，不是独立 capability。Language 必须提供
+Skill 路径必须是包含 `SKILL.md` 的目录；`SKILL.md` 内容和 frontmatter 由 consumer 解释，Marketplace
+不解析其语义。建议遵循目标 host 的 `name`、`description` 等 authoring 约定，但不把这些约定当作
+package 完整性规则。Skill 内的 `assets/` 是配套文件，不是独立 capability。Language 必须提供
 `language/package.json` 并将 `language/` 声明为 `asset`；如果
 `languages[].lsp` 为 true，还必须在 `server/` 下提供 executable capability。Theme 必须提供
 `theme/package.json` 并将 `theme/` 声明为 `asset`。MCP 定义支持 stdio command 或 HTTP endpoint；所有路径禁止
 绝对路径、`..`、反斜杠、symlink 和 hard link。Marketplace 只验证、签名和分发 LSP，不执行它。
+
+如果权威上游已经在公共 runtime registry 发布 MCP，默认只提交使用精确版本的薄启动器和使用说明，
+不要复制整个上游依赖树。薄启动器禁止使用 `latest` 等浮动版本，并必须在 package README 中说明所需
+runtime、包管理器、首次运行联网要求和缓存行为。只有 package 明确承诺离线或完全自包含运行时，才
+vendor 完整的上游 runtime。
 
 语言索引由发行工具从 `language` 的 `languages[]` 聚合生成；不要手工复制同一个 package 到多个
 语言目录。

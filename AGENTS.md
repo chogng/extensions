@@ -7,10 +7,20 @@
 ## Skill
 
 - Supporting files inside `skill/`, including `assets/`, are part of the Skill.
+- A Skill package must expose `skill/SKILL.md`; its contents and frontmatter are consumer-defined
+  and are not interpreted by the Marketplace validator.
+- Keep Skill authoring conventions in templates and guidance rather than enforcing them as package
+  integrity rules.
 
 ## MCP
 
 - MCP may use a packaged stdio command or a remote HTTP endpoint.
+- When an authoritative upstream MCP is published in a public runtime registry, prefer a thin
+  packaged launcher and usage guidance instead of vendoring the upstream dependency tree.
+- Thin launchers must pin an exact upstream version, must not use moving tags such as `latest`, and
+  must document runtime, package-manager, first-run network, and cache requirements.
+- Bundle the full upstream runtime only when the package explicitly requires offline or fully
+  self-contained execution.
 
 ## Language
 
