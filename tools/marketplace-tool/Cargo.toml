@@ -6,5 +6,15 @@ license.workspace = true
 publish = false
 
 [dependencies]
+aws-lc-rs.workspace = true
+jiff.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio.workspace = true
+tough.workspace = true
+url.workspace = true
+zip.workspace = true
+zeta-http-client.workspace = true
+zeta-plugin-marketplace.workspace = true
 zeta-plugins.workspace = true
 zeta-skills.workspace = true

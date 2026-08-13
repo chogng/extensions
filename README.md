@@ -3,9 +3,10 @@
 Zeta 的私有、受审核 Plugin registry source。这个仓库负责规范 Plugin 投稿和发布输入；Zeta
 客户端负责验证、安装、启用、授权与调用。
 
-当前阶段先解决一件事：让作者从同一个最小模板开始，并让 CI 使用 Zeta 自己的 package authority
-验证结果。TUF 签名和 CDN 发布流水线将在这个 authoring contract 稳定后接入；生成的
-`metadata/`、`targets/` 和本地 `.zeta-marketplace/marketplace.json` 不提交到 source tree。
+作者从同一个最小模板开始，CI 使用 Zeta 自己的 package authority 验证结果。审核进入 `main` 后，
+发行流水线生成 deterministic ZIP、publisher delegation 和 TUF metadata，由 GitHub Pages 作为静态
+HTTPS origin 发布。生成的 `metadata/`、`targets/` 和本地 `.zeta-marketplace/marketplace.json` 不
+提交到 source tree。
 
 ## 快速开始
 
@@ -37,6 +38,9 @@ Zeta 的私有、受审核 Plugin registry source。这个仓库负责规范 Plu
 完整步骤见 [`CONTRIBUTING.md`](CONTRIBUTING.md)，字段说明见
 [`docs/plugin-authoring.md`](docs/plugin-authoring.md)。
 
+当前首个发行 Plugin 是 [`chogng/code-review`](plugins/chogng/code-review/0.1.0)。签名、密钥职责、
+本地 release rehearsal 和 CI 发布契约见 [`docs/publishing.md`](docs/publishing.md)。
+
 ## Repository layout
 
 ```text
@@ -45,6 +49,7 @@ marketplace/
 ├── plugins/<publisher>/<name>/<version>/ # 不可变投稿源
 ├── policy/                               # namespace、权限与审核策略
 ├── revocations/revocations.json          # 精确 package revocation source
+├── distribution/trusted-root.json        # Zeta pin 的公开 TUF root
 ├── tools/marketplace-tool/               # canonical local/CI validator
 └── .github/                               # review ownership、PR 模板与 CI
 ```
@@ -63,8 +68,12 @@ marketplace/
 | 能力 | 状态 |
 | --- | --- |
 | 可复制的 Skills-only starter | ✅ |
+| 首个 `chogng/code-review` Plugin | ✅ |
 | Zeta manifest、package digest、path 和 Skill frontmatter 验证 | ✅ |
 | namespace、版本目录与基础 submission policy | ✅ |
 | MCP/Connector/Editor Extension 的领域级运行时预检 | 尚未完成 |
-| deterministic ZIP、publisher delegation 和 TUF 签名 | 尚未完成 |
-| object storage/CDN 发布与撤销演练 | 尚未完成 |
+| deterministic ZIP、`publishers/chogng` delegation 和 TUF 签名 | ✅ |
+| Zeta `RemotePluginMarketplace` 消费端验收 | ✅ |
+| GitHub Pages HTTPS 发布 | 已接线，合入后自动部署 |
+| 撤销数据发布 | ✅ |
+| 恶意包撤销与 durable tombstone 生产演练 | 尚未完成 |
