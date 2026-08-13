@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "chogng/example-plugin",
+  "version": "0.1.0",
+  "displayName": "Example Plugin",
+  "description": "A minimal Skills-only Plugin that demonstrates the Zeta Marketplace authoring contract.",
+  "license": "MIT",
+  "compatibility": {
+    "zeta": ">=0.1.0"
+  },
+  "contributions": {
+    "skills": [
+      {
+        "id": "example-workflow",
+        "path": "skills/example-workflow"
+      }
+    ]
+  },
+  "permissions": [],
+  "credentialSlots": []
+}

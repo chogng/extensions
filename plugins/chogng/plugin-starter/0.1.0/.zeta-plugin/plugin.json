@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "chogng/plugin-starter",
+  "version": "0.1.0",
+  "displayName": "Plugin Starter",
+  "description": "Creates a valid Zeta Plugin package from a canonical template and reviews its contributions, permissions, credentials, and Marketplace identity.",
+  "license": "MIT",
+  "compatibility": {
+    "zeta": ">=0.1.0"
+  },
+  "contributions": {
+    "skills": [
+      {
+        "id": "plugin-starter",
+        "path": "skills/plugin-starter"
+      }
+    ],
+    "assets": [
+      {
+        "id": "plugin-template",
+        "path": "skills/plugin-starter/assets/plugin-template"
+      }
+    ]
+  },
+  "permissions": [],
+  "credentialSlots": []
+}
