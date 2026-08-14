@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "example-service",
+  "displayName": "Example Service",
+  "authentication": "none"
+}

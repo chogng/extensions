@@ -69,6 +69,9 @@ The root private key remains offline. The current deployment uses one online pub
 in policy; opening third-party self-service publishing should replace that with independent publisher key custody,
 not share this key.
 
+During the publisher-neutral naming migration, CI falls back to the legacy
+`TUF_PUBLISHER_CHOGNG_KEY_PK8_BASE64` secret when `TUF_PUBLISHER_KEY_PK8_BASE64` is not configured.
+
 Repository-owner engine development may update `main` directly after local validation. External package
 submissions and trust-sensitive changes should still receive independent review. CI validates both pushes and PRs;
 publication happens only from `main`.

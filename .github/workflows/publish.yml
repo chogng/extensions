@@ -36,7 +36,7 @@ jobs:
           TARGETS_KEY: ${{ secrets.TUF_TARGETS_KEY_PK8_BASE64 }}
           SNAPSHOT_KEY: ${{ secrets.TUF_SNAPSHOT_KEY_PK8_BASE64 }}
           TIMESTAMP_KEY: ${{ secrets.TUF_TIMESTAMP_KEY_PK8_BASE64 }}
-          PUBLISHER_KEY: ${{ secrets.TUF_PUBLISHER_KEY_PK8_BASE64 }}
+          PUBLISHER_KEY: ${{ secrets.TUF_PUBLISHER_KEY_PK8_BASE64 || secrets.TUF_PUBLISHER_CHOGNG_KEY_PK8_BASE64 }}
         run: |
           for value in "$TARGETS_KEY" "$SNAPSHOT_KEY" "$TIMESTAMP_KEY" "$PUBLISHER_KEY"; do
             if [[ -z "$value" ]]; then
