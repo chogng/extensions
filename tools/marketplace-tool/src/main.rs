@@ -5,6 +5,7 @@ use std::process;
 mod build;
 mod history;
 mod homepage;
+mod import_mcp;
 mod language_index;
 mod layout;
 mod metadata;
@@ -78,10 +79,18 @@ fn run() -> Result<(), String> {
                 Path::new(trusted_root),
             )
         }
+        [command, repository_root, publisher, server_name, version] if command == "import-mcp" => {
+            import_mcp::import_official_registry_server(
+                Path::new(repository_root),
+                publisher,
+                server_name,
+                version,
+            )
+        }
         _ => Err(usage().into()),
     }
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>"
+    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
 }

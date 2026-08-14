@@ -97,6 +97,31 @@ Author new catalogs with `schemaVersion: 2`. The validator still accepts schema 
 records remain verifiable. In schema 2, every `executable` capability declares its `runtime`, and
 `runtime` is invalid on other capability kinds.
 
+Schema 2 MCP catalogs may include a signed `upstream` reference to the exact official MCP Registry
+record used during import. This is discovery provenance, not an endorsement and not the package's
+publisher identity. `source` continues to describe Marketplace provenance independently.
+
+## Importing from the official MCP Registry
+
+Use the importer to turn one upstream Registry record into a reviewable Marketplace submission:
+
+```bash
+cargo run --locked -p marketplace-tool -- \
+  import-mcp . marketplace io.github.microsoft/playwright-mcp latest
+```
+
+`latest` is resolved once and the generated catalog, Registry link, npm launcher, and package
+version all use the returned exact SemVer. Existing identities are never overwritten. The importer
+requires `curl` and currently accepts only:
+
+- credential-free HTTPS Streamable HTTP endpoints; or
+- exact-version npm stdio packages with no required environment variables or package arguments.
+
+The generated files are a draft, not an automatic publication. Review the upstream identity,
+license, runtime and network requirements, permissions, README, and default arguments before
+validation and signing. Entries needing credentials or required configuration stay out of the
+one-click path until the product has a corresponding setup flow.
+
 Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
 contain absolute paths, `..`, backslashes, symlinks, or hard links.
 

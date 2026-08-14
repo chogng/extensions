@@ -250,6 +250,8 @@ pub(crate) struct PackageManifest {
     pub(crate) display_name: String,
     pub(crate) description: String,
     pub(crate) license: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) upstream: Option<UpstreamReference>,
     pub(crate) capabilities: Vec<Capability>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) languages: Vec<LanguageDeclaration>,
@@ -268,6 +270,12 @@ impl PackageManifest {
                 "catalog schemaVersion 2 must use product-local Marketplace integration instead of consumer metadata"
                     .into(),
             );
+        }
+        if let Some(upstream) = &self.upstream {
+            if self.schema_version != 2 || self.package_type != PackageType::Mcp {
+                return Err("upstream metadata is supported only by schema 2 MCP packages".into());
+            }
+            upstream.validate()?;
         }
         match self.package_type {
             PackageType::Language if self.languages.is_empty() => {
@@ -428,6 +436,64 @@ impl PackageManifest {
         }
         Ok(())
     }
+}
+
+/// Signed pointer to the immutable upstream record used to author an MCP package.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct UpstreamReference {
+    pub(crate) registry: UpstreamRegistry,
+    pub(crate) name: String,
+    pub(crate) version: PackageVersion,
+    pub(crate) record_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) repository_url: Option<String>,
+}
+
+impl UpstreamReference {
+    fn validate(&self) -> Result<(), String> {
+        if self.name.trim().is_empty()
+            || self.name.len() > 256
+            || self.name.chars().any(char::is_control)
+        {
+            return Err("upstream name is empty or invalid".into());
+        }
+        validate_credential_free_https_url(&self.record_url, "upstream recordUrl")?;
+        let record = url::Url::parse(&self.record_url)
+            .map_err(|error| format!("upstream recordUrl is invalid: {error}"))?;
+        if record.host_str() != Some("registry.modelcontextprotocol.io") {
+            return Err(
+                "official MCP upstream recordUrl must use registry.modelcontextprotocol.io".into(),
+            );
+        }
+        if let Some(repository_url) = &self.repository_url {
+            validate_credential_free_https_url(repository_url, "upstream repositoryUrl")?;
+        }
+        Ok(())
+    }
+}
+
+/// Registry authority which supplied an imported upstream record.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum UpstreamRegistry {
+    OfficialMcp,
+}
+
+fn validate_credential_free_https_url(value: &str, label: &str) -> Result<(), String> {
+    let parsed = url::Url::parse(value).map_err(|error| format!("{label} is invalid: {error}"))?;
+    if value.len() > 4096
+        || parsed.scheme() != "https"
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.fragment().is_some()
+    {
+        return Err(format!(
+            "{label} must be a credential-free HTTPS URL without a fragment"
+        ));
+    }
+    Ok(())
 }
 
 /// Provenance label for a package submission.

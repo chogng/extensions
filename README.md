@@ -31,6 +31,16 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
    cargo run --locked -p marketplace-tool -- validate .
    ```
 
+官方 MCP Registry 中的条目可以先转换成固定版本、可审查的本仓库 package：
+
+```bash
+cargo run --locked -p marketplace-tool -- \
+  import-mcp . marketplace <official-registry-server-name> latest
+```
+
+导入只生成待审核源码，不会发布或签名；`latest` 会在导入时解析成精确版本。支持范围与安全限制见
+[`docs/package-authoring.md`](docs/package-authoring.md#importing-from-the-official-mcp-registry)。
+
 模板使用中性的 `example/*` identity，不包含产品专属目录或 manifest。首批仓库自带 package 位于
 `marketplace/*` publisher identity，catalog manifest 通过 `source: "official"` 标记来源；publisher
 只保留在 manifest 和签名 delegation 中，不参与目录层级。
