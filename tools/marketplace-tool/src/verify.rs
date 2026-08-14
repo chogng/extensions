@@ -169,12 +169,31 @@ async fn read_target(repository: &tough::Repository, name: &TargetName) -> Resul
 }
 
 fn directory_url(path: &Path) -> Result<Url, String> {
-    Url::from_directory_path(path)
-        .map_err(|_| format!("{} cannot be represented as a file URL", path.display()))
+    let absolute = path.canonicalize().map_err(|error| {
+        format!(
+            "{} cannot be resolved for a file URL: {error}",
+            path.display()
+        )
+    })?;
+    Url::from_directory_path(&absolute)
+        .map_err(|_| format!("{} cannot be represented as a file URL", absolute.display()))
 }
 
 fn runtime() -> Result<tokio::runtime::Runtime, String> {
     tokio::runtime::Builder::new_current_thread()
         .build()
         .map_err(|error| format!("async runtime cannot be created: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::directory_url;
+
+    #[test]
+    fn directory_url_accepts_relative_paths() {
+        let url = directory_url(std::path::Path::new(".")).unwrap();
+
+        assert_eq!(url.scheme(), "file");
+        assert!(url.path().ends_with('/'));
+    }
 }
