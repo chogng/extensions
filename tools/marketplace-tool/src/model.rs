@@ -226,6 +226,7 @@ pub(crate) struct PackageManifest {
     pub(crate) capabilities: Vec<Capability>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) languages: Vec<LanguageDeclaration>,
+    /// Legacy schema 1 transition metadata retained for immutable package verification.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) consumers: BTreeMap<String, ConsumerDeclaration>,
 }
@@ -234,6 +235,12 @@ impl PackageManifest {
     pub(crate) fn validate(&self) -> Result<(), String> {
         if !matches!(self.schema_version, 1 | 2) {
             return Err("catalog manifest schemaVersion must be 1 or 2".into());
+        }
+        if self.schema_version == 2 && !self.consumers.is_empty() {
+            return Err(
+                "catalog schemaVersion 2 must use product-local Marketplace integration instead of consumer metadata"
+                    .into(),
+            );
         }
         match self.package_type {
             PackageType::Language if self.languages.is_empty() => {

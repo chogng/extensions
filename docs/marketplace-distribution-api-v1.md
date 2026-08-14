@@ -1,0 +1,70 @@
+# Marketplace distribution API v1
+
+> Status: current remote consumer contract. Marketplace publishes a static signed distribution;
+> each product owns its local Marketplace Manager.
+
+## Boundary
+
+Marketplace exposes only remote discovery and verified package acquisition:
+
+```mermaid
+flowchart LR
+    Product["Product UI / App Server"] --> Manager["Product-local Marketplace Manager"]
+    Manager --> Client["Product remote client"]
+    Client -->|"HTTPS"| Pages["Marketplace static distribution"]
+    Pages --> Metadata["TUF metadata + catalog"]
+    Pages --> Targets["revocations + package targets"]
+    Manager --> Store["Product-local artifact and installation store"]
+    Manager --> Runtime["Product capability runtimes"]
+```
+
+| Responsibility | Remote Marketplace | Product-local Manager |
+| --- | --- | --- |
+| package authoring policy and catalog | ✅ | ❌ |
+| publisher delegation, signing, revocation | ✅ | ❌ |
+| HTTPS/TUF metadata and exact package bytes | ✅ | consume and verify |
+| local cache, artifact materialization and install state | ❌ | ✅ |
+| update, uninstall, leases and opaque resources | ❌ | ✅ |
+| permission, authentication and activation | ❌ | product runtimes |
+
+The remote repository does not run a Manager process and does not expose `install`, `uninstall`,
+`acquireCapability`, or filesystem APIs. Those operations are local product behavior.
+
+## Static endpoints
+
+A deployment publishes two HTTPS base URLs and one trust anchor delivered out of band:
+
+```text
+metadataBaseUrl  https://<host>/<distribution>/metadata/
+targetsBaseUrl   https://<host>/<distribution>/targets/
+trustedRoot      TUF root.json pinned by the consuming product
+```
+
+The TUF repository signs catalog metadata, revocations and immutable package ZIP targets. Consumers
+must use consistent snapshots, enforce expiry and rollback protection, verify the exact target before
+extraction, and reject revoked `(id, version, digest)` identities.
+
+The signed catalog is the search/get API. Exact package targets are the download API. GitHub Pages,
+another static host or a CDN may serve these bytes without changing the contract.
+
+## Consumer obligations
+
+A product remote client:
+
+1. loads only an out-of-band trusted root selected by the product distribution;
+2. refreshes TUF metadata and fails closed when trust, expiry, rollback or target verification fails;
+3. validates catalog identity, publisher policy, capability paths and normalized package digest;
+4. extracts only into private staging owned by its local Manager;
+5. never exposes target URLs, archive paths, cache paths or extracted paths through product DTOs.
+
+The local Manager converts signed package declarations into its own stable `PackageRef`,
+`CapabilityRef`, installation and lease contracts. Those local contracts belong to the consuming
+product and are intentionally not specified or implemented in this repository.
+
+## Non-goals
+
+- no Marketplace Manager binary or JSONL compatibility service;
+- no product installation database or local artifact store;
+- no consumer-specific deployment adapter;
+- no activation, credential or permission authority;
+- no requirement that consumers use Rust or share implementation crates with this repository.

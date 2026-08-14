@@ -42,6 +42,20 @@ creates every configured publisher delegation, signs generic `marketplacePackage
 loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
 revocations and one-to-one source identity without invoking a product client.
 
+## Local web preview
+
+To inspect the exact static Pages output before publishing, run this from the repository root:
+
+```bash
+./tools/preview-pages.sh
+```
+
+The script runs `validate`, creates ephemeral TUF keys, runs the same `build` and `verify` commands used by
+the release workflow, and serves the verified `dist` directory at `http://127.0.0.1:4173/`. Use
+`MARKETPLACE_PREVIEW_PORT=4174 ./tools/preview-pages.sh` to select another port. The temporary keys and
+distribution are removed when the server stops; no production key, GitHub Release, or GitHub Pages write is
+involved.
+
 ## Published version identity
 
 ```bash
@@ -68,7 +82,8 @@ overwrites one. The generated catalog reads public Release download counts in th
 Pages ZIP when the GitHub API is unavailable.
 
 `site/catalog-display.json` is mutable presentation policy, separate from signed package identity. Every exact
-package card has an independent `showDownloadCount` switch; changing it affects only generated HTML. To reset one
+package card has an independent `showDownloadCount` switch and may expose a credential-free `externalUrl` for
+an upstream project; external links must use HTTPS and affect only generated HTML. To reset one
 GitHub counter, manually run `Publish Marketplace` with the `reset_download_count` input set to an exact reference
 such as `marketplace/github@1.0.0`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.

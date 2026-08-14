@@ -9,7 +9,9 @@ use tough::RepositoryLoader;
 use tough::TargetName;
 use url::Url;
 
+use crate::homepage::CONTRIBUTION_PAGE_FILE;
 use crate::homepage::HOMEPAGE_FILE;
+use crate::homepage::contribution_bytes;
 use crate::homepage::homepage_bytes_from_repository;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::language_index::language_index_bytes;
@@ -27,6 +29,7 @@ pub(crate) fn verify_distribution(
 ) -> Result<(), String> {
     let submissions = validate_repository(repository_root)?;
     verify_homepage(repository_root, distribution_root, &submissions)?;
+    verify_contribution_page(distribution_root)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
     let metadata_url = directory_url(&distribution_root.join("metadata"))?;
@@ -64,6 +67,19 @@ fn verify_homepage(
     if actual != homepage_bytes_from_repository(submissions, repository_root)? {
         return Err(format!(
             "{} does not match the validated Marketplace catalog",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn verify_contribution_page(distribution_root: &Path) -> Result<(), String> {
+    let path = distribution_root.join(CONTRIBUTION_PAGE_FILE);
+    let actual = fs::read(&path)
+        .map_err(|error| format!("Marketplace contribution page cannot be read: {error}"))?;
+    if actual != contribution_bytes() {
+        return Err(format!(
+            "{} does not match the repository contribution guide",
             path.display()
         ));
     }

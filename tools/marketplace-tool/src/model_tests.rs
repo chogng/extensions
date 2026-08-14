@@ -54,6 +54,35 @@ fn consumer_metadata_is_optional_and_opaque() {
 }
 
 #[test]
+fn schema_two_rejects_consumer_metadata() {
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "plugin",
+        "source": "thirdParty",
+        "id": "community/review",
+        "version": "2.0.0",
+        "displayName": "Review",
+        "description": "A generic review integration.",
+        "license": "MIT",
+        "capabilities": [{
+            "kind": "mcp",
+            "id": "review",
+            "path": "mcp/package.json"
+        }],
+        "consumers": {
+            "some-host": {
+                "metadataPath": ".marketplace/consumers/some-host.json"
+            }
+        }
+    }))
+    .unwrap();
+
+    let error = manifest.validate().unwrap_err();
+
+    assert!(error.contains("product-local Marketplace integration"));
+}
+
+#[test]
 fn language_metadata_is_explicit_and_bounded() {
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 1,

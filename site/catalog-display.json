@@ -5,7 +5,8 @@
       "showDownloadCount": true
     },
     "marketplace/chrome-devtools-mcp@1.7.0": {
-      "showDownloadCount": true
+      "showDownloadCount": true,
+      "externalUrl": "https://github.com/ChromeDevTools/chrome-devtools-mcp"
     },
     "marketplace/chronicle@1.0.0": {
       "showDownloadCount": true
@@ -35,13 +36,16 @@
       "showDownloadCount": true
     },
     "marketplace/playwright-interactive@1.0.0": {
-      "showDownloadCount": true
+      "showDownloadCount": true,
+      "externalUrl": "https://playwright.dev/"
     },
     "marketplace/playwright-mcp@0.0.79": {
-      "showDownloadCount": true
+      "showDownloadCount": true,
+      "externalUrl": "https://github.com/microsoft/playwright-mcp"
     },
     "marketplace/playwright@1.0.0": {
-      "showDownloadCount": true
+      "showDownloadCount": true,
+      "externalUrl": "https://github.com/microsoft/playwright-cli"
     },
     "marketplace/plugin-starter@1.0.0": {
       "showDownloadCount": true

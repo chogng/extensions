@@ -5,11 +5,13 @@ use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
+use url::Url;
 
 use crate::model::PackageType;
 use crate::validate::Submission;
 
 pub(crate) const HOMEPAGE_FILE: &str = "index.html";
+pub(crate) const CONTRIBUTION_PAGE_FILE: &str = "contributeschema/index.html";
 const DISPLAY_CONFIG_PATH: &str = "site/catalog-display.json";
 
 const PACKAGE_TYPES: [(PackageType, &str); 5] = [
@@ -30,12 +32,24 @@ pub(crate) fn write_homepage(
         &path,
         homepage_bytes_from_repository(submissions, repository_root)?,
     )
-    .map_err(|error| format!("{} cannot be written: {error}", path.display()))
+    .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
+
+    let contribution_path = distribution_root.join(CONTRIBUTION_PAGE_FILE);
+    if let Some(parent) = contribution_path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
+    }
+    fs::write(&contribution_path, contribution_bytes())
+        .map_err(|error| format!("{} cannot be written: {error}", contribution_path.display()))
 }
 
 #[cfg(test)]
 pub(crate) fn homepage_bytes(submissions: &[Submission]) -> Vec<u8> {
     homepage_bytes_with_display(submissions, &BTreeMap::new())
+}
+
+pub(crate) fn contribution_bytes() -> Vec<u8> {
+    CONTRIBUTION_PAGE_TEMPLATE.as_bytes().to_vec()
 }
 
 pub(crate) fn homepage_bytes_from_repository(
@@ -80,6 +94,8 @@ fn homepage_bytes_with_display(
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct PackageCardDisplay {
     show_download_count: bool,
+    #[serde(default)]
+    external_url: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -115,7 +131,32 @@ fn read_display_config(
             path.display()
         ));
     }
+    for (package_reference, card) in &config.packages {
+        if let Some(external_url) = card.external_url.as_deref() {
+            validate_external_url(&path, package_reference, external_url)?;
+        }
+    }
     Ok(config.packages)
+}
+
+fn validate_external_url(path: &Path, package_reference: &str, value: &str) -> Result<(), String> {
+    let parsed = Url::parse(value).map_err(|error| {
+        format!(
+            "{} externalUrl for '{package_reference}' is invalid: {error}",
+            path.display()
+        )
+    })?;
+    if parsed.scheme() != "https"
+        || parsed.host_str().is_none()
+        || !parsed.username().is_empty()
+        || parsed.password().is_some()
+    {
+        return Err(format!(
+            "{} externalUrl for '{package_reference}' must be an https URL without credentials",
+            path.display()
+        ));
+    }
+    Ok(())
 }
 
 fn package_filters(submissions: &[Submission]) -> String {
@@ -152,7 +193,8 @@ fn package_cards(
         } else {
             "Third party"
         };
-        let initials = package_initials(&manifest.display_name);
+        let card_display_name = card_display_name(manifest);
+        let initials = package_initials(card_display_name);
         let icon = package_icon(&manifest.id.to_string(), &package_type, &initials);
         let release_key = release_key(&manifest.id.to_string());
         let release_tag = format!("package-{release_key}-v{}", manifest.version);
@@ -165,6 +207,18 @@ fn package_cards(
             " hidden"
         } else {
             ""
+        };
+        let external_url = display
+            .get(&package_reference)
+            .and_then(|card| card.external_url.as_deref());
+        let source_badge = match (source.as_str(), external_url) {
+            ("thirdParty", Some(external_url)) => format!(
+                "<a class=\"source-badge source-link\" href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\" data-i18n=\"source-thirdParty\">{source_label}</a>",
+                escape_html(external_url)
+            ),
+            _ => format!(
+                "<span class=\"source-badge\" data-i18n=\"source-{source}\">{source_label}</span>"
+            ),
         };
         let capability_summary = manifest
             .capabilities
@@ -215,41 +269,37 @@ fn package_cards(
             language_search,
         )
         .to_lowercase();
-        let publisher = manifest.id.publisher();
         write!(
             cards,
-            r#"<article class="package-card" data-package data-type="{package_type}" data-source="{source}" data-search="{search_text}" data-release-tag="{release_tag}" data-release-asset="{release_asset}">
-  <div class="card-topline">
-    <span class="type-badge type-{package_type}" data-i18n="type-{package_type}">{type_label}</span>
-    <span class="source-badge" data-i18n="source-{source}">{source_label}</span>
-  </div>
-  <div class="package-identity">
-    {icon}
-    <div class="identity-copy">
-      <div class="card-heading">
-        <h2>{display_name}</h2>
-        <span class="version">v{version}</span>
+            r#"<article class="package-card" data-package data-package-id="{id}" data-package-description="{description}" data-package-version="{version}" data-package-capabilities="{capability_summary}" data-type="{package_type}" data-source="{source}" data-search="{search_text}" data-release-tag="{release_tag}" data-release-asset="{release_asset}">
+  <div class="card-main" data-open-package role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="package-modal" aria-label="View package details" data-i18n-aria="openPackage">
+    <div class="card-topline">
+      <span class="type-badge type-{package_type}" data-i18n="type-{package_type}">{type_label}</span>
+      {source_badge}
+    </div>
+    <div class="package-identity">
+      {icon}
+      <div class="identity-copy">
+        <div class="card-heading">
+          <h2>{display_name}</h2>
+        </div>
       </div>
-      <p class="package-id">{id}</p>
+    </div>
+    <div class="package-facts">
+      <span data-capability-count="{capability_count}">{capability_count} capabilit{capability_suffix}</span>
+      {language_summary}
+      <span class="package-license">{license}</span>
+      <span class="download-count" data-download-count{download_count_hidden}>— downloads</span>
     </div>
   </div>
-  <p class="description">{description}</p>
-  <div class="package-facts">
-    <span data-capability-count="{capability_count}">{capability_count} capabilit{capability_suffix}</span>
-    {language_summary}
-    <span>{license}</span>
-    <span class="download-count" data-download-count{download_count_hidden}>— downloads</span>
-  </div>
-  <p class="capability-list">{capability_summary}</p>
   <div class="card-actions">
     <a class="download" data-download-link href="targets/packages/{id}/{version}.zip"><span data-i18n="downloadZip">Download .zip</span> <span aria-hidden="true">↓</span></a>
-    <a class="metadata-link" href="metadata/publishers/{publisher}.json" data-i18n="signedMetadata">Signed metadata</a>
     <button class="reset-count" type="button" data-reset-download data-reset-ref="{package_reference}"{download_count_hidden} data-i18n="resetCount">Reset count ↗</button>
   </div>
 </article>
 "#,
             search_text = escape_html(&search_text),
-            display_name = escape_html(&manifest.display_name),
+            display_name = escape_html(card_display_name),
             version = manifest.version,
             id = manifest.id,
             description = escape_html(&manifest.description),
@@ -262,6 +312,7 @@ fn package_cards(
             capability_summary = escape_html(&capability_summary),
             license = escape_html(&manifest.license),
             package_reference = escape_html(&package_reference),
+            source_badge = source_badge,
         )
         .expect("writing to a String cannot fail");
     }
@@ -275,6 +326,18 @@ fn type_label(package_type: PackageType) -> &'static str {
         PackageType::Mcp => "MCP",
         PackageType::Language => "Language",
         PackageType::Theme => "Theme",
+    }
+}
+
+fn card_display_name(manifest: &crate::model::PackageManifest) -> &str {
+    if manifest.package_type == PackageType::Language {
+        manifest
+            .languages
+            .first()
+            .map(|language| language.display_name.as_str())
+            .unwrap_or(&manifest.display_name)
+    } else {
+        &manifest.display_name
     }
 }
 
@@ -530,6 +593,19 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
 
     .nav-links a:hover { color: var(--ink); }
 
+    .nav-links .nav-contribute {
+      padding: 8px 12px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+
+    .nav-links .nav-contribute:hover {
+      border-color: var(--green);
+      text-decoration: none;
+    }
+
     .hero {
       display: grid;
       grid-template-columns: minmax(0, 1.45fr) minmax(250px, 0.55fr);
@@ -715,17 +791,17 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
 
     .package-grid {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 16px;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
     }
 
     .package-card {
       display: flex;
-      min-height: 370px;
-      padding: 24px;
+      min-height: 220px;
+      padding: 12px;
       flex-direction: column;
       border: 1px solid var(--line);
-      border-radius: 18px;
+      border-radius: 14px;
       background: var(--card);
       transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
     }
@@ -738,23 +814,40 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
 
     .package-card[hidden] { display: none; }
 
+    .card-main {
+      display: flex;
+      min-height: 0;
+      flex: 1;
+      flex-direction: column;
+      border-radius: 12px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    .card-main:hover .card-heading h2 { color: var(--green); }
+
+    .card-main:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 6px;
+    }
+
     .card-topline, .package-identity, .card-heading, .package-facts, .card-actions {
       display: flex;
       align-items: center;
     }
 
-    .card-topline { justify-content: space-between; gap: 12px; }
+    .card-topline { justify-content: space-between; gap: 6px; }
 
     .type-badge, .source-badge {
-      font-size: 11px;
+      font-size: 9px;
       font-weight: 800;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
     .type-badge {
-      padding: 6px 8px;
-      border-radius: 7px;
+      padding: 4px 6px;
+      border-radius: 6px;
       color: var(--green);
       background: rgba(12, 96, 64, 0.09);
     }
@@ -767,24 +860,26 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
     .source-badge { color: var(--subtle); }
 
     .package-identity {
-      gap: 15px;
-      margin-top: 22px;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      flex-direction: column;
     }
 
     .package-icon {
       position: relative;
       display: grid;
-      width: 58px;
-      height: 58px;
-      flex: 0 0 58px;
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
       place-items: center;
       overflow: hidden;
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.42);
-      border-radius: 16px;
+      border-radius: 12px;
       background: linear-gradient(145deg, #197a55, var(--green-dark));
       box-shadow: 0 8px 18px rgba(12, 96, 64, 0.17), inset 0 1px 0 rgba(255, 255, 255, 0.22);
-      font-size: 18px;
+      font-size: 15px;
       font-weight: 850;
       letter-spacing: -0.04em;
       isolation: isolate;
@@ -793,21 +888,21 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
     .package-icon::before {
       content: "";
       position: absolute;
-      width: 35px;
-      height: 35px;
-      right: -13px;
-      top: -14px;
-      border: 9px solid rgba(255, 255, 255, 0.16);
+      width: 28px;
+      height: 28px;
+      right: -10px;
+      top: -11px;
+      border: 7px solid rgba(255, 255, 255, 0.16);
       border-radius: 50%;
       z-index: -1;
     }
 
     .package-icon i {
       position: absolute;
-      width: 11px;
-      height: 11px;
-      right: 7px;
-      bottom: 7px;
+      width: 9px;
+      height: 9px;
+      right: 5px;
+      bottom: 5px;
       border: 2px solid rgba(255, 255, 255, 0.78);
       border-radius: 4px;
       transform: rotate(8deg);
@@ -824,8 +919,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
 
     .brand-logo {
       position: relative;
-      width: 31px;
-      height: 31px;
+      width: 26px;
+      height: 26px;
       object-fit: contain;
       z-index: 1;
     }
@@ -850,84 +945,64 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       box-shadow: 0 8px 18px rgba(217, 111, 50, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.22);
     }
 
-    .identity-copy { min-width: 0; flex: 1; }
+    .identity-copy { width: 100%; min-width: 0; text-align: center; }
 
     .card-heading {
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: center;
+      align-items: baseline;
+      gap: 6px;
     }
 
     .card-heading h2 {
       margin: 0;
       font-family: Georgia, "Times New Roman", serif;
-      font-size: 27px;
+      font-size: 19px;
       font-weight: 500;
       letter-spacing: -0.03em;
       line-height: 1.08;
-    }
-
-    .version {
-      flex: 0 0 auto;
-      color: var(--muted);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-    }
-
-    .package-id {
-      margin: 9px 0 0;
-      color: var(--faint);
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 11px;
-    }
-
-    .description {
-      margin: 22px 0;
-      color: var(--secondary);
-      font-size: 14px;
-      line-height: 1.58;
+      overflow-wrap: anywhere;
     }
 
     .package-facts {
-      gap: 8px;
+      gap: 4px;
       flex-wrap: wrap;
       margin-top: auto;
     }
 
     .package-facts span {
       color: var(--muted);
-      font-size: 11px;
+      font-size: 9px;
     }
 
     .package-facts span + span::before {
       content: "·";
-      margin-right: 8px;
+      margin-right: 4px;
       color: var(--subtle);
     }
 
     .download-count[data-state="ready"] { color: var(--green); }
 
-    .capability-list {
-      margin: 8px 0 19px;
-      color: var(--subtle);
-      font-size: 11px;
-      text-transform: lowercase;
-    }
-
     .card-actions {
-      gap: 15px;
-      padding-top: 18px;
+      gap: 7px;
+      flex-wrap: wrap;
+      padding-top: 10px;
       border-top: 1px solid var(--action-line);
     }
 
     .card-actions :is(a, button) {
-      font-size: 12px;
+      font-size: 10px;
       font-weight: 750;
       text-decoration: none;
     }
 
     .download { color: var(--green); }
     .download span { margin-left: 3px; }
-    .metadata-link { color: var(--subtle); }
+    .source-link {
+      color: var(--blue);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+    .source-link:hover { color: var(--green); }
     .reset-count {
       padding: 0;
       color: var(--subtle);
@@ -936,6 +1011,178 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       cursor: pointer;
     }
     .card-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    .package-modal {
+      width: min(620px, calc(100% - 24px));
+      max-width: none;
+      padding: 0;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      background: var(--surface);
+      box-shadow: 0 28px 90px rgba(27, 48, 38, 0.24);
+    }
+
+    .package-modal::backdrop {
+      background: rgba(19, 39, 31, 0.42);
+      backdrop-filter: blur(5px);
+    }
+
+    .package-modal[open] {
+      animation: modal-in 160ms ease-out;
+    }
+
+    @keyframes modal-in {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .package-modal-panel {
+      position: relative;
+      padding: 32px;
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 20px;
+      right: 22px;
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--filter-surface);
+      cursor: pointer;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .modal-close:hover, .modal-close:focus-visible {
+      color: var(--ink);
+      border-color: var(--green);
+    }
+
+    .modal-topline, .modal-heading, .modal-actions {
+      display: flex;
+      align-items: center;
+    }
+
+    .modal-topline {
+      justify-content: space-between;
+      gap: 12px;
+      padding-right: 42px;
+    }
+
+    .modal-heading {
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 18px;
+      margin-top: 24px;
+    }
+
+    .modal-heading h2 {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 500;
+      letter-spacing: -0.04em;
+      line-height: 1;
+    }
+
+    .modal-version {
+      flex: 0 0 auto;
+      padding-top: 7px;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+    }
+
+    .modal-description {
+      margin: 24px 0 0;
+      color: var(--secondary);
+      font-size: 15px;
+      line-height: 1.65;
+    }
+
+    .modal-facts {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin: 24px 0 0;
+    }
+
+    .modal-fact {
+      padding: 13px 15px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--filter-surface);
+    }
+
+    .modal-fact dt {
+      margin-bottom: 5px;
+      color: var(--subtle);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .modal-fact dd {
+      margin: 0;
+      color: var(--secondary);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow-wrap: anywhere;
+    }
+
+    .modal-capabilities {
+      margin-top: 24px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line);
+    }
+
+    .modal-capabilities h3 {
+      margin: 0 0 8px;
+      color: var(--subtle);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .modal-capabilities p {
+      margin: 0;
+      color: var(--secondary);
+      font-size: 13px;
+      line-height: 1.55;
+      text-transform: lowercase;
+    }
+
+    .modal-actions {
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-top: 28px;
+      padding-top: 20px;
+      border-top: 1px solid var(--action-line);
+    }
+
+    .modal-actions :is(a, button) {
+      font-size: 12px;
+      font-weight: 750;
+      text-decoration: none;
+    }
+
+    .modal-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
+
+    .modal-close-action {
+      padding: 0;
+      color: var(--muted);
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
 
     .empty-state {
       display: none;
@@ -1001,26 +1248,107 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       text-transform: uppercase;
     }
 
-    .preference-control select {
-      min-width: 112px;
+    .preference-menu {
+      position: relative;
+    }
+
+    .preference-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-width: 126px;
       height: 36px;
-      padding: 0 32px 0 11px;
+      padding: 0 10px 0 11px;
       color: var(--ink);
       border: 1px solid var(--line);
       border-radius: 9px;
       background: var(--surface);
+      cursor: pointer;
+      outline: none;
+      text-align: left;
+    }
+
+    .preference-trigger:hover,
+    .preference-trigger:focus-visible,
+    .preference-trigger[aria-expanded="true"] {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(12, 96, 64, 0.12);
+    }
+
+    .preference-chevron {
+      color: var(--subtle);
+      font-size: 15px;
+      line-height: 1;
+      transition: transform 160ms ease;
+    }
+
+    .preference-trigger[aria-expanded="true"] .preference-chevron {
+      transform: rotate(180deg);
+    }
+
+    .preference-options {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      z-index: 20;
+      display: grid;
+      min-width: 100%;
+      gap: 3px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(5px) scale(0.98);
+      transform-origin: bottom right;
+      transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+      visibility: hidden;
+    }
+
+    .preference-menu.is-open .preference-options {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+      visibility: visible;
+    }
+
+    .preference-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 22px;
+      min-height: 32px;
+      padding: 0 9px;
+      color: var(--secondary);
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    .preference-option:hover,
+    .preference-option:focus-visible,
+    .preference-option[aria-selected="true"] {
+      color: var(--green);
+      background: color-mix(in srgb, var(--green) 10%, var(--surface));
       outline: none;
     }
 
-    .preference-control select:focus {
-      border-color: var(--green);
-      box-shadow: 0 0 0 3px rgba(12, 96, 64, 0.12);
+    .preference-option[aria-selected="true"]::after {
+      content: "✓";
+      font-weight: 800;
     }
 
     @media (max-width: 900px) {
       .hero { grid-template-columns: 1fr; gap: 38px; padding-top: 68px; }
       .registry-note { max-width: 420px; }
-      .package-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .package-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
 
     @media (max-width: 620px) {
@@ -1032,16 +1360,19 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       .catalog-heading { align-items: flex-start; flex-direction: column; gap: 8px; }
       .controls { grid-template-columns: 1fr; }
       .source-select { min-width: 0; }
-      .package-grid { grid-template-columns: 1fr; }
-      .package-card { min-height: 340px; }
+      .package-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .package-card { min-height: 220px; }
       .site-footer { align-items: stretch; flex-direction: column; }
       .footer-stack { align-items: stretch; }
       .footer-preferences { justify-content: flex-start; }
+      .package-modal-panel { padding: 26px 20px 22px; }
+      .modal-facts { grid-template-columns: 1fr; }
     }
 
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .package-card { transition: none; }
+      .package-modal[open] { animation: none; }
     }
   </style>
 </head>
@@ -1050,7 +1381,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
     <nav class="site-nav" aria-label="Primary navigation" data-i18n-aria="primaryNavigation">
       <a class="wordmark" href="./" aria-label="Marketplace home"><span class="mark" aria-hidden="true"></span>Marketplace</a>
       <div class="nav-links">
-        <a href="metadata/timestamp.json" data-i18n="trustMetadata">Trust metadata</a>
+        <a href="#catalog" data-i18n="catalogNavigation">Catalog</a>
+        <a class="nav-contribute" href="contributeschema/" data-i18n="contributeGuide">Contribute</a>
         <a href="https://github.com/chogng/marketplace">GitHub ↗</a>
       </div>
     </nav>
@@ -1092,25 +1424,68 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
     <div class="empty-state" id="empty-state" data-i18n="emptyState">No packages match those filters. Try a broader search.</div>
   </main>
 
+  <dialog class="package-modal" id="package-modal" aria-labelledby="package-modal-heading">
+    <div class="package-modal-panel">
+      <button class="modal-close" id="package-modal-close" type="button" aria-label="Close details" data-i18n-aria="closeModalAria">×</button>
+      <div class="modal-topline">
+        <span class="type-badge" id="package-modal-type"></span>
+        <span class="source-badge" id="package-modal-source"></span>
+      </div>
+      <div class="modal-heading">
+        <div>
+          <h2 id="package-modal-heading"></h2>
+        </div>
+        <span class="modal-version" id="package-modal-version"></span>
+      </div>
+      <p class="modal-description" id="package-modal-description"></p>
+      <dl class="modal-facts">
+        <div class="modal-fact">
+          <dt data-i18n="licenseLabel">License</dt>
+          <dd id="package-modal-license"></dd>
+        </div>
+      </dl>
+      <div class="modal-capabilities">
+        <h3 data-i18n="capabilitiesLabel">Capabilities</h3>
+        <p id="package-modal-capabilities"></p>
+      </div>
+      <div class="modal-actions">
+        <a class="download" id="package-modal-download" href="#"><span data-i18n="downloadZip">Download .zip</span> <span aria-hidden="true">↓</span></a>
+        <button class="modal-close-action" id="package-modal-close-action" type="button" data-i18n="closeModal">Close</button>
+      </div>
+    </div>
+  </dialog>
+
   <footer class="shell site-footer">
     <span data-i18n="footerCopy">Published with independently verifiable TUF metadata. Published versions cannot be overwritten.</span>
     <div class="footer-stack">
       <div class="footer-preferences">
-        <label class="preference-control">
+        <div class="preference-control">
           <span data-i18n="languageLabel">Language</span>
-          <select id="language-switch" aria-label="Language" data-i18n-aria="languageLabel">
-            <option value="en">English</option>
-            <option value="zh">中文</option>
-          </select>
-        </label>
-        <label class="preference-control">
+          <span class="preference-menu" data-language-menu>
+            <button class="preference-trigger" id="language-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-options" aria-label="Language" data-i18n-aria="languageLabel">
+              <span data-language-label>English</span>
+              <span class="preference-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <span class="preference-options" id="language-options" role="listbox" aria-label="Language options" data-i18n-aria="languageOptions">
+              <button class="preference-option" type="button" role="option" data-language-option data-language-value="en" aria-selected="true">English</button>
+              <button class="preference-option" type="button" role="option" data-language-option data-language-value="zh" aria-selected="false">中文</button>
+            </span>
+          </span>
+        </div>
+        <div class="preference-control">
           <span data-i18n="themeLabel">Theme</span>
-          <select id="theme-switch" aria-label="Theme" data-i18n-aria="themeLabel">
-            <option value="system" data-i18n="themeSystem">System</option>
-            <option value="light" data-i18n="themeLight">Light</option>
-            <option value="dark" data-i18n="themeDark">Dark</option>
-          </select>
-        </label>
+          <span class="preference-menu" data-theme-menu>
+            <button class="preference-trigger" id="theme-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="theme-options" aria-label="Theme" data-i18n-aria="themeLabel">
+              <span data-theme-label>System</span>
+              <span class="preference-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <span class="preference-options" id="theme-options" role="listbox" aria-label="Theme options" data-i18n-aria="themeOptions">
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="system" aria-selected="true" data-i18n="themeSystem">System</button>
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="light" aria-selected="false" data-i18n="themeLight">Light</button>
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="dark" aria-selected="false" data-i18n="themeDark">Dark</button>
+            </span>
+          </span>
+        </div>
       </div>
       <div class="footer-links">
         <a href="metadata/timestamp.json">Timestamp</a>
@@ -1131,14 +1506,34 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       const count = document.querySelector('#visible-count');
       const empty = document.querySelector('#empty-state');
       const languageSwitch = document.querySelector('#language-switch');
+      const languageMenu = document.querySelector('[data-language-menu]');
+      const languageOptions = [...languageMenu.querySelectorAll('[data-language-option]')];
+      const languageValue = languageSwitch.querySelector('[data-language-label]');
       const themeSwitch = document.querySelector('#theme-switch');
+      const themeMenu = document.querySelector('[data-theme-menu]');
+      const themeOptions = [...themeMenu.querySelectorAll('[data-theme-option]')];
+      const themeValue = themeSwitch.querySelector('[data-theme-label]');
       const resetButtons = [...document.querySelectorAll('[data-reset-download]')];
+      const cardOpenTargets = [...document.querySelectorAll('[data-open-package]')];
+      const sourceLinks = [...document.querySelectorAll('.source-link')];
+      const packageModal = document.querySelector('#package-modal');
+      const packageModalClose = document.querySelector('#package-modal-close');
+      const packageModalCloseAction = document.querySelector('#package-modal-close-action');
+      const packageModalType = document.querySelector('#package-modal-type');
+      const packageModalSource = document.querySelector('#package-modal-source');
+      const packageModalHeading = document.querySelector('#package-modal-heading');
+      const packageModalVersion = document.querySelector('#package-modal-version');
+      const packageModalDescription = document.querySelector('#package-modal-description');
+      const packageModalLicense = document.querySelector('#package-modal-license');
+      const packageModalCapabilities = document.querySelector('#package-modal-capabilities');
+      const packageModalDownload = document.querySelector('#package-modal-download');
       const resetWorkflow = 'https://github.com/chogng/marketplace/actions/workflows/publish.yml';
       const translations = {
         en: {
           title: 'Marketplace — signed packages for compatible hosts',
           primaryNavigation: 'Primary navigation',
-          trustMetadata: 'Trust metadata',
+          catalogNavigation: 'Catalog',
+          contributeGuide: 'Contribute',
           eyebrow: 'Signed package registry',
           heroLineOne: 'Useful parts,',
           heroLineTwo: 'ready to plug in.',
@@ -1158,7 +1553,9 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           emptyState: 'No packages match those filters. Try a broader search.',
           footerCopy: 'Published with independently verifiable TUF metadata. Published versions cannot be overwritten.',
           languageLabel: 'Language',
+          languageOptions: 'Language options',
           themeLabel: 'Theme',
+          themeOptions: 'Theme options',
           themeSystem: 'System',
           themeLight: 'Light',
           themeDark: 'Dark',
@@ -1176,13 +1573,19 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           'type-language': 'Language',
           'type-theme': 'Theme',
           downloadZip: 'Download .zip',
-          signedMetadata: 'Signed metadata',
-          resetCount: 'Reset count ↗'
+          resetCount: 'Reset count ↗',
+          openPackage: 'View package details',
+          packageDetails: 'Package details',
+          licenseLabel: 'License',
+          capabilitiesLabel: 'Capabilities',
+          closeModal: 'Close',
+          closeModalAria: 'Close details'
         },
         zh: {
           title: 'Marketplace — 经过签名验证的软件包目录',
           primaryNavigation: '主导航',
-          trustMetadata: '信任元数据',
+          catalogNavigation: '目录',
+          contributeGuide: '投稿指南',
           eyebrow: '已签名的软件包目录',
           heroLineOne: '实用能力，',
           heroLineTwo: '即插即用。',
@@ -1202,7 +1605,9 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           emptyState: '没有符合当前条件的软件包，请尝试更宽泛的搜索。',
           footerCopy: '使用可独立验证的 TUF 元数据发布；已发布版本不可被其他内容覆盖。',
           languageLabel: '语言',
+          languageOptions: '语言选项',
           themeLabel: '主题',
+          themeOptions: '主题选项',
           themeSystem: '跟随系统',
           themeLight: '浅色',
           themeDark: '深色',
@@ -1220,12 +1625,19 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           'type-language': '语言',
           'type-theme': '主题',
           downloadZip: '下载 .zip',
-          signedMetadata: '签名元数据',
-          resetCount: '重置计数 ↗'
+          resetCount: '重置计数 ↗',
+          openPackage: '查看软件包详情',
+          packageDetails: '软件包详情',
+          licenseLabel: '许可证',
+          capabilitiesLabel: '能力',
+          closeModal: '关闭',
+          closeModalAria: '关闭详情'
         }
       };
       let language = document.documentElement.lang === 'zh' ? 'zh' : 'en';
       let selectedType = 'all';
+      let activeCard = null;
+      let lastOpenTarget = null;
 
       const formatNumber = (value) => new Intl.NumberFormat(language === 'zh' ? 'zh-CN' : 'en').format(value);
 
@@ -1257,6 +1669,175 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
         });
       };
 
+      const renderPackageModal = (card) => {
+        const type = card.querySelector('.type-badge');
+        const sourceBadge = card.querySelector('.source-badge');
+        const heading = card.querySelector('.card-heading h2');
+        const version = card.dataset.packageVersion || '';
+        const description = card.dataset.packageDescription || '';
+        const license = card.querySelector('.package-license');
+        const capabilities = card.dataset.packageCapabilities;
+        const download = card.querySelector('[data-download-link]');
+
+        packageModalType.className = type.className;
+        packageModalType.textContent = type.textContent;
+        packageModalSource.textContent = sourceBadge.textContent;
+        packageModalHeading.textContent = heading.textContent;
+        packageModalVersion.textContent = version ? `v${version}` : '';
+        packageModalDescription.textContent = description;
+        packageModalLicense.textContent = license ? license.textContent : '—';
+        packageModalCapabilities.textContent = capabilities || '—';
+        packageModalDownload.href = download.href;
+      };
+
+      const closePackageModal = () => {
+        if (packageModal.open) packageModal.close();
+      };
+
+      const syncThemeMenu = (theme) => {
+        const selectedOption = themeOptions.find((option) => option.dataset.themeValue === theme) || themeOptions[0];
+        const selectedTheme = selectedOption.dataset.themeValue;
+        themeSwitch.dataset.value = selectedTheme;
+        themeValue.textContent = selectedOption.textContent.trim();
+        themeOptions.forEach((option) => {
+          option.setAttribute('aria-selected', String(option === selectedOption));
+        });
+      };
+
+      const closeThemeMenu = (restoreFocus = false) => {
+        themeMenu.classList.remove('is-open');
+        themeSwitch.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) themeSwitch.focus();
+      };
+
+      const openThemeMenu = () => {
+        themeMenu.classList.add('is-open');
+        themeSwitch.setAttribute('aria-expanded', 'true');
+      };
+
+      const setTheme = (nextTheme, persist = true) => {
+        const theme = ['system', 'light', 'dark'].includes(nextTheme) ? nextTheme : 'system';
+        if (theme === 'system') delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = theme;
+        syncThemeMenu(theme);
+        if (persist) {
+          try { localStorage.setItem('marketplace-theme', theme); } catch (_) {}
+        }
+      };
+
+      const focusThemeOption = (index) => {
+        themeOptions[(index + themeOptions.length) % themeOptions.length].focus();
+      };
+
+      themeSwitch.addEventListener('click', () => {
+        if (themeMenu.classList.contains('is-open')) closeThemeMenu();
+        else openThemeMenu();
+      });
+      themeSwitch.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeThemeMenu(true);
+        } else if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openThemeMenu();
+          focusThemeOption(0);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          openThemeMenu();
+          focusThemeOption(-1);
+        }
+      });
+      themeOptions.forEach((option, index) => {
+        option.addEventListener('click', () => {
+          setTheme(option.dataset.themeValue);
+          closeThemeMenu(true);
+        });
+        option.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            focusThemeOption(index + 1);
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            focusThemeOption(index - 1);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            closeThemeMenu(true);
+          } else if (event.key === 'Tab') {
+            closeThemeMenu();
+          }
+        });
+      });
+      document.addEventListener('click', (event) => {
+        if (!themeMenu.contains(event.target)) closeThemeMenu();
+      });
+
+      const syncLanguageMenu = (nextLanguage) => {
+        const selectedOption = languageOptions.find((option) => option.dataset.languageValue === nextLanguage) || languageOptions[0];
+        const selectedLanguage = selectedOption.dataset.languageValue;
+        languageSwitch.dataset.value = selectedLanguage;
+        languageValue.textContent = selectedOption.textContent.trim();
+        languageOptions.forEach((option) => {
+          option.setAttribute('aria-selected', String(option === selectedOption));
+        });
+      };
+
+      const closeLanguageMenu = (restoreFocus = false) => {
+        languageMenu.classList.remove('is-open');
+        languageSwitch.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) languageSwitch.focus();
+      };
+
+      const openLanguageMenu = () => {
+        languageMenu.classList.add('is-open');
+        languageSwitch.setAttribute('aria-expanded', 'true');
+      };
+
+      const focusLanguageOption = (index) => {
+        languageOptions[(index + languageOptions.length) % languageOptions.length].focus();
+      };
+
+      languageSwitch.addEventListener('click', () => {
+        if (languageMenu.classList.contains('is-open')) closeLanguageMenu();
+        else openLanguageMenu();
+      });
+      languageSwitch.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeLanguageMenu(true);
+        } else if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openLanguageMenu();
+          focusLanguageOption(0);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          openLanguageMenu();
+          focusLanguageOption(-1);
+        }
+      });
+      languageOptions.forEach((option, index) => {
+        option.addEventListener('click', () => {
+          applyLanguage(option.dataset.languageValue);
+          closeLanguageMenu(true);
+        });
+        option.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            focusLanguageOption(index + 1);
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            focusLanguageOption(index - 1);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            closeLanguageMenu(true);
+          } else if (event.key === 'Tab') {
+            closeLanguageMenu();
+          }
+        });
+      });
+      document.addEventListener('click', (event) => {
+        if (!languageMenu.contains(event.target)) closeLanguageMenu();
+      });
+
       const applyLanguage = (nextLanguage) => {
         language = nextLanguage === 'zh' ? 'zh' : 'en';
         const copy = translations[language];
@@ -1274,7 +1855,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           const translated = copy[element.dataset.i18nAria];
           if (translated) element.setAttribute('aria-label', translated);
         });
-        languageSwitch.value = language;
+        syncLanguageMenu(language);
+        syncThemeMenu(themeSwitch.dataset.value || 'system');
         resetButtons.forEach((button) => {
           const reference = button.dataset.resetRef;
           button.setAttribute('aria-label', language === 'zh'
@@ -1283,6 +1865,7 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
         });
         try { localStorage.setItem('marketplace-language', language); } catch (_) {}
         localizeCardCounts();
+        if (activeCard) renderPackageModal(activeCard);
         update();
       };
 
@@ -1337,6 +1920,40 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       });
       search.addEventListener('input', update);
       source.addEventListener('change', update);
+      const openPackageModal = (target) => {
+        const card = target.closest('[data-package]');
+        if (!card) return;
+        activeCard = card;
+        lastOpenTarget = target;
+        target.setAttribute('aria-expanded', 'true');
+        renderPackageModal(card);
+        packageModal.showModal();
+      };
+
+      cardOpenTargets.forEach((target) => {
+        target.addEventListener('click', () => openPackageModal(target));
+        target.addEventListener('keydown', (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            openPackageModal(target);
+          }
+        });
+      });
+      sourceLinks.forEach((link) => {
+        link.addEventListener('click', (event) => event.stopPropagation());
+        link.addEventListener('keydown', (event) => event.stopPropagation());
+      });
+      packageModalClose.addEventListener('click', closePackageModal);
+      packageModalCloseAction.addEventListener('click', closePackageModal);
+      packageModal.addEventListener('click', (event) => {
+        if (event.target === packageModal) closePackageModal();
+      });
+      packageModal.addEventListener('close', () => {
+        activeCard = null;
+        lastOpenTarget?.setAttribute('aria-expanded', 'false');
+        lastOpenTarget?.focus();
+        lastOpenTarget = null;
+      });
       resetButtons.forEach((button) => {
         button.addEventListener('click', () => {
           if (navigator.clipboard?.writeText) {
@@ -1345,17 +1962,9 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           window.open(resetWorkflow, '_blank', 'noopener,noreferrer');
         });
       });
-      languageSwitch.addEventListener('change', () => applyLanguage(languageSwitch.value));
-      themeSwitch.addEventListener('change', () => {
-        const theme = themeSwitch.value;
-        if (theme === 'system') delete document.documentElement.dataset.theme;
-        else document.documentElement.dataset.theme = theme;
-        try { localStorage.setItem('marketplace-theme', theme); } catch (_) {}
-      });
-
       let storedTheme = 'system';
       try { storedTheme = localStorage.getItem('marketplace-theme') || 'system'; } catch (_) {}
-      themeSwitch.value = ['light', 'dark'].includes(storedTheme) ? storedTheme : 'system';
+      setTheme(storedTheme, false);
       applyLanguage(language);
       hydrateDownloads();
     })();
@@ -1364,16 +1973,792 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
 </html>
 "##;
 
+const CONTRIBUTION_PAGE_TEMPLATE: &str = r###"<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Marketplace Schema 2 package contribution guide.">
+  <meta name="color-scheme" content="light dark">
+  <title>Schema 2 投稿指南 — Marketplace</title>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('marketplace-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch (_) {}
+    })();
+  </script>
+  <style>
+    :root {
+      --paper: #f2f0e8;
+      --surface: #fbfaf5;
+      --ink: #13271f;
+      --muted: #68736d;
+      --secondary: #52615a;
+      --subtle: #829088;
+      --faint: #8b948f;
+      --line: #d6d8ce;
+      --soft-line: rgba(19, 39, 31, 0.16);
+      --body-top: #f7f5ee;
+      --body-accent: rgba(217, 111, 50, 0.14);
+      --green: #0c6040;
+      --green-dark: #08452f;
+      --orange: #d96f32;
+      --blue: #3c6f91;
+      --code: #18231d;
+      --code-ink: #eaf2ec;
+      --code-muted: #9eb4a4;
+      --shadow: 0 14px 36px rgba(27, 48, 38, 0.08);
+    }
+
+    :root[data-theme="dark"] {
+      --paper: #101713;
+      --surface: #17211b;
+      --ink: #edf4ef;
+      --muted: #a6b1aa;
+      --secondary: #bdc8c1;
+      --subtle: #94a199;
+      --faint: #8d9a92;
+      --line: #35423a;
+      --soft-line: rgba(226, 239, 231, 0.16);
+      --body-top: #0d120f;
+      --body-accent: rgba(217, 111, 50, 0.1);
+      --green: #6bd3a1;
+      --green-dark: #176a48;
+      --orange: #f19158;
+      --blue: #78afd1;
+      --code: #0b100d;
+      --code-ink: #edf7ef;
+      --code-muted: #93ad9b;
+      --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+      color-scheme: dark;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) {
+        --paper: #101713;
+        --surface: #17211b;
+        --ink: #edf4ef;
+        --muted: #a6b1aa;
+        --secondary: #bdc8c1;
+        --subtle: #94a199;
+        --faint: #8d9a92;
+        --line: #35423a;
+        --soft-line: rgba(226, 239, 231, 0.16);
+        --body-top: #0d120f;
+        --body-accent: rgba(217, 111, 50, 0.1);
+        --green: #6bd3a1;
+        --green-dark: #176a48;
+        --orange: #f19158;
+        --blue: #78afd1;
+        --code: #0b100d;
+        --code-ink: #edf7ef;
+        --code-muted: #93ad9b;
+        --shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+        color-scheme: dark;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 88% 3%, var(--body-accent), transparent 24rem),
+        linear-gradient(180deg, var(--body-top) 0, var(--paper) 34rem);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; }
+    button, select { font: inherit; }
+    .shell { width: min(1060px, calc(100% - 40px)); margin-inline: auto; }
+    .site-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 72px;
+      border-bottom: 1px solid var(--soft-line);
+    }
+    .wordmark {
+      display: inline-flex;
+      align-items: center;
+      gap: 11px;
+      font-size: 15px;
+      font-weight: 760;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+    }
+    .mark {
+      position: relative;
+      width: 25px;
+      height: 25px;
+      border: 2px solid var(--ink);
+      border-radius: 7px;
+      transform: rotate(8deg);
+    }
+    .mark::after {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border-radius: 3px;
+      background: var(--orange);
+    }
+    .nav-links { display: flex; align-items: center; gap: 22px; }
+    .nav-links a {
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 650;
+      text-decoration: none;
+    }
+    .nav-links a:hover { color: var(--ink); }
+    .nav-links .is-current {
+      padding: 8px 12px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 48px;
+      align-items: end;
+      padding: 84px 0 72px;
+    }
+    .eyebrow {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin: 0 0 20px;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .live-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #1d9b63;
+      box-shadow: 0 0 0 5px rgba(29, 155, 99, 0.12);
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      max-width: 760px;
+      margin-bottom: 20px;
+      font-size: clamp(48px, 8vw, 88px);
+      line-height: 0.96;
+      letter-spacing: -0.065em;
+    }
+    .hero-copy {
+      max-width: 650px;
+      margin-bottom: 0;
+      color: var(--secondary);
+      font-size: 19px;
+      line-height: 1.65;
+    }
+    .hero-actions {
+      display: grid;
+      gap: 12px;
+      min-width: 190px;
+    }
+    .primary-action, .secondary-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 780;
+      text-decoration: none;
+    }
+    .primary-action { color: #fff; background: var(--green); box-shadow: var(--shadow); }
+    .primary-action:hover { background: var(--green-dark); }
+    .secondary-action { color: var(--ink); border: 1px solid var(--line); background: var(--surface); }
+    .secondary-action:hover { border-color: var(--green); }
+    .guide-nav {
+      position: sticky;
+      top: 12px;
+      z-index: 2;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      margin-bottom: 58px;
+      padding: 7px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: color-mix(in srgb, var(--surface) 92%, transparent);
+      box-shadow: var(--shadow);
+      scrollbar-width: none;
+    }
+    .guide-nav::-webkit-scrollbar { display: none; }
+    .guide-nav a {
+      flex: 0 0 auto;
+      padding: 10px 13px;
+      color: var(--muted);
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 760;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .guide-nav a:hover, .guide-nav a:focus-visible { color: var(--ink); background: var(--paper); }
+    .guide-section {
+      padding: 58px 0 64px;
+      border-top: 1px solid var(--soft-line);
+      scroll-margin-top: 90px;
+    }
+    .section-heading { max-width: 720px; margin-bottom: 28px; }
+    .section-number {
+      margin-bottom: 12px;
+      color: var(--orange);
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+    }
+    h2 {
+      margin-bottom: 12px;
+      font-size: clamp(30px, 4vw, 48px);
+      line-height: 1.04;
+      letter-spacing: -0.045em;
+    }
+    .section-heading p, .guide-section > p {
+      color: var(--secondary);
+      font-size: 16px;
+      line-height: 1.7;
+    }
+    .template-grid, .principle-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin: 30px 0;
+    }
+    .principle-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .template-card, .principle-card, .info-card {
+      padding: 20px;
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: var(--surface);
+    }
+    .template-card { min-height: 178px; }
+    .template-card h3, .principle-card h3, .info-card h3 { margin-bottom: 8px; font-size: 17px; }
+    .template-card p, .principle-card p, .info-card p {
+      margin-bottom: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .template-card a, .inline-link {
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 780;
+      text-underline-offset: 3px;
+    }
+    .code-panel {
+      overflow: hidden;
+      margin-top: 28px;
+      border: 1px solid rgba(19, 39, 31, 0.18);
+      border-radius: 15px;
+      background: var(--code);
+      box-shadow: var(--shadow);
+    }
+    .code-label {
+      padding: 11px 16px;
+      color: var(--code-muted);
+      border-bottom: 1px solid rgba(234, 242, 236, 0.12);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    pre {
+      overflow-x: auto;
+      margin: 0;
+      padding: 21px 22px 23px;
+      color: var(--code-ink);
+      font: 13px/1.75 "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      tab-size: 2;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .callout {
+      margin-top: 22px;
+      padding: 17px 18px;
+      color: var(--secondary);
+      border-left: 3px solid var(--orange);
+      background: color-mix(in srgb, var(--surface) 78%, var(--orange) 6%);
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .callout strong { color: var(--ink); }
+    .principle-card { min-height: 188px; }
+    .principle-index {
+      display: block;
+      margin-bottom: 26px;
+      color: var(--orange);
+      font: 800 11px/1 "SFMono-Regular", Consolas, monospace;
+    }
+    .verify-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+      gap: 20px;
+      align-items: start;
+    }
+    .check-list { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+    .check-list li {
+      display: grid;
+      grid-template-columns: 22px 1fr;
+      gap: 10px;
+      padding: 13px 0;
+      color: var(--secondary);
+      border-bottom: 1px solid var(--soft-line);
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .check-list li::before { content: "✓"; color: var(--green); font-weight: 900; }
+    .pr-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 30px;
+      align-items: center;
+      padding: 28px;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+    }
+    .pr-card h3 { margin-bottom: 10px; font-size: 23px; letter-spacing: -0.025em; }
+    .pr-card p { max-width: 620px; margin-bottom: 0; color: var(--secondary); font-size: 14px; line-height: 1.65; }
+    .pr-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 24px; }
+    .site-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      padding: 32px 0 48px;
+      color: var(--muted);
+      border-top: 1px solid var(--soft-line);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+    .footer-stack { display: flex; align-items: flex-end; flex-direction: column; gap: 15px; }
+    .footer-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 16px; }
+    .footer-links a { text-underline-offset: 3px; }
+    .preference-control { display: flex; align-items: center; gap: 8px; }
+    .preference-menu { position: relative; }
+    .preference-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-width: 126px;
+      height: 32px;
+      padding: 0 9px 0 10px;
+      color: var(--ink);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--surface);
+      cursor: pointer;
+      outline: none;
+      text-align: left;
+    }
+    .preference-trigger:hover,
+    .preference-trigger:focus-visible,
+    .preference-trigger[aria-expanded="true"] {
+      border-color: var(--green);
+      box-shadow: 0 0 0 3px rgba(12, 96, 64, 0.12);
+    }
+    .preference-chevron {
+      color: var(--subtle);
+      font-size: 15px;
+      line-height: 1;
+      transition: transform 160ms ease;
+    }
+    .preference-trigger[aria-expanded="true"] .preference-chevron { transform: rotate(180deg); }
+    .preference-options {
+      position: absolute;
+      right: 0;
+      bottom: calc(100% + 8px);
+      z-index: 20;
+      display: grid;
+      min-width: 100%;
+      gap: 3px;
+      padding: 5px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      box-shadow: var(--shadow);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(5px) scale(0.98);
+      transform-origin: bottom right;
+      transition: opacity 160ms ease, transform 160ms ease, visibility 160ms ease;
+      visibility: hidden;
+    }
+    .preference-menu.is-open .preference-options {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0) scale(1);
+      visibility: visible;
+    }
+    .preference-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 22px;
+      min-height: 30px;
+      padding: 0 9px;
+      color: var(--secondary);
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      cursor: pointer;
+      font-size: 12px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    .preference-option:hover,
+    .preference-option:focus-visible,
+    .preference-option[aria-selected="true"] {
+      color: var(--green);
+      background: color-mix(in srgb, var(--green) 10%, var(--surface));
+      outline: none;
+    }
+    .preference-option[aria-selected="true"]::after {
+      content: "✓";
+      font-weight: 800;
+    }
+    @media (max-width: 900px) {
+      .template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .hero { grid-template-columns: 1fr; gap: 30px; }
+      .hero-actions { display: flex; flex-wrap: wrap; min-width: 0; }
+    }
+    @media (max-width: 680px) {
+      .shell { width: min(100% - 24px, 1060px); }
+      .site-nav { min-height: 62px; }
+      .nav-links { gap: 12px; }
+      .nav-links a:first-child { display: none; }
+      .hero { padding: 56px 0 54px; }
+      h1 { font-size: clamp(48px, 16vw, 74px); }
+      .hero-copy { font-size: 17px; }
+      .guide-nav { top: 8px; margin-bottom: 38px; }
+      .guide-section { padding: 45px 0 50px; }
+      .template-grid, .principle-grid, .split, .verify-grid { grid-template-columns: 1fr; }
+      .template-card { min-height: 0; }
+      .pr-card { grid-template-columns: 1fr; padding: 22px; }
+      .site-footer { align-items: stretch; flex-direction: column; }
+      .footer-stack { align-items: flex-start; }
+      .footer-links { justify-content: flex-start; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header class="shell">
+    <nav class="site-nav" aria-label="主导航">
+      <a class="wordmark" href="../" aria-label="Marketplace 首页"><span class="mark" aria-hidden="true"></span>Marketplace</a>
+      <div class="nav-links">
+        <a href="../#catalog">目录</a>
+        <a class="is-current" href="./" aria-current="page">投稿指南</a>
+        <a href="https://github.com/chogng/marketplace">GitHub ↗</a>
+      </div>
+    </nav>
+    <div class="hero">
+      <div>
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>P1 · CONTRIBUTION GUIDE</p>
+        <h1>把能力提交进 Marketplace。</h1>
+        <p class="hero-copy">从 Schema 2 模板开始，完成目录、权限和验证，再用一个可复核的 PR 进入审查。下面的导航会带你直接跳到每个投稿环节。</p>
+      </div>
+      <div class="hero-actions">
+        <a class="primary-action" href="https://github.com/chogng/marketplace/compare" target="_blank" rel="noopener noreferrer">打开 PR 入口 ↗</a>
+        <a class="secondary-action" href="../#catalog">返回软件包目录</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <nav class="guide-nav" aria-label="投稿指南导航">
+      <a href="#schema">Schema 2</a>
+      <a href="#layout">模板与目录</a>
+      <a href="#permissions">权限审查</a>
+      <a href="#verify">验证命令</a>
+      <a href="#pr">提交 PR</a>
+    </nav>
+
+    <section class="guide-section" id="schema">
+      <div class="section-heading">
+        <p class="section-number">01 / SCHEMA 2</p>
+        <h2>先从匹配的模板开始。</h2>
+        <p>新 package 使用 <strong>schemaVersion: 2</strong>。选择一个 family 模板，保留中性的起始结构，再替换 identity、说明和 capability。不要为新 package 添加 consumer-specific metadata。</p>
+      </div>
+      <div class="template-grid">
+        <article class="template-card"><h3>Plugin</h3><p>完整产品集成，至少包含 Connector 或 MCP。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skill/SKILL.md。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>MCP</h3><p>一个 MCP capability，可用 stdio 或 HTTP transport。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/mcp" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Theme</h3><p>可移植的静态主题，暴露 theme/ asset。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/theme" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+      </div>
+      <div class="code-panel">
+        <div class="code-label">最小 Schema 2 catalog 示例</div>
+        <pre><code>{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "example/example-workflow",
+  "version": "0.1.0",
+  "displayName": "Example Workflow",
+  "description": "A reusable workflow.",
+  "license": "MIT",
+  "capabilities": [
+    { "kind": "skill", "id": "example-workflow", "path": "skill" }
+  ]
+}</code></pre>
+      </div>
+    </section>
+
+    <section class="guide-section" id="layout">
+      <div class="section-heading">
+        <p class="section-number">02 / TEMPLATE &amp; LAYOUT</p>
+        <h2>Payload 和 catalog 成对出现。</h2>
+        <p>版本目录是不可变的。每个 payload 都必须有一个匹配的 catalog 记录；publisher ID 用于身份和签名，但不参与物理目录层级。</p>
+      </div>
+      <div class="split">
+        <div class="info-card">
+          <h3>对应关系</h3>
+          <p>把模板中的 <code>package/</code> 和 <code>catalog.json</code> 分别放到对应 family 的 source root 与 catalog root。</p>
+          <p><a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
+        </div>
+        <div class="code-panel">
+          <div class="code-label">repository layout</div>
+          <pre><code>src/&lt;family&gt;/&lt;package&gt;/&lt;version&gt;/
+catalog/&lt;family&gt;/&lt;package&gt;/&lt;version&gt;.json
+
+# 例如
+src/skills/example-workflow/0.1.0/
+catalog/skills/example-workflow/0.1.0.json</code></pre>
+        </div>
+      </div>
+      <div class="callout"><strong>不可变性：</strong>已经发布的版本不得修改。内容变化请创建新的 SemVer；不要用改写旧版本来修复 package。</div>
+    </section>
+
+    <section class="guide-section" id="permissions">
+      <div class="section-heading">
+        <p class="section-number">03 / PERMISSION REVIEW</p>
+        <h2>权限声明是 capability ceiling，不是自动授权。</h2>
+        <p>所有 Plugin 从 <code>permissions: []</code> 开始。新增权限必须由实际 contribution 使用，并在 PR 中写清楚数据流、认证方式和副作用。</p>
+      </div>
+      <div class="principle-grid">
+        <article class="principle-card"><span class="principle-index">01</span><h3>Workspace</h3><p>优先 read。只有明确、可复核的写入工作流才能申请 write，并说明读取或修改的文件类型。</p></article>
+        <article class="principle-card"><span class="principle-index">02</span><h3>Network</h3><p>每项只写 exact host。说明发送的数据、服务提供方、认证方式和 retention 行为；token 不进入 package。</p></article>
+        <article class="principle-card"><span class="principle-index">03</span><h3>Process</h3><p>executable 必须位于 package 内。说明输入、输出、子进程、网络行为和平台兼容性。</p></article>
+      </div>
+      <div class="callout"><strong>重点：</strong>签名只能证明来源和完整性，不能替代 prompt-injection review、代码审计或 runtime isolation。安装 package 也不会自动启动 server 或授予 workspace、network 权限。</div>
+    </section>
+
+    <section class="guide-section" id="verify">
+      <div class="section-heading">
+        <p class="section-number">04 / VERIFY</p>
+        <h2>在提交前跑完同一组命令。</h2>
+        <p>维护者和外部投稿都应先完成格式、测试、Clippy 与 Marketplace validator。外部投稿再检查 release history，确保没有覆盖已发布版本。</p>
+      </div>
+      <div class="verify-grid">
+        <ul class="check-list">
+          <li>格式检查通过：cargo fmt</li>
+          <li>workspace tests 全部通过</li>
+          <li>Clippy 以 warnings-as-errors 运行</li>
+          <li>Marketplace schema 与 payload 校验通过</li>
+          <li>外部投稿检查 origin/main 的 release history</li>
+        </ul>
+        <div class="code-panel">
+          <div class="code-label">required checks</div>
+          <pre><code>cargo fmt --all -- --check
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo run --locked -p marketplace-tool -- validate .
+
+# 外部投稿
+cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="guide-section" id="pr">
+      <div class="section-heading">
+        <p class="section-number">05 / PULL REQUEST</p>
+        <h2>让 PR 本身成为审查入口。</h2>
+        <p>第三方 package、Skill、Theme，以及 publisher、revocation、trust root 等安全边界变化，都走 PR 和独立审查。</p>
+      </div>
+      <div class="pr-card">
+        <div>
+          <h3>准备好后，打开 GitHub Compare</h3>
+          <p>PR 描述请列出 capabilities、任何 executable 或 network side effect、consumer adapters、验证结果，以及版本不可变性声明。推荐标题：<code>package(example/code-review): publish 1.0.0</code></p>
+          <div class="pr-links">
+            <a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">查看投稿规范 ↗</a>
+            <a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/policy/permissions.md" target="_blank" rel="noopener noreferrer">查看权限政策 ↗</a>
+          </div>
+        </div>
+        <a class="primary-action" href="https://github.com/chogng/marketplace/compare" target="_blank" rel="noopener noreferrer">创建 PR ↗</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="shell site-footer">
+    <span>Schema 2 投稿指南与仓库 authoring contract 同步发布。</span>
+    <div class="footer-stack">
+      <div class="preference-control">
+        <span>主题</span>
+        <span class="preference-menu" data-theme-menu>
+          <button class="preference-trigger" id="theme-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="theme-options" aria-label="主题">
+            <span data-theme-label>跟随系统</span>
+            <span class="preference-chevron" aria-hidden="true">⌄</span>
+          </button>
+          <span class="preference-options" id="theme-options" role="listbox" aria-label="主题选项">
+            <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="system" aria-selected="true">跟随系统</button>
+            <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="light" aria-selected="false">浅色</button>
+            <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="dark" aria-selected="false">深色</button>
+          </span>
+        </span>
+      </div>
+      <div class="footer-links">
+        <a href="../">Marketplace 目录</a>
+        <a href="https://github.com/chogng/marketplace/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md ↗</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const themeSwitch = document.querySelector('#theme-switch');
+      const themeMenu = document.querySelector('[data-theme-menu]');
+      const themeOptions = [...themeMenu.querySelectorAll('[data-theme-option]')];
+      const themeValue = themeSwitch.querySelector('[data-theme-label]');
+
+      const syncThemeMenu = (theme) => {
+        const selectedOption = themeOptions.find((option) => option.dataset.themeValue === theme) || themeOptions[0];
+        const selectedTheme = selectedOption.dataset.themeValue;
+        themeSwitch.dataset.value = selectedTheme;
+        themeValue.textContent = selectedOption.textContent.trim();
+        themeOptions.forEach((option) => {
+          option.setAttribute('aria-selected', String(option === selectedOption));
+        });
+      };
+
+      const closeThemeMenu = (restoreFocus = false) => {
+        themeMenu.classList.remove('is-open');
+        themeSwitch.setAttribute('aria-expanded', 'false');
+        if (restoreFocus) themeSwitch.focus();
+      };
+
+      const openThemeMenu = () => {
+        themeMenu.classList.add('is-open');
+        themeSwitch.setAttribute('aria-expanded', 'true');
+      };
+
+      const setTheme = (nextTheme, persist = true) => {
+        const theme = ['system', 'light', 'dark'].includes(nextTheme) ? nextTheme : 'system';
+        if (theme === 'system') delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = theme;
+        syncThemeMenu(theme);
+        if (persist) {
+          try { localStorage.setItem('marketplace-theme', theme); } catch (_) {}
+        }
+      };
+
+      const focusThemeOption = (index) => {
+        themeOptions[(index + themeOptions.length) % themeOptions.length].focus();
+      };
+
+      themeSwitch.addEventListener('click', () => {
+        if (themeMenu.classList.contains('is-open')) closeThemeMenu();
+        else openThemeMenu();
+      });
+      themeSwitch.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          closeThemeMenu(true);
+        } else if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          openThemeMenu();
+          focusThemeOption(0);
+        } else if (event.key === 'ArrowUp') {
+          event.preventDefault();
+          openThemeMenu();
+          focusThemeOption(-1);
+        }
+      });
+      themeOptions.forEach((option, index) => {
+        option.addEventListener('click', () => {
+          setTheme(option.dataset.themeValue);
+          closeThemeMenu(true);
+        });
+        option.addEventListener('keydown', (event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            focusThemeOption(index + 1);
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            focusThemeOption(index - 1);
+          } else if (event.key === 'Escape') {
+            event.preventDefault();
+            closeThemeMenu(true);
+          } else if (event.key === 'Tab') {
+            closeThemeMenu();
+          }
+        });
+      });
+      document.addEventListener('click', (event) => {
+        if (!themeMenu.contains(event.target)) closeThemeMenu();
+      });
+
+      let storedTheme = 'system';
+      try { storedTheme = localStorage.getItem('marketplace-theme') || 'system'; } catch (_) {}
+      setTheme(storedTheme, false);
+    })();
+  </script>
+</body>
+</html>
+"###;
+
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
     use super::PackageCardDisplay;
+    use super::card_display_name;
+    use super::contribution_bytes;
     use super::homepage_bytes;
     use super::homepage_bytes_with_display;
     use crate::model::PackageManifest;
     use crate::validate::Submission;
+
+    #[test]
+    fn language_cards_use_the_primary_language_name() {
+        let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
+            "schemaVersion": 1,
+            "packageType": "language",
+            "source": "official",
+            "id": "marketplace/css",
+            "version": "1.0.0",
+            "displayName": "CSS Language Support",
+            "description": "CSS language metadata.",
+            "license": "MIT",
+            "languages": [{ "id": "css", "displayName": "CSS" }],
+            "capabilities": [{ "kind": "asset", "id": "language-assets", "path": "language" }]
+        }))
+        .unwrap();
+
+        assert_eq!(card_display_name(&manifest), "CSS");
+    }
 
     #[test]
     fn homepage_lists_downloadable_packages_and_escapes_catalog_text() {
@@ -1398,13 +2783,33 @@ mod tests {
 
         assert!(page.contains("Review &lt;script&gt;"));
         assert!(page.contains("Checks changes &amp; tests."));
+        assert!(page.contains("data-package-description=\"Checks changes &amp; tests.\""));
+        assert!(page.contains("class=\"modal-description\""));
+        assert!(!page.contains("<p class=\"description\">"));
         assert!(!page.contains("Review <script>"));
         assert!(page.contains("<span class=\"icon-fallback\">RS</span>"));
         assert!(page.contains("class=\"package-icon icon-skill\""));
         assert!(page.contains("targets/packages/marketplace/review/1.2.3.zip"));
+        assert!(page.contains("data-package-id=\"marketplace/review\""));
+        assert!(page.contains("data-package-version=\"1.2.3\""));
+        assert!(!page.contains("class=\"version\""));
+        assert!(page.contains("data-package-capabilities=\"skill\""));
+        assert!(!page.contains("class=\"package-id\""));
+        assert!(!page.contains("class=\"capability-list\""));
         assert!(page.contains("data-release-tag=\"package-marketplace--review-v1.2.3\""));
         assert!(page.contains("data-release-asset=\"1.2.3.zip\""));
         assert!(page.contains("data-filter=\"skill\""));
+        assert!(page.contains("data-open-package"));
+        assert!(page.contains("class=\"card-main\""));
+        assert!(page.contains("role=\"button\""));
+        assert!(!page.contains("details-button"));
+        assert!(!page.contains("data-i18n=\"trustMetadata\""));
+        assert!(page.contains("id=\"package-modal\""));
+        assert!(page.contains("id=\"package-modal-description\""));
+        assert!(!page.contains("modal-package-id"));
+        assert!(!page.contains("package-modal-id-fact"));
+        assert!(!page.contains("packageIdLabel"));
+        assert!(page.contains("showModal()"));
         assert!(page.contains("id=\"language-switch\""));
         assert!(page.contains("id=\"theme-switch\""));
         assert!(page.contains("marketplace-theme"));
@@ -1417,11 +2822,28 @@ mod tests {
             "marketplace/review@1.2.3".to_owned(),
             PackageCardDisplay {
                 show_download_count: false,
+                external_url: Some("https://example.com/review".to_owned()),
             },
         )]);
         let hidden_page =
             String::from_utf8(homepage_bytes_with_display(&submissions, &display)).unwrap();
         assert!(hidden_page.contains("data-download-count hidden"));
+        assert!(hidden_page.contains(
+            "class=\"source-badge source-link\" href=\"https://example.com/review\" target=\"_blank\""
+        ));
+        assert!(!hidden_page.contains("class=\"external-link\""));
+    }
+
+    #[test]
+    fn contribution_page_exposes_the_submission_review_path() {
+        let page = String::from_utf8(contribution_bytes()).unwrap();
+
+        assert!(page.contains("Schema 2"));
+        assert!(page.contains("href=\"#layout\""));
+        assert!(page.contains("id=\"permissions\""));
+        assert!(page.contains("cargo run --locked -p marketplace-tool -- validate ."));
+        assert!(page.contains("github.com/chogng/marketplace/compare"));
+        assert!(!page.contains("信任元数据"));
     }
 
     #[test]

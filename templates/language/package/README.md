@@ -20,6 +20,7 @@ manifest using `schemaVersion: 2`, each applicable language names that executabl
 }
 ```
 
-Use `runtime: "node"` when the consumer must provide Node.js. Use `runtime: "direct"` for a
-self-launching packaged executable. Optional product-specific metadata belongs in
-`.marketplace/consumers/<consumer>.json`; generic LSP launch metadata does not.
+Use `runtime: "node"` when the runtime contract requires Node.js. Use `runtime: "direct"` for a
+self-launching packaged executable. Products consume installed language capabilities through their
+local Marketplace Manager; do not add product-specific launch manifests or consumer
+adapters.

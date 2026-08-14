@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "transport": "http",
+  "url": "https://api.githubcopilot.com/mcp/"
+}

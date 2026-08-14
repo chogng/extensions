@@ -7,7 +7,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 
     let submissions = validate_repository(&root).unwrap();
 
-    assert_eq!(submissions.len(), 19);
+    assert_eq!(submissions.len(), 21);
     assert!(
         submissions
             .iter()
@@ -18,7 +18,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.source.to_string() == "official")
             .count(),
-        15
+        17
     );
     assert_eq!(
         submissions
@@ -32,7 +32,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Plugin)
             .count(),
-        2
+        4
     );
     assert_eq!(
         submissions

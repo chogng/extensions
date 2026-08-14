@@ -3,11 +3,13 @@
 产品无关的、受签名保护的 capability registry。仓库负责 package 发现信息、版本化且不可覆盖的 payload、
 publisher namespace、精确撤销和 TUF 发行；任何产品都可以选择消费，也可以完全不使用它。
 
-Marketplace 不解析某个产品的私有 manifest。产品额外语义只能作为可选
-`consumers.<consumer>` adapter metadata 存在；没有 consumer adapter 的 package 仍然是完整、可验证、
-可发布的 Marketplace package。
+本仓库是远端 Marketplace，不是本地安装器。它通过 GitHub Pages/HTTPS 发布 TUF metadata、签名 catalog、
+revocations 和 package targets。每个消费产品在自己的进程内实现 Marketplace Manager，负责下载后的
+校验落盘、安装、更新、卸载、lease 与 capability handoff；本仓库不提供 Manager 进程、JSONL 服务、
+安装数据库或产品专属 adapter。远端消费契约见
+[`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)。
 
-在线目录：[chogng.github.io/marketplace](https://chogng.github.io/marketplace/)
+在线目录：[chogng.github.io/marketplace](https://chogng.github.io/marketplace/)，[Schema 2 投稿指南](https://chogng.github.io/marketplace/contributeschema/)。
 
 ## 快速开始
 
@@ -32,6 +34,19 @@ Marketplace 不解析某个产品的私有 manifest。产品额外语义只能�
 模板使用中性的 `example/*` identity，不包含产品专属目录或 manifest。首批仓库自带 package 位于
 `marketplace/*` publisher identity，catalog manifest 通过 `source: "official"` 标记来源；publisher
 只保留在 manifest 和签名 delegation 中，不参与目录层级。
+
+## 本地 Pages 预览
+
+修改目录页面或卡片交互后，可以先在本地预览与 GitHub Pages 相同的完整分发产物：
+
+```bash
+./tools/preview-pages.sh
+```
+
+脚本会依次运行 `validate`、`build` 和 `verify`，然后在
+`http://127.0.0.1:4173/` 提供静态页面。它使用系统临时目录中的一次性 TUF 密钥和构建目录，
+不会使用生产密钥，也不会写入 GitHub Releases 或 Pages。需要换端口时可以运行
+`MARKETPLACE_PREVIEW_PORT=4174 ./tools/preview-pages.sh`；按 `Ctrl-C` 会停止服务并清理临时文件。
 
 ## Source layout
 
@@ -66,7 +81,8 @@ marketplace/
 | Capability paths | `PackageManifest::capabilities` + payload scanner |
 | Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
-| Consumer metadata | bounded opaque JSON in `.marketplace/consumers/`, bound to the package digest |
+| Remote consumer boundary | signed catalog metadata, revocations and exact TUF package targets |
+| Legacy transition metadata | schema 1-only opaque `.marketplace/consumers/` data retained for immutable history |
 | Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
 | Revocation | append-only exact `(id, version, digest)` tombstone; permits removal without identity reuse |
 | Distribution verification | `verify::verify_distribution` using TUF directly |
@@ -87,13 +103,16 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | Plugin、Skill、MCP、Language、Theme 独立 packaging | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
-| 可选 opaque consumer adapters | ✅ |
+| schema 2 package 禁止 consumer-specific metadata | ✅ |
 | deterministic ZIP 和通用 normalized digest | ✅ |
 | publisher delegation、TUF metadata 与独立 verifier | ✅ |
 | no-overwrite history、revoked deletion 与 append-only revocation | ✅ |
 | GitHub Pages 可搜索目录、品牌图标、中英文与明暗主题 | ✅ 已接线 |
 | Release 下载量与逐卡显示控制 | ✅ 已接线 |
+| HTTPS/TUF 静态分发与 fail-closed 独立 verifier | ✅ 已接线 |
+| 产品本地 Marketplace Manager | ❌ 不属于本仓库，由各消费产品拥有 |
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
+远端分发边界见 [`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)，
 Authoring 见 [`docs/package-authoring.md`](docs/package-authoring.md)，发布与密钥职责见
 [`docs/publishing.md`](docs/publishing.md)。

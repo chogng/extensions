@@ -50,3 +50,18 @@
 - Preserve unrelated worktree changes.
 - Validate changes with formatting, workspace tests, Clippy, and
   `cargo run --locked -p marketplace-tool -- validate .`.
+
+## Consumer boundary
+
+- This repository is a remote signed registry and static distribution. It does not own a product's
+  local Marketplace Manager, installation database, leases, activation state, or package cache.
+- Consumers access published catalog and package targets over HTTPS/TUF. They must pin a trusted
+  root, verify metadata and targets, enforce revocations, and keep local paths private from UI/RPC.
+- Product-local Managers own download materialization, persistence, update, deferred removal,
+  capability acquisition, and opaque resource access. Products additionally own permission,
+  authentication, activation, execution, and deactivation.
+- Do not add a consumer-specific Manager process, JSONL service, deployment document, local store,
+  or product crate to this repository. The remote contract is the signed distribution format.
+- `.marketplace/consumers/*` and product-native package manifests are legacy transition details for
+  already-published compatibility, not deprecated public APIs and not valid structures for new
+  schema 2 packages.

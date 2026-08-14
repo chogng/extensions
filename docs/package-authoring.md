@@ -86,8 +86,12 @@ include `theme/package.json` and every declared theme JSON file.
 
 Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`, `displayName`,
 `description`, `license`, and at least one capability. Only Language packages declare `languages[]`.
-Optional consumer metadata is referenced through `consumers` and stored at
-`.marketplace/consumers/<consumer>.json`.
+New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
+Managers normalize the signed capability declarations instead of depending on package-native adapters.
+
+Schema 1 `consumers` and `.marketplace/consumers/<consumer>.json` remain readable only to preserve
+verification of already-published immutable packages. They are legacy transition representation,
+not a public Manager API or a valid starting point for new packages.
 
 Author new catalogs with `schemaVersion: 2`. The validator still accepts schema 1 so published
 records remain verifiable. In schema 2, every `executable` capability declares its `runtime`, and
@@ -104,9 +108,14 @@ snippet language ID to be declared by the package.
 
 ## Publishing behavior
 
-The publisher validates and signs package bytes but does not install packages, execute MCP or LSP
-servers, grant permissions, or interpret consumer metadata. Language discovery is generated from
-signed `language` catalog records at `marketplace/languages/index.json`.
+The publisher validates and signs package bytes but does not install packages or execute MCP or LSP
+servers. A consuming product's local Marketplace Manager owns download materialization, persistence,
+update, uninstall, and capability acquisition. It never grants product permissions, obtains credentials,
+or activates capabilities. The remote boundary is canonical in
+[`marketplace-distribution-api-v1.md`](marketplace-distribution-api-v1.md).
+
+Language discovery is generated from signed `language` catalog records at
+`marketplace/languages/index.json`.
 
 Run:
 
