@@ -244,6 +244,7 @@ fn package_cards(
   <div class="card-actions">
     <a class="download" data-download-link href="targets/packages/{id}/{version}.zip"><span data-i18n="downloadZip">Download .zip</span> <span aria-hidden="true">↓</span></a>
     <a class="metadata-link" href="metadata/publishers/{publisher}.json" data-i18n="signedMetadata">Signed metadata</a>
+    <button class="reset-count" type="button" data-reset-download data-reset-ref="{package_reference}"{download_count_hidden} data-i18n="resetCount">Reset count ↗</button>
   </div>
 </article>
 "#,
@@ -260,6 +261,7 @@ fn package_cards(
             },
             capability_summary = escape_html(&capability_summary),
             license = escape_html(&manifest.license),
+            package_reference = escape_html(&package_reference),
         )
         .expect("writing to a String cannot fail");
     }
@@ -917,7 +919,7 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       border-top: 1px solid var(--action-line);
     }
 
-    .card-actions a {
+    .card-actions :is(a, button) {
       font-size: 12px;
       font-weight: 750;
       text-decoration: none;
@@ -926,7 +928,14 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
     .download { color: var(--green); }
     .download span { margin-left: 3px; }
     .metadata-link { color: var(--subtle); }
-    .card-actions a:hover { text-decoration: underline; text-underline-offset: 3px; }
+    .reset-count {
+      padding: 0;
+      color: var(--subtle);
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .card-actions :is(a, button):hover { text-decoration: underline; text-underline-offset: 3px; }
 
     .empty-state {
       display: none;
@@ -1123,6 +1132,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       const empty = document.querySelector('#empty-state');
       const languageSwitch = document.querySelector('#language-switch');
       const themeSwitch = document.querySelector('#theme-switch');
+      const resetButtons = [...document.querySelectorAll('[data-reset-download]')];
+      const resetWorkflow = 'https://github.com/chogng/marketplace/actions/workflows/publish.yml';
       const translations = {
         en: {
           title: 'Marketplace — signed packages for compatible hosts',
@@ -1165,7 +1176,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           'type-language': 'Language',
           'type-theme': 'Theme',
           downloadZip: 'Download .zip',
-          signedMetadata: 'Signed metadata'
+          signedMetadata: 'Signed metadata',
+          resetCount: 'Reset count ↗'
         },
         zh: {
           title: 'Marketplace — 经过签名验证的软件包目录',
@@ -1208,7 +1220,8 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           'type-language': '语言',
           'type-theme': '主题',
           downloadZip: '下载 .zip',
-          signedMetadata: '签名元数据'
+          signedMetadata: '签名元数据',
+          resetCount: '重置计数 ↗'
         }
       };
       let language = document.documentElement.lang === 'zh' ? 'zh' : 'en';
@@ -1262,6 +1275,12 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
           if (translated) element.setAttribute('aria-label', translated);
         });
         languageSwitch.value = language;
+        resetButtons.forEach((button) => {
+          const reference = button.dataset.resetRef;
+          button.setAttribute('aria-label', language === 'zh'
+            ? `重置 ${reference} 的下载量`
+            : `Reset the download count for ${reference}`);
+        });
         try { localStorage.setItem('marketplace-language', language); } catch (_) {}
         localizeCardCounts();
         update();
@@ -1318,6 +1337,14 @@ const HOMEPAGE_TEMPLATE: &str = r##"<!doctype html>
       });
       search.addEventListener('input', update);
       source.addEventListener('change', update);
+      resetButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(button.dataset.resetRef).catch(() => {});
+          }
+          window.open(resetWorkflow, '_blank', 'noopener,noreferrer');
+        });
+      });
       languageSwitch.addEventListener('change', () => applyLanguage(languageSwitch.value));
       themeSwitch.addEventListener('change', () => {
         const theme = themeSwitch.value;
@@ -1383,6 +1410,7 @@ mod tests {
         assert!(page.contains("marketplace-theme"));
         assert!(page.contains("class=\"reset-downloads\""));
         assert!(page.contains("actions/workflows/publish.yml"));
+        assert!(page.contains("data-reset-ref=\"marketplace/review@1.2.3\""));
         assert!(page.contains("api.github.com/repos/chogng/marketplace/releases"));
 
         let display = BTreeMap::from([(
