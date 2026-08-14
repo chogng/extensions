@@ -1,0 +1,10 @@
+{
+  "name": "marketplace-site",
+  "private": true,
+  "scripts": {
+    "build:web": "tsc --project site/tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.8.3"
+  }
+}

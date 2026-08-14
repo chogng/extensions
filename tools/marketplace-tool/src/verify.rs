@@ -9,8 +9,14 @@ use tough::RepositoryLoader;
 use tough::TargetName;
 use url::Url;
 
+use crate::homepage::CATALOG_DATA_FILE;
+use crate::homepage::CATALOG_SCRIPT;
+use crate::homepage::CATALOG_SCRIPT_FILE;
+use crate::homepage::CATALOG_STYLE;
+use crate::homepage::CATALOG_STYLE_FILE;
 use crate::homepage::CONTRIBUTION_PAGE_FILE;
 use crate::homepage::HOMEPAGE_FILE;
+use crate::homepage::catalog_data_bytes_from_repository;
 use crate::homepage::contribution_bytes;
 use crate::homepage::homepage_bytes_from_repository;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
@@ -30,6 +36,9 @@ pub(crate) fn verify_distribution(
     let submissions = validate_repository(repository_root)?;
     verify_homepage(repository_root, distribution_root, &submissions)?;
     verify_contribution_page(distribution_root)?;
+    verify_catalog_data(repository_root, distribution_root, &submissions)?;
+    verify_catalog_script(distribution_root)?;
+    verify_catalog_style(distribution_root)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
     let metadata_url = directory_url(&distribution_root.join("metadata"))?;
@@ -80,6 +89,49 @@ fn verify_contribution_page(distribution_root: &Path) -> Result<(), String> {
     if actual != contribution_bytes() {
         return Err(format!(
             "{} does not match the repository contribution guide",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn verify_catalog_script(distribution_root: &Path) -> Result<(), String> {
+    let path = distribution_root.join(CATALOG_SCRIPT_FILE);
+    let actual = fs::read(&path)
+        .map_err(|error| format!("Marketplace catalog script cannot be read: {error}"))?;
+    if actual != CATALOG_SCRIPT.as_bytes() {
+        return Err(format!(
+            "{} does not match the repository catalog component",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn verify_catalog_data(
+    repository_root: &Path,
+    distribution_root: &Path,
+    submissions: &[Submission],
+) -> Result<(), String> {
+    let path = distribution_root.join(CATALOG_DATA_FILE);
+    let actual = fs::read(&path)
+        .map_err(|error| format!("Marketplace catalog data cannot be read: {error}"))?;
+    if actual != catalog_data_bytes_from_repository(submissions, repository_root)? {
+        return Err(format!(
+            "{} does not match the validated Marketplace catalog data",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
+fn verify_catalog_style(distribution_root: &Path) -> Result<(), String> {
+    let path = distribution_root.join(CATALOG_STYLE_FILE);
+    let actual = fs::read(&path)
+        .map_err(|error| format!("Marketplace catalog stylesheet cannot be read: {error}"))?;
+    if actual != CATALOG_STYLE.as_bytes() {
+        return Err(format!(
+            "{} does not match the repository catalog stylesheet",
             path.display()
         ));
     }

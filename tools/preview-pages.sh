@@ -46,6 +46,11 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
+if ! command -v npm >/dev/null 2>&1; then
+  echo "本地预览需要 npm（用于编译 TypeScript 页面资源）。" >&2
+  exit 1
+fi
+
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repository_root="$(cd -- "$script_dir/.." && pwd)"
 preview_root="$(mktemp -d "${TMPDIR:-/tmp}/marketplace-preview.XXXXXX")"
@@ -61,17 +66,21 @@ trap cleanup EXIT INT TERM
 
 cd -- "$repository_root"
 
-echo "[1/4] 验证仓库"
+echo "[1/5] 构建网页资源"
+npm ci --ignore-scripts --cache "$preview_root/npm-cache"
+npm run build:web
+
+echo "[2/5] 验证仓库"
 cargo run --locked -p marketplace-tool -- validate "$repository_root"
 
-echo "[2/4] 创建临时 TUF 密钥"
+echo "[3/5] 创建临时 TUF 密钥"
 cargo run --locked -p marketplace-tool -- init-keys "$key_root" "$trusted_root"
 
-echo "[3/4] 构建 Pages 分发目录"
+echo "[4/5] 构建 Pages 分发目录"
 cargo run --locked -p marketplace-tool -- build \
   "$repository_root" "$key_root" "$trusted_root" "$distribution_root" "$metadata_version"
 
-echo "[4/4] 验证 Pages 分发目录"
+echo "[5/5] 验证 Pages 分发目录"
 cargo run --locked -p marketplace-tool -- verify \
   "$repository_root" "$distribution_root" "$trusted_root"
 

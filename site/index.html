@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Browse signed Plugins, Skills, MCP servers, Languages, and Themes published by the Marketplace.">
+  <meta name="color-scheme" content="light dark">
+  <title>Marketplace — signed packages for compatible hosts</title>
+  <script>
+    (() => {
+      try {
+        const theme = localStorage.getItem('marketplace-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+        const language = localStorage.getItem('marketplace-language');
+        document.documentElement.lang = language || (navigator.language.toLowerCase().startsWith('zh') ? 'zh' : 'en');
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="catalog.css">
+
+</head>
+<body>
+  <header class="shell">
+    <nav class="site-nav" aria-label="Primary navigation" data-i18n-aria="primaryNavigation">
+      <a class="wordmark" href="./" aria-label="Marketplace home"><span class="mark" aria-hidden="true"></span>Marketplace</a>
+      <div class="nav-links">
+        <a href="#catalog" data-i18n="catalogNavigation">Catalog</a>
+        <a class="nav-contribute" href="contributeschema/" data-i18n="contributeGuide">Contribute</a>
+        <a href="https://github.com/chogng/marketplace">GitHub ↗</a>
+      </div>
+    </nav>
+    <div class="hero">
+      <div>
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span><span data-i18n="eyebrow">Signed package registry</span></p>
+        <h1><span data-i18n="heroLineOne">Useful parts,</span><br><span data-i18n="heroLineTwo">ready to plug in.</span></h1>
+        <p class="hero-copy" data-i18n="heroCopy">Browse product integrations, reusable workflows, language tooling, MCP servers, and themes. Every package is validated, versioned, and published with signed metadata.</p>
+      </div>
+      <aside class="registry-note" aria-label="Registry summary" data-i18n-aria="registrySummary">
+        <strong id="package-count">0</strong>
+        <span data-i18n="packageSummary">published packages across five capability families</span>
+        <span class="secondary-stat"><b id="official-count">0</b> <span data-i18n="officialSummary">official packages, with provenance shown on every entry</span></span>
+      </aside>
+    </div>
+  </header>
+
+  <main class="shell catalog-section" id="catalog">
+    <div class="catalog-heading">
+      <h2 data-i18n="exploreCatalog">Explore the catalog</h2>
+      <p class="result-count" id="visible-count" aria-live="polite">0 packages shown</p>
+    </div>
+    <div class="controls" role="search">
+      <label class="search-wrap">
+        <input class="search-input" id="package-search" type="search" placeholder="Search names, descriptions, and capabilities…" autocomplete="off" aria-label="Search packages" data-i18n-placeholder="searchPlaceholder" data-i18n-aria="searchPackages">
+      </label>
+      <select class="source-select" id="source-filter" aria-label="Filter by package source" data-i18n-aria="filterSource">
+        <option value="all" data-i18n="allSources">All sources</option>
+        <option value="official" data-i18n="source-official">Official</option>
+        <option value="thirdParty" data-i18n="source-thirdParty">Third party</option>
+      </select>
+    </div>
+    <div class="filters" id="package-filters" aria-label="Filter by package type" data-i18n-aria="filterType"></div>
+    <section class="package-grid" id="package-grid" aria-label="Marketplace packages" data-i18n-aria="marketplacePackages">
+    </section>
+    <div class="empty-state" id="empty-state" data-i18n="emptyState">No packages match those filters. Try a broader search.</div>
+  </main>
+
+  <dialog class="package-modal" id="package-modal" aria-labelledby="package-modal-heading">
+    <div class="package-modal-panel">
+      <button class="modal-close" id="package-modal-close" type="button" aria-label="Close details" data-i18n-aria="closeModalAria">×</button>
+      <div class="modal-topline">
+        <span class="type-badge" id="package-modal-type"></span>
+        <span class="source-badge" id="package-modal-source"></span>
+      </div>
+      <div class="modal-heading">
+        <div>
+          <h2 id="package-modal-heading"></h2>
+        </div>
+        <span class="modal-version" id="package-modal-version"></span>
+      </div>
+      <p class="modal-description" id="package-modal-description"></p>
+      <dl class="modal-facts">
+        <div class="modal-fact">
+          <dt data-i18n="licenseLabel">License</dt>
+          <dd id="package-modal-license"></dd>
+        </div>
+      </dl>
+      <div class="modal-capabilities">
+        <h3 data-i18n="capabilitiesLabel">Capabilities</h3>
+        <p id="package-modal-capabilities"></p>
+      </div>
+      <div class="modal-actions">
+        <a class="download" id="package-modal-download" href="#"><span data-i18n="downloadZip">Download .zip</span> <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="catalog.js"></script>
+
+  <footer class="shell site-footer">
+    <span data-i18n="footerCopy">Published with independently verifiable TUF metadata. Published versions cannot be overwritten.</span>
+    <div class="footer-stack">
+      <div class="footer-preferences">
+        <div class="preference-control">
+          <span data-i18n="languageLabel">Language</span>
+          <span class="preference-menu" data-language-menu>
+            <button class="preference-trigger" id="language-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="language-options" aria-label="Language" data-i18n-aria="languageLabel">
+              <span data-language-label>English</span>
+              <span class="preference-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <span class="preference-options" id="language-options" role="listbox" aria-label="Language options" data-i18n-aria="languageOptions">
+              <button class="preference-option" type="button" role="option" data-language-option data-language-value="en" aria-selected="true">English</button>
+              <button class="preference-option" type="button" role="option" data-language-option data-language-value="zh" aria-selected="false">中文</button>
+            </span>
+          </span>
+        </div>
+        <div class="preference-control">
+          <span data-i18n="themeLabel">Theme</span>
+          <span class="preference-menu" data-theme-menu>
+            <button class="preference-trigger" id="theme-switch" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="theme-options" aria-label="Theme" data-i18n-aria="themeLabel">
+              <span data-theme-label>System</span>
+              <span class="preference-chevron" aria-hidden="true">⌄</span>
+            </button>
+            <span class="preference-options" id="theme-options" role="listbox" aria-label="Theme options" data-i18n-aria="themeOptions">
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="system" aria-selected="true" data-i18n="themeSystem">System</button>
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="light" aria-selected="false" data-i18n="themeLight">Light</button>
+              <button class="preference-option" type="button" role="option" data-theme-option data-theme-value="dark" aria-selected="false" data-i18n="themeDark">Dark</button>
+            </span>
+          </span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="metadata/timestamp.json">Timestamp</a>
+        <a href="metadata/snapshot.json">Snapshot</a>
+        <a href="metadata/targets.json">Targets</a>
+        <a href="targets/marketplace/languages/index.json" data-i18n="languageIndex">Language index</a>
+        <a class="reset-downloads" href="https://github.com/chogng/marketplace/actions/workflows/publish.yml" target="_blank" rel="noopener noreferrer" data-i18n="resetDownloads">Reset a download count ↗</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

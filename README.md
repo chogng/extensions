@@ -67,6 +67,12 @@ marketplace/
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones
 ├── site/catalog-display.json                      # 可修改的逐卡展示控制
+├── site/index.html                                 # 静态目录页面骨架
+├── site/catalog.css                                # 目录页面样式
+├── site/catalog.ts                                 # 通用目录卡片与交互
+├── site/catalog.js                                 # TypeScript 编译产物
+├── site/tsconfig.json                              # 前端构建配置
+├── package.json                                    # 前端构建脚本
 ├── distribution/trusted-root.json                 # 公共 TUF trust anchor
 ├── tools/marketplace-tool/                        # 独立 validator/publisher/verifier
 └── .github/                                       # 投稿验证和受控的 main 发布
@@ -82,6 +88,7 @@ marketplace/
 | Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
 | Remote consumer boundary | signed catalog metadata, revocations and exact TUF package targets |
+| Web catalog presentation | validated manifests → `catalog-data.json` → `site/catalog.ts` / `site/catalog.js` card component |
 | Legacy transition metadata | schema 1-only opaque `.marketplace/consumers/` data retained for immutable history |
 | Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
 | Revocation | append-only exact `(id, version, digest)` tombstone; permits removal without identity reuse |

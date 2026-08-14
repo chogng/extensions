@@ -35,11 +35,22 @@ cargo run --locked -p marketplace-tool -- verify \
   . dist /absolute/path/to/trusted-root.json
 ```
 
+网页资源在 Rust 构建前由 TypeScript 编译：
+
+```bash
+npm ci
+npm run build:web
+```
+
 `build` validates source, writes deterministic ZIPs, calculates `marketplace-package-v1` digests,
 creates every configured publisher delegation, signs generic `marketplacePackage` and
-`marketplaceCatalog` metadata, writes the aggregated signed language index, and writes the exact revocation target.
-`verify::verify_distribution`
-loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
+`marketplaceCatalog` metadata, writes the aggregated signed language index, writes the exact revocation target,
+and generates the static web catalog. `site/index.html` and `site/catalog.css` are static presentation assets;
+the generated `catalog-data.json` contains normalized manifest data, and `site/catalog.ts` compiles to the shared
+`site/catalog.js` card component. Adding a validated package therefore only changes package source and its
+manifest; the publisher fills the data file automatically. `verify::verify_distribution` checks the generated
+data, component, stylesheet, and static pages against the repository sources.
+It then loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
 revocations and one-to-one source identity without invoking a product client.
 
 ## Local web preview
