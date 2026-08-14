@@ -54,9 +54,10 @@ removal of revocation tombstones, and ordinary trusted-root edits. A reviewed ro
 
 ## CI release
 
-`.github/workflows/publish.yml` publishes static TUF metadata and targets from `main`, and refreshes metadata
-weekly before expiration. Metadata versions use repository-wide `GITHUB_RUN_ID`; timestamp expires after 14
-days, snapshot after 30 days, and targets/delegations after 90 days.
+`.github/workflows/publish.yml` publishes static TUF metadata and targets from `main` when manually dispatched,
+and refreshes metadata weekly before expiration. Ordinary pushes run validation without publishing. Metadata
+versions use repository-wide `GITHUB_RUN_ID`; timestamp expires after 14 days, snapshot after 30 days, and
+targets/delegations after 90 days.
 
 The workflow expects these neutral secrets:
 
@@ -74,7 +75,7 @@ During the publisher-neutral naming migration, CI falls back to the legacy
 
 Repository-owner engine development may update `main` directly after local validation. External package
 submissions and trust-sensitive changes should still receive independent review. CI validates both pushes and PRs;
-publication happens only from `main`.
+publication is an explicit action apart from the weekly metadata refresh and happens only from `main`.
 
 ## Exact revocation
 

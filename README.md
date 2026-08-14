@@ -7,6 +7,8 @@ Marketplace 不解析某个产品的私有 manifest。产品额外语义只能�
 `consumers.<consumer>` adapter metadata 存在；没有 consumer adapter 的 package 仍然是完整、可验证、
 可发布的 Marketplace package。
 
+在线目录：[chogng.github.io/marketplace](https://chogng.github.io/marketplace/)
+
 ## 快速开始
 
 1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language` 或
@@ -51,7 +53,7 @@ marketplace/
 ├── revocations/revocations.json                   # exact package tombstones
 ├── distribution/trusted-root.json                 # 公共 TUF trust anchor
 ├── tools/marketplace-tool/                        # 独立 validator/publisher/verifier
-└── .github/                                       # 投稿验证和 main 发布
+└── .github/                                       # 投稿验证和受控的 main 发布
 ```
 
 ## Canonical contracts
@@ -88,7 +90,7 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | deterministic ZIP 和通用 normalized digest | ✅ |
 | publisher delegation、TUF metadata 与独立 verifier | ✅ |
 | immutable history 与 append-only revocation | ✅ |
-| GitHub Pages 静态发布 | ✅ 已接线 |
+| GitHub Pages 可搜索目录与静态发布 | ✅ 已接线 |
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
 Authoring 见 [`docs/package-authoring.md`](docs/package-authoring.md)，发布与密钥职责见

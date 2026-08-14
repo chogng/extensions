@@ -17,3 +17,7 @@ The alias is transport compatibility only; the signed role remains `publishers/<
 The top-level signed target `marketplace/languages/index.json` is the browseable language index. It is generated
 from `language` catalog `languages[]` declarations, so it lists only languages actually provided by
 published Language packages and cannot drift from the signed package metadata.
+
+The distribution root also contains a generated `index.html` catalog for people. It is rendered directly from
+the same validated package manifests and compared byte-for-byte during distribution verification, while package
+downloads remain protected by the signed TUF metadata.

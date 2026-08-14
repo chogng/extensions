@@ -22,6 +22,7 @@ use tough::schema::RoleType;
 use tough::schema::Root;
 use tough::schema::Target;
 
+use crate::homepage::write_homepage;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::language_index::write_language_index;
 use crate::package::PackageArtifact;
@@ -103,6 +104,7 @@ pub(crate) fn build_distribution(
         version,
         &artifacts,
     ))?;
+    write_homepage(&submissions, staging.path())?;
 
     if output_root.exists() {
         fs::remove_dir_all(output_root)

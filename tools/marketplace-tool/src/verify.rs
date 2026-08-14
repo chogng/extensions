@@ -9,6 +9,8 @@ use tough::RepositoryLoader;
 use tough::TargetName;
 use url::Url;
 
+use crate::homepage::HOMEPAGE_FILE;
+use crate::homepage::homepage_bytes;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::language_index::language_index_bytes;
 use crate::model::ExactPackageRef;
@@ -24,6 +26,7 @@ pub(crate) fn verify_distribution(
     trusted_root: &Path,
 ) -> Result<(), String> {
     let submissions = validate_repository(repository_root)?;
+    verify_homepage(distribution_root, &submissions)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
     let metadata_url = directory_url(&distribution_root.join("metadata"))?;
@@ -48,6 +51,19 @@ pub(crate) fn verify_distribution(
         );
         Ok(())
     })
+}
+
+fn verify_homepage(distribution_root: &Path, submissions: &[Submission]) -> Result<(), String> {
+    let path = distribution_root.join(HOMEPAGE_FILE);
+    let actual =
+        fs::read(&path).map_err(|error| format!("Marketplace homepage cannot be read: {error}"))?;
+    if actual != homepage_bytes(submissions) {
+        return Err(format!(
+            "{} does not match the validated Marketplace catalog",
+            path.display()
+        ));
+    }
+    Ok(())
 }
 
 fn verify_target_set(

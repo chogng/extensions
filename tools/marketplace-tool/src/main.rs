@@ -3,6 +3,7 @@ use std::path::Path;
 use std::process;
 
 mod history;
+mod homepage;
 mod language_index;
 mod model;
 mod package;
