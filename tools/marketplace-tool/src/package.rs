@@ -17,14 +17,17 @@ use zip::DateTime;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
+use crate::layout::RepositoryLayout;
 use crate::model::CapabilityKind;
 use crate::model::ConsumerMetadata;
 use crate::model::ExactPackageRef;
 use crate::model::PackageDigest;
+use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
 use crate::model::PackagePath;
+use crate::model::PackageSnapshot;
 use crate::model::PackageType;
-use crate::validate::Submission;
+use crate::model::Submission;
 
 const MAX_PACKAGE_FILES: u64 = 10_000;
 const MAX_PACKAGE_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -32,25 +35,11 @@ const MAX_PACKAGE_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_CONSUMER_METADATA_BYTES: u64 = 1024 * 1024;
 const PACKAGE_DIGEST_DOMAIN: &[u8] = b"marketplace-package-v1\0";
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(crate) struct PackageFileStats {
-    pub(crate) file_count: u64,
-    pub(crate) total_bytes: u64,
-}
-
-#[derive(Clone, Debug)]
-pub(crate) struct PackageSnapshot {
-    pub(crate) digest: PackageDigest,
-    pub(crate) stats: PackageFileStats,
-    pub(crate) consumer_metadata: ConsumerMetadata,
-}
-
 #[derive(Clone, Debug)]
 pub(crate) struct PackageArtifact {
     pub(crate) package: ExactPackageRef,
     pub(crate) manifest: PackageManifest,
-    pub(crate) stats: PackageFileStats,
-    pub(crate) consumer_metadata: ConsumerMetadata,
+    pub(crate) snapshot: PackageSnapshot,
     pub(crate) path: PathBuf,
     pub(crate) target_name: TargetName,
 }
@@ -175,17 +164,13 @@ pub(crate) fn write_package(
     submission: &Submission,
     targets_root: &Path,
 ) -> Result<PackageArtifact, String> {
-    let snapshot = load_package(&submission.root, &submission.manifest)?;
     let package = ExactPackageRef {
         id: submission.manifest.id.clone(),
         version: submission.manifest.version.clone(),
-        digest: snapshot.digest,
+        digest: submission.snapshot.digest.clone(),
     };
-    let target_name = TargetName::new(format!(
-        "packages/{}/{}.zip",
-        submission.manifest.id, submission.manifest.version
-    ))
-    .map_err(|error| error.to_string())?;
+    let target_name =
+        RepositoryLayout::package_target(&submission.manifest.id, &submission.manifest.version)?;
     let destination = targets_root.join(target_name.raw());
     let parent = destination
         .parent()
@@ -197,8 +182,7 @@ pub(crate) fn write_package(
     Ok(PackageArtifact {
         package,
         manifest: submission.manifest.clone(),
-        stats: snapshot.stats,
-        consumer_metadata: snapshot.consumer_metadata,
+        snapshot: submission.snapshot.clone(),
         path: destination,
         target_name,
     })

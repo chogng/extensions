@@ -3,8 +3,22 @@ use std::path::PathBuf;
 use serde_json::json;
 
 use super::language_index_bytes;
+use crate::model::PackageDigest;
+use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
-use crate::validate::Submission;
+use crate::model::PackageSnapshot;
+use crate::model::Submission;
+
+fn snapshot() -> PackageSnapshot {
+    PackageSnapshot {
+        digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
+        stats: PackageFileStats {
+            file_count: 0,
+            total_bytes: 0,
+        },
+        consumer_metadata: std::collections::BTreeMap::new(),
+    }
+}
 
 #[test]
 fn language_index_groups_packages_by_language() {
@@ -89,6 +103,7 @@ fn language_index_exposes_the_language_server_capability_reference() {
     let submission = Submission {
         root: PathBuf::from("package"),
         manifest,
+        snapshot: snapshot(),
     };
 
     let index = String::from_utf8(language_index_bytes(&[submission]).unwrap()).unwrap();
@@ -120,5 +135,6 @@ fn submission(id: &str, version: &str, languages: serde_json::Value) -> Submissi
     Submission {
         root: PathBuf::from("package"),
         manifest,
+        snapshot: snapshot(),
     }
 }

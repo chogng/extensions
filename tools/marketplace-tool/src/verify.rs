@@ -21,12 +21,13 @@ use crate::homepage::contribution_bytes;
 use crate::homepage::homepage_bytes_from_repository;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::language_index::language_index_bytes;
+use crate::layout::REVOCATIONS_TARGET;
+use crate::layout::RepositoryLayout;
+use crate::metadata::package_catalog_metadata;
+use crate::metadata::package_identity_metadata;
 use crate::model::ExactPackageRef;
-use crate::package::load_package;
-use crate::validate::Submission;
+use crate::model::Submission;
 use crate::validate::validate_repository;
-
-const REVOCATIONS_TARGET: &str = "marketplace/revocations.json";
 
 pub(crate) fn verify_distribution(
     repository_root: &Path,
@@ -147,10 +148,10 @@ fn verify_target_set(
         LANGUAGE_INDEX_TARGET.to_owned(),
     ]);
     expected.extend(submissions.iter().map(|submission| {
-        format!(
-            "packages/{}/{}.zip",
-            submission.manifest.id, submission.manifest.version
-        )
+        RepositoryLayout::package_target(&submission.manifest.id, &submission.manifest.version)
+            .expect("validated package target")
+            .raw()
+            .to_owned()
     }));
     let actual = repository
         .all_targets()
@@ -197,14 +198,12 @@ async fn verify_submission(
     repository: &tough::Repository,
     submission: &Submission,
 ) -> Result<(), String> {
-    let snapshot = load_package(&submission.root, &submission.manifest)?;
     let package = ExactPackageRef {
         id: submission.manifest.id.clone(),
         version: submission.manifest.version.clone(),
-        digest: snapshot.digest,
+        digest: submission.snapshot.digest.clone(),
     };
-    let target_name = TargetName::new(format!("packages/{}/{}.zip", package.id, package.version))
-        .map_err(|error| format!("package target name is invalid: {error}"))?;
+    let target_name = RepositoryLayout::package_target(&package.id, &package.version)?;
     let role_name = format!("publishers/{}", package.id.publisher());
     let role = repository
         .delegated_role(&role_name)
@@ -214,19 +213,8 @@ async fn verify_submission(
         .as_ref()
         .and_then(|targets| targets.signed.targets.get(&target_name))
         .ok_or_else(|| format!("signed package target '{}' is missing", target_name.raw()))?;
-    let expected_identity = serde_json::json!({
-        "schemaVersion": 1,
-        "id": package.id,
-        "version": package.version,
-        "packageDigest": package.digest,
-    });
-    let expected_catalog = serde_json::json!({
-        "schemaVersion": 1,
-        "manifest": submission.manifest,
-        "consumerMetadata": snapshot.consumer_metadata,
-        "packageFileCount": snapshot.stats.file_count,
-        "packageSizeBytes": snapshot.stats.total_bytes,
-    });
+    let expected_identity = package_identity_metadata(&package);
+    let expected_catalog = package_catalog_metadata(&submission.manifest, &submission.snapshot);
     if target.custom.get("marketplacePackage") != Some(&expected_identity)
         || target.custom.get("marketplaceCatalog") != Some(&expected_catalog)
     {

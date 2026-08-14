@@ -4,14 +4,12 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
+use crate::layout::REVOCATIONS_SOURCE;
 use crate::model::ExactPackageRef;
 use crate::model::PackageId;
 use crate::model::PackageVersion;
-use crate::package::load_package;
-use crate::validate::Submission;
+use crate::model::Submission;
 use crate::validate::validate_repository;
-
-const REVOCATIONS_PATH: &str = "revocations/revocations.json";
 
 pub(crate) fn revoke_package(
     repository_root: &Path,
@@ -25,13 +23,12 @@ pub(crate) fn revoke_package(
         .iter()
         .find(|submission| submission.manifest.id == id && submission.manifest.version == version)
         .ok_or_else(|| format!("package {id}@{version} is not present in Marketplace source"))?;
-    let snapshot = load_package(&submission.root, &submission.manifest)?;
     let package = ExactPackageRef {
         id,
         version,
-        digest: snapshot.digest,
+        digest: submission.snapshot.digest.clone(),
     };
-    let path = repository_root.join(REVOCATIONS_PATH);
+    let path = repository_root.join(REVOCATIONS_SOURCE);
     let mut revoked = read_revocations(&path)?;
     if !revoked.insert(package.clone()) {
         println!(
@@ -52,16 +49,15 @@ pub(crate) fn validate_revocation_source(
     repository_root: &Path,
     submissions: &[Submission],
 ) -> Result<(), String> {
-    let revoked = read_revocations(&repository_root.join(REVOCATIONS_PATH))?;
+    let revoked = read_revocations(&repository_root.join(REVOCATIONS_SOURCE))?;
     let mut available = BTreeMap::new();
     for submission in submissions {
-        let snapshot = load_package(&submission.root, &submission.manifest)?;
         available.insert(
             (
                 submission.manifest.id.clone(),
                 submission.manifest.version.clone(),
             ),
-            snapshot.digest,
+            submission.snapshot.digest.clone(),
         );
     }
     for package in revoked {

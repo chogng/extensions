@@ -2,9 +2,12 @@ use std::env;
 use std::path::Path;
 use std::process;
 
+mod build;
 mod history;
 mod homepage;
 mod language_index;
+mod layout;
+mod metadata;
 mod model;
 mod package;
 mod revocation;
@@ -60,7 +63,7 @@ fn run() -> Result<(), String> {
             let metadata_version = metadata_version
                 .parse::<u64>()
                 .map_err(|_| "metadata version must be a positive integer".to_owned())?;
-            signing::build_distribution(
+            build::build_distribution(
                 Path::new(repository_root),
                 Path::new(key_root),
                 Path::new(trusted_root),

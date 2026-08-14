@@ -5,7 +5,9 @@ use std::process::Command;
 
 use serde::Deserialize;
 
+use crate::layout::RepositoryLayout;
 use crate::model::PackageId;
+use crate::model::PackageType;
 use crate::model::PackageVersion;
 use crate::revocation::parse_revocations;
 
@@ -115,10 +117,7 @@ fn package_version_root(path: &str) -> Result<Option<String>, String> {
         Component::Normal(value) => value.to_str(),
         _ => None,
     });
-    if !matches!(
-        family,
-        Some("plugins") | Some("skills") | Some("mcp") | Some("languages") | Some("themes")
-    ) {
+    if !family.is_some_and(|value| PackageType::from_family_directory(value).is_some()) {
         return Ok(None);
     }
     if components.len() == 3
@@ -155,10 +154,7 @@ fn catalog_manifest_path(path: &str) -> Result<Option<String>, String> {
         _ => None,
     });
     if components.len() != 4
-        || !matches!(
-            source_root,
-            Some("plugins") | Some("skills") | Some("mcp") | Some("languages") | Some("themes")
-        )
+        || !source_root.is_some_and(|value| PackageType::from_family_directory(value).is_some())
         || !matches!(components.last(), Some(Component::Normal(value)) if value.to_str().is_some_and(|value| value.ends_with(".json")))
     {
         return Err(format!(
@@ -182,9 +178,13 @@ fn catalog_manifest_for_version_root(version_root: &str) -> Result<String, Strin
     if components.len() != 4 || components[0] != "src" {
         return Err(format!("package version root '{version_root}' is invalid"));
     }
-    Ok(format!(
-        "catalog/{}/{}/{}.json",
-        components[1], components[2], components[3]
+    let package_type = PackageType::from_family_directory(&components[1])
+        .ok_or_else(|| format!("package version root '{version_root}' has an unknown family"))?;
+    let version = PackageVersion::new(&components[3])?;
+    Ok(RepositoryLayout::catalog_relative(
+        package_type,
+        &components[2],
+        &version,
     ))
 }
 

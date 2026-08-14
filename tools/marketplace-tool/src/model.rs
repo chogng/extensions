@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::Component;
 use std::path::Path;
+use std::path::PathBuf;
 
 use semver::Version;
 use semver::VersionReq;
@@ -38,15 +39,18 @@ impl PackageId {
         Ok(Self(value))
     }
 
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
-
     pub(crate) fn publisher(&self) -> &str {
         self.0
             .split_once('/')
             .expect("validated package ID contains one separator")
             .0
+    }
+
+    pub(crate) fn name(&self) -> &str {
+        self.0
+            .split_once('/')
+            .expect("validated package ID contains one separator")
+            .1
     }
 }
 
@@ -166,6 +170,29 @@ pub(crate) struct ExactPackageRef {
     pub(crate) id: PackageId,
     pub(crate) version: PackageVersion,
     pub(crate) digest: PackageDigest,
+}
+
+/// File counts and byte totals for one normalized package payload.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct PackageFileStats {
+    pub(crate) file_count: u64,
+    pub(crate) total_bytes: u64,
+}
+
+/// Result of validating and scanning one package payload.
+#[derive(Clone, Debug)]
+pub(crate) struct PackageSnapshot {
+    pub(crate) digest: PackageDigest,
+    pub(crate) stats: PackageFileStats,
+    pub(crate) consumer_metadata: ConsumerMetadata,
+}
+
+/// A repository package together with the snapshot produced by validation.
+#[derive(Clone, Debug)]
+pub(crate) struct Submission {
+    pub(crate) root: PathBuf,
+    pub(crate) manifest: PackageManifest,
+    pub(crate) snapshot: PackageSnapshot,
 }
 
 /// Portable package-relative path used by a capability or consumer adapter.
@@ -432,6 +459,16 @@ pub(crate) enum PackageType {
 }
 
 impl PackageType {
+    pub(crate) fn all() -> [Self; 5] {
+        [
+            Self::Plugin,
+            Self::Skill,
+            Self::Mcp,
+            Self::Language,
+            Self::Theme,
+        ]
+    }
+
     pub(crate) fn family_directory(self) -> &'static str {
         match self {
             Self::Plugin => "plugins",
@@ -440,6 +477,12 @@ impl PackageType {
             Self::Language => "languages",
             Self::Theme => "themes",
         }
+    }
+
+    pub(crate) fn from_family_directory(value: &str) -> Option<Self> {
+        Self::all()
+            .into_iter()
+            .find(|package_type| package_type.family_directory() == value)
     }
 }
 

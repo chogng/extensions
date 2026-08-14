@@ -22,12 +22,11 @@ use tough::schema::RoleType;
 use tough::schema::Root;
 use tough::schema::Target;
 
-use crate::homepage::write_homepage;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
-use crate::language_index::write_language_index;
+use crate::layout::REVOCATIONS_TARGET;
+use crate::metadata::package_catalog_metadata;
+use crate::metadata::package_identity_metadata;
 use crate::package::PackageArtifact;
-use crate::package::write_package;
-use crate::validate::validate_repository;
 
 const ROOT_KEY: &str = "root.pk8";
 const TARGETS_KEY: &str = "targets.pk8";
@@ -66,108 +65,6 @@ pub(crate) fn initialize_keys(key_root: &Path, trusted_root: &Path) -> Result<()
     runtime()?.block_on(write_trusted_root(key_root, trusted_root))?;
     println!("initialized separate root, targets, snapshot, timestamp, and publisher keys");
     Ok(())
-}
-
-pub(crate) fn build_distribution(
-    repository_root: &Path,
-    key_root: &Path,
-    trusted_root: &Path,
-    output_root: &Path,
-    metadata_version: u64,
-) -> Result<(), String> {
-    let version = NonZeroU64::new(metadata_version)
-        .ok_or_else(|| "metadata version must be greater than zero".to_owned())?;
-    let submissions = validate_repository(repository_root)?;
-    if submissions.is_empty() {
-        return Err("the distribution must contain at least one package".into());
-    }
-    require_signing_material(key_root, trusted_root)?;
-    let parent = output_parent(output_root)?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
-    ensure_safe_output(repository_root, key_root, output_root)?;
-    let staging = tempfile::Builder::new()
-        .prefix(".marketplace-dist-")
-        .tempdir_in(parent)
-        .map_err(|error| format!("distribution staging directory cannot be created: {error}"))?;
-    let targets_root = staging.path().join("targets");
-    let mut artifacts = Vec::new();
-    for submission in &submissions {
-        artifacts.push(write_package(submission, &targets_root)?);
-    }
-    write_language_index(&submissions, &targets_root)?;
-    write_revocations(repository_root, &targets_root)?;
-    runtime()?.block_on(sign_distribution(
-        key_root,
-        trusted_root,
-        staging.path(),
-        version,
-        &artifacts,
-    ))?;
-    write_homepage(&submissions, repository_root, staging.path())?;
-
-    if output_root.exists() {
-        fs::remove_dir_all(output_root)
-            .map_err(|error| format!("{} cannot be replaced: {error}", output_root.display()))?;
-    }
-    fs::rename(staging.keep(), output_root).map_err(|error| {
-        format!(
-            "{} cannot be published locally: {error}",
-            output_root.display()
-        )
-    })?;
-    println!(
-        "built metadata version {metadata_version} with {} signed package target(s)",
-        artifacts.len()
-    );
-    Ok(())
-}
-
-fn ensure_safe_output(
-    repository_root: &Path,
-    key_root: &Path,
-    output_root: &Path,
-) -> Result<(), String> {
-    let filename = output_root
-        .file_name()
-        .ok_or_else(|| "distribution output must be a named directory".to_owned())?;
-    if filename.is_empty() {
-        return Err("distribution output must be a named directory".into());
-    }
-    let parent = output_parent(output_root)?
-        .canonicalize()
-        .map_err(|error| format!("distribution output parent is unavailable: {error}"))?;
-    let resolved = parent.join(filename);
-    for protected in [repository_root, key_root] {
-        let protected = protected
-            .canonicalize()
-            .map_err(|error| format!("{} is unavailable: {error}", protected.display()))?;
-        if resolved == protected {
-            return Err(format!(
-                "refusing to replace protected directory {}",
-                protected.display()
-            ));
-        }
-    }
-    if output_root.exists() {
-        let metadata = fs::symlink_metadata(output_root)
-            .map_err(|error| format!("{} cannot be inspected: {error}", output_root.display()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_dir() {
-            return Err("distribution output must be a real directory when it exists".into());
-        }
-    }
-    Ok(())
-}
-
-fn output_parent(output_root: &Path) -> Result<&Path, String> {
-    let parent = output_root
-        .parent()
-        .ok_or_else(|| "distribution output has no parent directory".to_owned())?;
-    if parent.as_os_str().is_empty() {
-        Ok(Path::new("."))
-    } else {
-        Ok(parent)
-    }
 }
 
 async fn write_trusted_root(key_root: &Path, destination: &Path) -> Result<(), String> {
@@ -225,7 +122,7 @@ async fn write_trusted_root(key_root: &Path, destination: &Path) -> Result<(), S
     Ok(())
 }
 
-async fn sign_distribution(
+pub(crate) async fn sign_distribution(
     key_root: &Path,
     trusted_root: &Path,
     distribution_root: &Path,
@@ -244,7 +141,7 @@ async fn sign_distribution(
     let language_index_target = Target::from_path(&language_index_path)
         .await
         .map_err(|error| format!("language index target cannot be described: {error}"))?;
-    let revocations_name = TargetName::new("marketplace/revocations.json")
+    let revocations_name = TargetName::new(REVOCATIONS_TARGET)
         .map_err(|error| format!("invalid revocations target name: {error}"))?;
     let revocations_path = distribution_root
         .join("targets")
@@ -314,11 +211,11 @@ async fn sign_distribution(
             })?;
             target.custom.insert(
                 "marketplacePackage".into(),
-                package_identity_metadata(artifact),
+                package_identity_metadata(&artifact.package),
             );
             target.custom.insert(
                 "marketplaceCatalog".into(),
-                package_catalog_metadata(artifact),
+                package_catalog_metadata(&artifact.manifest, &artifact.snapshot),
             );
             editor
                 .add_target(artifact.target_name.clone(), target)
@@ -353,25 +250,6 @@ async fn sign_distribution(
     Ok(())
 }
 
-fn package_identity_metadata(artifact: &PackageArtifact) -> serde_json::Value {
-    serde_json::json!({
-        "schemaVersion": 1,
-        "id": artifact.package.id,
-        "version": artifact.package.version,
-        "packageDigest": artifact.package.digest,
-    })
-}
-
-fn package_catalog_metadata(artifact: &PackageArtifact) -> serde_json::Value {
-    serde_json::json!({
-        "schemaVersion": 1,
-        "manifest": artifact.manifest,
-        "consumerMetadata": artifact.consumer_metadata,
-        "packageFileCount": artifact.stats.file_count,
-        "packageSizeBytes": artifact.stats.total_bytes,
-    })
-}
-
 fn write_http_delegation_aliases(
     metadata_root: &Path,
     publishers: &[String],
@@ -393,23 +271,7 @@ fn write_http_delegation_aliases(
     Ok(())
 }
 
-fn write_revocations(repository_root: &Path, targets_root: &Path) -> Result<(), String> {
-    let source = repository_root.join("revocations/revocations.json");
-    let bytes = fs::read(&source)
-        .map_err(|error| format!("{} cannot be read: {error}", source.display()))?;
-    crate::revocation::parse_revocations(&bytes)?;
-    let destination = targets_root.join("marketplace/revocations.json");
-    let parent = destination
-        .parent()
-        .ok_or_else(|| "revocations target has no parent directory".to_owned())?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
-    fs::write(&destination, bytes)
-        .map_err(|error| format!("{} cannot be written: {error}", destination.display()))?;
-    Ok(())
-}
-
-fn require_signing_material(key_root: &Path, trusted_root: &Path) -> Result<(), String> {
+pub(crate) fn require_signing_material(key_root: &Path, trusted_root: &Path) -> Result<(), String> {
     for filename in [TARGETS_KEY, SNAPSHOT_KEY, TIMESTAMP_KEY, PUBLISHER_KEY] {
         let path = key_root.join(filename);
         if !path.is_file() {
@@ -432,7 +294,7 @@ fn expires_after_days(days: i64) -> Result<Timestamp, String> {
         .map_err(|error| format!("metadata expiration cannot be calculated: {error}"))
 }
 
-fn runtime() -> Result<tokio::runtime::Runtime, String> {
+pub(crate) fn runtime() -> Result<tokio::runtime::Runtime, String> {
     tokio::runtime::Builder::new_current_thread()
         .build()
         .map_err(|error| format!("async runtime cannot be created: {error}"))

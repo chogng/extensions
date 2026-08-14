@@ -7,8 +7,9 @@ use serde::Deserialize;
 use serde::Serialize;
 use url::Url;
 
+use crate::layout::RepositoryLayout;
 use crate::model::PackageType;
-use crate::validate::Submission;
+use crate::model::Submission;
 
 pub(crate) const HOMEPAGE_FILE: &str = "index.html";
 pub(crate) const CONTRIBUTION_PAGE_FILE: &str = "contributeschema/index.html";
@@ -266,6 +267,9 @@ fn catalog_package(
         .get(&package_reference)
         .is_none_or(|card| card.show_download_count);
 
+    let package_target = RepositoryLayout::package_target(&manifest.id, &manifest.version)
+        .expect("validated package target");
+
     CatalogPackage {
         package_reference,
         id: package_id.clone(),
@@ -280,7 +284,7 @@ fn catalog_package(
         language_count: manifest.languages.len(),
         icon_slug: brand_icon_slug(&package_id).map(str::to_owned),
         icon_initials: package_initials(&display_name),
-        download_url: format!("targets/packages/{}/{}.zip", package_id, manifest.version),
+        download_url: format!("targets/{}", package_target.raw()),
         release_tag,
         release_asset: format!("{}.zip", manifest.version),
         show_download_count,
@@ -385,9 +389,27 @@ mod tests {
     use super::catalog_data_bytes;
     use super::contribution_bytes;
     use super::homepage_bytes;
+    use crate::model::PackageDigest;
+    use crate::model::PackageFileStats;
     use crate::model::PackageManifest;
+    use crate::model::PackageSnapshot;
     use crate::model::PackageType;
-    use crate::validate::Submission;
+    use crate::model::Submission;
+
+    fn submission(manifest: PackageManifest) -> Submission {
+        Submission {
+            root: PathBuf::new(),
+            manifest,
+            snapshot: PackageSnapshot {
+                digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
+                stats: PackageFileStats {
+                    file_count: 0,
+                    total_bytes: 0,
+                },
+                consumer_metadata: BTreeMap::new(),
+            },
+        }
+    }
 
     #[test]
     fn language_cards_use_the_primary_language_name() {
@@ -444,16 +466,7 @@ mod tests {
             }))
             .unwrap()
         };
-        let submissions = [
-            Submission {
-                root: PathBuf::new(),
-                manifest: manifest("1.0.0"),
-            },
-            Submission {
-                root: PathBuf::new(),
-                manifest: manifest("1.1.0"),
-            },
-        ];
+        let submissions = [submission(manifest("1.0.0")), submission(manifest("1.1.0"))];
 
         let data = String::from_utf8(catalog_data_bytes(&submissions, &BTreeMap::new())).unwrap();
         let packages: Vec<serde_json::Value> = serde_json::from_str(&data).unwrap();
@@ -475,10 +488,7 @@ mod tests {
             "capabilities": [{ "kind": "skill", "id": "review", "path": "skill" }]
         }))
         .unwrap();
-        let submissions = [Submission {
-            root: PathBuf::new(),
-            manifest,
-        }];
+        let submissions = [submission(manifest)];
         let display = BTreeMap::from([(
             "marketplace/review@1.2.3".to_owned(),
             PackageCardDisplay {

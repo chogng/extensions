@@ -3,20 +3,16 @@ use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
+use crate::layout::RepositoryLayout;
 use crate::model::PackageId;
 use crate::model::PackageManifest;
 use crate::model::PackageType;
 use crate::model::PackageVersion;
+use crate::model::Submission;
 use crate::package::load_package;
 use crate::revocation::validate_revocation_source;
 
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
-
-#[derive(Clone, Debug)]
-pub(crate) struct Submission {
-    pub(crate) root: PathBuf,
-    pub(crate) manifest: PackageManifest,
-}
 
 pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submission>, String> {
     let repository_root = repository_root
@@ -36,16 +32,8 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
     validate_template(&repository_root.join("templates/theme"), PackageType::Theme)?;
 
     let mut submissions = Vec::new();
-    for package_type in [
-        PackageType::Plugin,
-        PackageType::Skill,
-        PackageType::Mcp,
-        PackageType::Language,
-        PackageType::Theme,
-    ] {
-        let source_root = repository_root
-            .join("src")
-            .join(package_type.family_directory());
+    for package_type in PackageType::all() {
+        let source_root = RepositoryLayout::source_root(&repository_root, package_type);
         if !source_root.exists() {
             continue;
         }
@@ -61,11 +49,12 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
             let package_name = filename(&package_root)?;
             for version_root in child_directories(&package_root, false)? {
                 let version = PackageVersion::new(filename(&version_root)?)?;
-                let catalog_path = repository_root
-                    .join("catalog")
-                    .join(package_type.family_directory())
-                    .join(package_name)
-                    .join(format!("{version}.json"));
+                let catalog_path = RepositoryLayout::catalog_path(
+                    &repository_root,
+                    package_type,
+                    package_name,
+                    &version,
+                );
                 let manifest = read_manifest(&catalog_path)?;
                 if manifest.package_type != package_type {
                     return Err(format!(
@@ -75,12 +64,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
                         package_type.family_directory()
                     ));
                 }
-                let manifest_package_name = manifest
-                    .id
-                    .as_str()
-                    .split_once('/')
-                    .expect("validated package identity")
-                    .1;
+                let manifest_package_name = manifest.id.name();
                 if manifest_package_name != package_name || manifest.version != version {
                     return Err(format!(
                         "{} identity {}@{} does not match package directory {}@{}",
@@ -109,6 +93,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
                 submissions.push(Submission {
                     root: version_root,
                     manifest,
+                    snapshot,
                 });
             }
         }
@@ -180,17 +165,10 @@ fn reject_orphan_catalogs(
     let expected = submissions
         .iter()
         .map(|submission| {
-            format!(
-                "catalog/{}/{}/{}.json",
-                submission.manifest.package_type.family_directory(),
-                submission
-                    .manifest
-                    .id
-                    .as_str()
-                    .split_once('/')
-                    .expect("validated identity")
-                    .1,
-                submission.manifest.version
+            RepositoryLayout::catalog_relative(
+                submission.manifest.package_type,
+                submission.manifest.id.name(),
+                &submission.manifest.version,
             )
         })
         .collect::<BTreeSet<_>>();

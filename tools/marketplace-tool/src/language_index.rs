@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::Serialize;
 
-use crate::validate::Submission;
+use crate::model::Submission;
 
 pub(crate) const LANGUAGE_INDEX_TARGET: &str = "marketplace/languages/index.json";
 
