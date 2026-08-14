@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "module": "none",
     "lib": ["ES2022", "DOM"],
     "noEmitOnError": true,
     "removeComments": false,
