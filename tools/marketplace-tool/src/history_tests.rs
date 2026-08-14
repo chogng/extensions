@@ -6,6 +6,9 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::model::PackageManifest;
+use crate::package::load_package;
+
 #[test]
 fn package_changes_are_grouped_by_version_root() {
     assert_eq!(
@@ -103,17 +106,32 @@ fn history_rejects_mutating_a_version_present_in_the_base_revision() {
 #[test]
 fn history_allows_deleting_only_after_an_exact_revocation() {
     let root = tempfile::TempDir::new().unwrap();
-    let version = root.path().join("src/plugins/review/1.0.0");
-    let catalog = root.path().join("catalog/plugins/review/1.0.0.json");
-    fs::create_dir_all(&version).unwrap();
+    let version = root.path().join("src/skills/review/1.0.0");
+    let catalog = root.path().join("catalog/skills/review/1.0.0.json");
+    fs::create_dir_all(version.join("skill")).unwrap();
     fs::create_dir_all(catalog.parent().unwrap()).unwrap();
     fs::create_dir_all(root.path().join("revocations")).unwrap();
     fs::write(version.join("README.md"), "published").unwrap();
-    fs::write(
-        &catalog,
-        br#"{"id":"marketplace/review","version":"1.0.0"}"#,
-    )
+    fs::write(version.join("LICENSE"), "MIT").unwrap();
+    fs::write(version.join("skill/SKILL.md"), "# Review\n").unwrap();
+    let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
+        "schemaVersion": 2,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "marketplace/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    }))
     .unwrap();
+    manifest.validate().unwrap();
+    fs::write(&catalog, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+    let digest = load_package(&version, &manifest)
+        .unwrap()
+        .digest
+        .to_string();
     fs::write(
         root.path().join("revocations/revocations.json"),
         br#"{"schemaVersion":1,"revoked":[]}"#,
@@ -143,11 +161,43 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
 
     fs::write(
         root.path().join("revocations/revocations.json"),
-        br#"{"schemaVersion":1,"revoked":[{"id":"marketplace/review","version":"1.0.0","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}"#,
+        serde_json::to_vec(&serde_json::json!({
+            "schemaVersion": 1,
+            "revoked": [{
+                "id": "marketplace/review",
+                "version": "1.0.0",
+                "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+            }]
+        }))
+        .unwrap(),
     )
     .unwrap();
     git(root.path(), &["add", "."]);
     git(root.path(), &["commit", "-m", "revoke deleted version"]);
+
+    let error = check_release_history(
+        root.path(),
+        base.trim(),
+        TrustedRootChange::AllowReviewedRotation,
+    )
+    .unwrap_err();
+    assert!(error.contains(&digest));
+
+    fs::write(
+        root.path().join("revocations/revocations.json"),
+        serde_json::to_vec(&serde_json::json!({
+            "schemaVersion": 1,
+            "revoked": [{
+                "id": "marketplace/review",
+                "version": "1.0.0",
+                "digest": digest
+            }]
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    git(root.path(), &["add", "."]);
+    git(root.path(), &["commit", "--amend", "--no-edit"]);
 
     check_release_history(
         root.path(),

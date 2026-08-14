@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::fs::File;
 use std::fs::Metadata;
+use std::io::Cursor;
 use std::io::Read;
 use std::io::Write;
 use std::path::Path;
@@ -14,6 +15,7 @@ use sha2::Sha256;
 use tough::TargetName;
 use zip::CompressionMethod;
 use zip::DateTime;
+use zip::ZipArchive;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -178,6 +180,14 @@ pub(crate) fn write_package(
     fs::create_dir_all(parent)
         .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
     write_deterministic_archive(&submission.root, &destination)?;
+    let archive = fs::read(&destination)
+        .map_err(|error| format!("{} cannot be read: {error}", destination.display()))?;
+    verify_archive_bytes(&archive, &submission.snapshot).map_err(|error| {
+        format!(
+            "{} does not match the validated package snapshot: {error}",
+            destination.display()
+        )
+    })?;
 
     Ok(PackageArtifact {
         package,
@@ -228,6 +238,113 @@ pub(crate) fn write_deterministic_archive(source: &Path, destination: &Path) -> 
     archive
         .finish()
         .map_err(|error| format!("{} cannot be finalized: {error}", destination.display()))?;
+    Ok(())
+}
+
+pub(crate) fn verify_archive_bytes(bytes: &[u8], expected: &PackageSnapshot) -> Result<(), String> {
+    let mut archive = ZipArchive::new(Cursor::new(bytes))
+        .map_err(|error| format!("package archive is invalid: {error}"))?;
+    let mut entries = BTreeMap::<PackagePath, usize>::new();
+    for index in 0..archive.len() {
+        let entry = archive
+            .by_index(index)
+            .map_err(|error| format!("package archive entry {index} is invalid: {error}"))?;
+        if entry.is_dir() {
+            return Err(format!(
+                "package archive contains directory entry '{}'",
+                entry.name()
+            ));
+        }
+        if entry
+            .unix_mode()
+            .is_some_and(|mode| mode & 0o170000 == 0o120000)
+        {
+            return Err(format!(
+                "package archive entry '{}' is a symbolic link",
+                entry.name()
+            ));
+        }
+        let path = PackagePath::new(entry.name().to_owned()).map_err(|error| {
+            format!(
+                "package archive path '{}' is invalid: {error}",
+                entry.name()
+            )
+        })?;
+        if entries.insert(path.clone(), index).is_some() {
+            return Err(format!("package archive path '{path}' is duplicated"));
+        }
+        if entries.len() as u64 > MAX_PACKAGE_FILES {
+            return Err("package archive exceeds the 10000-file limit".into());
+        }
+    }
+
+    let mut hasher = Sha256::new();
+    hasher.update(PACKAGE_DIGEST_DOMAIN);
+    let mut total_bytes = 0_u64;
+    for (relative, index) in entries {
+        let mut entry = archive
+            .by_index(index)
+            .map_err(|error| format!("package archive entry {index} is invalid: {error}"))?;
+        let expected_bytes = entry.size();
+        if expected_bytes > MAX_PACKAGE_FILE_BYTES {
+            return Err(format!("package archive path '{relative}' exceeds 16 MiB"));
+        }
+        total_bytes = total_bytes
+            .checked_add(expected_bytes)
+            .ok_or_else(|| "package archive total size overflowed".to_owned())?;
+        if total_bytes > MAX_PACKAGE_TOTAL_BYTES {
+            return Err("package archive exceeds the 256 MiB total size limit".into());
+        }
+        update_length(&mut hasher, relative.as_str().len() as u64);
+        hasher.update(relative.as_str().as_bytes());
+        update_length(&mut hasher, expected_bytes);
+
+        let mut bytes_read = 0_u64;
+        let mut buffer = [0_u8; 8192];
+        loop {
+            let count = entry.read(&mut buffer).map_err(|error| {
+                format!("package archive path '{relative}' cannot be read: {error}")
+            })?;
+            if count == 0 {
+                break;
+            }
+            bytes_read = bytes_read
+                .checked_add(count as u64)
+                .ok_or_else(|| "package archive file size overflowed".to_owned())?;
+            if bytes_read > expected_bytes {
+                return Err(format!(
+                    "package archive path '{relative}' contains more bytes than declared"
+                ));
+            }
+            hasher.update(&buffer[..count]);
+        }
+        if bytes_read != expected_bytes {
+            return Err(format!(
+                "package archive path '{relative}' contains fewer bytes than declared"
+            ));
+        }
+    }
+
+    let actual_digest = PackageDigest::from_hex(hasher.finalize());
+    if actual_digest != expected.digest {
+        return Err(format!(
+            "digest is {actual_digest}, expected {}",
+            expected.digest
+        ));
+    }
+    let actual_stats = PackageFileStats {
+        file_count: archive.len() as u64,
+        total_bytes,
+    };
+    if actual_stats != expected.stats {
+        return Err(format!(
+            "file stats are {} files/{} bytes, expected {} files/{} bytes",
+            actual_stats.file_count,
+            actual_stats.total_bytes,
+            expected.stats.file_count,
+            expected.stats.total_bytes
+        ));
+    }
     Ok(())
 }
 

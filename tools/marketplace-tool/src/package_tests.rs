@@ -6,6 +6,7 @@ use tempfile::TempDir;
 use zip::ZipArchive;
 
 use super::load_package;
+use super::verify_archive_bytes;
 use super::write_deterministic_archive;
 use crate::model::PackageManifest;
 
@@ -489,4 +490,42 @@ fn deterministic_archive_preserves_executable_server_mode() {
     let mut zip = ZipArchive::new(File::open(archive).unwrap()).unwrap();
     let entry = zip.by_name("server").unwrap();
     assert_eq!(entry.unix_mode().unwrap() & 0o111, 0o111);
+}
+
+#[test]
+fn archive_verification_rejects_bytes_from_a_different_package() {
+    let expected_root = TempDir::new().unwrap();
+    fs::create_dir_all(expected_root.path().join("skill")).unwrap();
+    fs::write(expected_root.path().join("README.md"), "# Expected\n").unwrap();
+    fs::write(expected_root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(expected_root.path().join("skill/SKILL.md"), "# Review\n").unwrap();
+
+    let other_root = TempDir::new().unwrap();
+    fs::create_dir_all(other_root.path().join("skill")).unwrap();
+    fs::write(other_root.path().join("README.md"), "# Different\n").unwrap();
+    fs::write(other_root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(other_root.path().join("skill/SKILL.md"), "# Review\n").unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": "community/review",
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+    let snapshot = load_package(expected_root.path(), &manifest).unwrap();
+
+    let archive_root = TempDir::new().unwrap();
+    let archive_path = archive_root.path().join("package.zip");
+    write_deterministic_archive(other_root.path(), &archive_path).unwrap();
+    let bytes = fs::read(archive_path).unwrap();
+
+    let error = verify_archive_bytes(&bytes, &snapshot).unwrap_err();
+    assert!(error.contains("digest"), "{error}");
 }

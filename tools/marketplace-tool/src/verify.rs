@@ -21,12 +21,14 @@ use crate::homepage::contribution_bytes;
 use crate::homepage::homepage_bytes_from_repository;
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::language_index::language_index_bytes;
+use crate::layout::REVOCATIONS_SOURCE;
 use crate::layout::REVOCATIONS_TARGET;
 use crate::layout::RepositoryLayout;
 use crate::metadata::package_catalog_metadata;
 use crate::metadata::package_identity_metadata;
 use crate::model::ExactPackageRef;
 use crate::model::Submission;
+use crate::package::verify_archive_bytes;
 use crate::validate::validate_repository;
 
 pub(crate) fn verify_distribution(
@@ -186,7 +188,7 @@ async fn verify_revocations(
     let name = TargetName::new(REVOCATIONS_TARGET)
         .map_err(|error| format!("revocations target name is invalid: {error}"))?;
     let actual = read_target(repository, &name).await?;
-    let expected = fs::read(repository_root.join("revocations/revocations.json"))
+    let expected = fs::read(repository_root.join(REVOCATIONS_SOURCE))
         .map_err(|error| format!("revocation source cannot be read: {error}"))?;
     if actual != expected {
         return Err("signed revocations do not match repository source".into());
@@ -230,6 +232,12 @@ async fn verify_submission(
             submission.manifest.id, submission.manifest.version
         ));
     }
+    verify_archive_bytes(&bytes, &submission.snapshot).map_err(|error| {
+        format!(
+            "signed package {}@{} does not match the validated package snapshot: {error}",
+            submission.manifest.id, submission.manifest.version
+        )
+    })?;
     Ok(())
 }
 
