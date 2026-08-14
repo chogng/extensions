@@ -104,7 +104,7 @@ pub(crate) fn build_distribution(
         version,
         &artifacts,
     ))?;
-    write_homepage(&submissions, staging.path())?;
+    write_homepage(&submissions, repository_root, staging.path())?;
 
     if output_root.exists() {
         fs::remove_dir_all(output_root)

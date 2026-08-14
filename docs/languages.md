@@ -11,7 +11,7 @@ or `node` runtime. A consumer therefore resolves the server without inspecting s
 layout.
 
 Schema 1 package records remain in the index without `languageServer`. They are legacy entries for
-already-published immutable packages; consumers may use their existing fallback behavior while all
+already-published packages; consumers may use their existing fallback behavior while all
 newly authored packages use the explicit mapping.
 
 One Language package may appear under several language IDs in the generated index, but its payload

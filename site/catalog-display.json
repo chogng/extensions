@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 1,
+  "packages": {
+    "marketplace/aurora-theme@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/chrome-devtools-mcp@1.7.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/chronicle@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/code-review@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/commit@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/css@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/github@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/go@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/json@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/linear@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/markdown@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/playwright-interactive@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/playwright-mcp@0.0.79": {
+      "showDownloadCount": true
+    },
+    "marketplace/playwright@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/plugin-starter@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/python@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/toml@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/typescript@1.0.0": {
+      "showDownloadCount": true
+    },
+    "marketplace/yaml@1.0.0": {
+      "showDownloadCount": true
+    }
+  }
+}

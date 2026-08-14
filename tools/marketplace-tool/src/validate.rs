@@ -132,7 +132,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
     crate::language_index::language_index_bytes(&submissions)?;
     validate_revocation_source(&repository_root, &submissions)?;
     println!(
-        "validated product-independent templates and {} immutable package submission(s)",
+        "validated product-independent templates and {} published package submission(s)",
         submissions.len()
     );
     Ok(submissions)

@@ -1,6 +1,6 @@
 # Package authoring contract
 
-Marketplace packages are product-independent, immutable payloads paired with signed catalog
+Marketplace packages are product-independent, versioned payloads paired with signed catalog
 metadata. Choose the package family before authoring:
 
 | Family | Source root | Purpose |
@@ -77,7 +77,7 @@ capability by ID; the capability declares whether consumers execute it directly 
 `runtime: "node"` means the consumer invokes `node <capability path>` with a supplied Node.js
 runtime. `runtime: "direct"` means it executes the package path itself. Language server entrypoints
 use LSP over stdio with no required arguments. Schema 1 `lsp` flags remain valid only for existing
-immutable packages; new packages use the explicit schema 2 mapping.
+published packages; new packages use the explicit schema 2 mapping.
 
 Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.

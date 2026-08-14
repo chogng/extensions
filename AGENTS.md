@@ -38,10 +38,11 @@
 
 ## Shared rules
 
-- Author new catalog manifests with `schemaVersion: 2`; schema 1 remains supported for immutable
-  published packages.
+- Author new catalog manifests with `schemaVersion: 2`; schema 1 remains supported for
+  already-published packages.
 - Every catalog manifest declares `source` as `official` or `thirdParty`. This is provenance, not publisher identity or a directory level.
-- Published payload directories and catalog manifests are immutable.
+- Published payload directories and catalog manifests cannot be overwritten. A published version may be
+  removed only after adding its exact append-only revocation tombstone; removed identities cannot be reused.
 - Derive the ZIP target path from the manifest identity as
   `packages/<manifest-id>/<version>.zip`; do not add publisher as a source or catalog directory
   level.

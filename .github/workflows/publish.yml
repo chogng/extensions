@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 4 * * 1"
   workflow_dispatch:
+    inputs:
+      reset_download_count:
+        description: "Optional exact package ref to reset, for example marketplace/github@1.0.0"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -16,6 +21,10 @@ concurrency:
 
 jobs:
   build:
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     environment:
       name: marketplace-production
     runs-on: ubuntu-latest
@@ -58,6 +67,59 @@ jobs:
           if [[ -d "$RUNNER_TEMP/marketplace-keys" ]]; then
             find "$RUNNER_TEMP/marketplace-keys" -type f -delete
             rmdir "$RUNNER_TEMP/marketplace-keys"
+          fi
+      - name: Sync package release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESET_DOWNLOAD_COUNT: ${{ inputs.reset_download_count }}
+        run: |
+          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/themes; do
+            [[ -d "$catalog_root" ]] || continue
+            find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
+              while IFS= read -r -d '' catalog_path; do
+                package_id="$(jq -r '.id' "$catalog_path")"
+                version="$(jq -r '.version' "$catalog_path")"
+                release_key="${package_id//\//--}"
+                release_tag="package-${release_key}-v${version}"
+                release_asset="${version}.zip"
+                package_path="dist/targets/packages/${package_id}/${version}.zip"
+                local_digest="sha256:$(sha256sum "$package_path" | cut -d ' ' -f 1)"
+                package_ref="${package_id}@${version}"
+                reset_requested=false
+                if [[ -n "$RESET_DOWNLOAD_COUNT" && "$RESET_DOWNLOAD_COUNT" == "$package_ref" ]]; then
+                  reset_requested=true
+                  touch "$RUNNER_TEMP/download-reset-matched"
+                fi
+
+                if release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}" 2>/dev/null)"; then
+                  if [[ "$reset_requested" == true ]]; then
+                    asset_id="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .id // empty' <<<"$release_json")"
+                    if [[ -n "$asset_id" ]]; then
+                      gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
+                    fi
+                    remote_digest=""
+                  else
+                    remote_digest="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release_json")"
+                  fi
+                  if [[ -z "$remote_digest" ]]; then
+                    gh release upload "$release_tag" "$package_path" --repo "$GITHUB_REPOSITORY"
+                  elif [[ "$remote_digest" != "$local_digest" ]]; then
+                    echo "$package_id@$version already exists with different bytes" >&2
+                    exit 1
+                  fi
+                else
+                  gh release create "$release_tag" "$package_path" \
+                    --repo "$GITHUB_REPOSITORY" \
+                    --target "$GITHUB_SHA" \
+                    --title "$package_id@$version" \
+                    --notes "Signed Marketplace package mirror. Published versions are never overwritten with different bytes; administrators may revoke or remove this asset." \
+                    --latest=false
+                fi
+              done
+          done
+          if [[ -n "$RESET_DOWNLOAD_COUNT" && ! -f "$RUNNER_TEMP/download-reset-matched" ]]; then
+            echo "download count reset target '$RESET_DOWNLOAD_COUNT' is not a published package" >&2
+            exit 1
           fi
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0

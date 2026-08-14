@@ -7,7 +7,7 @@ use std::path::Path;
 use std::process::Command;
 
 #[test]
-fn package_changes_are_grouped_by_immutable_version_root() {
+fn package_changes_are_grouped_by_version_root() {
     assert_eq!(
         package_version_root("src/plugins/review/1.2.3/skills/review/SKILL.md").unwrap(),
         Some("src/plugins/review/1.2.3".to_owned())
@@ -41,7 +41,7 @@ fn package_changes_must_live_below_a_version_directory() {
 }
 
 #[test]
-fn catalog_manifests_are_independently_immutable() {
+fn catalog_manifests_are_independently_versioned() {
     assert_eq!(
         catalog_manifest_path("catalog/plugins/review/1.2.3.json").unwrap(),
         Some("catalog/plugins/review/1.2.3.json".to_owned())
@@ -97,7 +97,64 @@ fn history_rejects_mutating_a_version_present_in_the_base_revision() {
     )
     .unwrap_err();
 
-    assert!(error.contains("immutable"));
+    assert!(error.contains("cannot be overwritten"));
+}
+
+#[test]
+fn history_allows_deleting_only_after_an_exact_revocation() {
+    let root = tempfile::TempDir::new().unwrap();
+    let version = root.path().join("src/plugins/review/1.0.0");
+    let catalog = root.path().join("catalog/plugins/review/1.0.0.json");
+    fs::create_dir_all(&version).unwrap();
+    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+    fs::create_dir_all(root.path().join("revocations")).unwrap();
+    fs::write(version.join("README.md"), "published").unwrap();
+    fs::write(
+        &catalog,
+        br#"{"id":"marketplace/review","version":"1.0.0"}"#,
+    )
+    .unwrap();
+    fs::write(
+        root.path().join("revocations/revocations.json"),
+        br#"{"schemaVersion":1,"revoked":[]}"#,
+    )
+    .unwrap();
+    git(root.path(), &["init"]);
+    git(root.path(), &["config", "user.name", "Marketplace Test"]);
+    git(
+        root.path(),
+        &["config", "user.email", "marketplace@example.invalid"],
+    );
+    git(root.path(), &["add", "."]);
+    git(root.path(), &["commit", "-m", "published"]);
+    let base = git_output(root.path(), &["rev-parse", "HEAD"]);
+
+    fs::remove_dir_all(&version).unwrap();
+    fs::remove_file(&catalog).unwrap();
+    git(root.path(), &["add", "."]);
+    git(root.path(), &["commit", "-m", "delete without revocation"]);
+    let error = check_release_history(
+        root.path(),
+        base.trim(),
+        TrustedRootChange::AllowReviewedRotation,
+    )
+    .unwrap_err();
+    assert!(error.contains("must be revoked"));
+
+    fs::write(
+        root.path().join("revocations/revocations.json"),
+        br#"{"schemaVersion":1,"revoked":[{"id":"marketplace/review","version":"1.0.0","digest":"sha256:0000000000000000000000000000000000000000000000000000000000000000"}]}"#,
+    )
+    .unwrap();
+    git(root.path(), &["add", "."]);
+    git(root.path(), &["commit", "-m", "revoke deleted version"]);
+
+    check_release_history(
+        root.path(),
+        base.trim(),
+        TrustedRootChange::AllowReviewedRotation,
+    )
+    .unwrap();
 }
 
 fn git(root: &Path, arguments: &[&str]) {

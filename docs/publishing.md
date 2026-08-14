@@ -42,15 +42,17 @@ creates every configured publisher delegation, signs generic `marketplacePackage
 loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
 revocations and one-to-one source identity without invoking a product client.
 
-## Immutable history
+## Published version identity
 
 ```bash
 cargo run --locked -p marketplace-tool -- check-history . <base-revision>
 ```
 
-The gate rejects changes to any payload version root or catalog version manifest already present in the base,
-removal of revocation tombstones, and ordinary trusted-root edits. A reviewed root rotation may explicitly add
-`--allow-trust-root-rotation`; this flag does not make an invalid TUF rotation valid.
+The gate rejects replacement of any payload version root or catalog version manifest already present in the base,
+removal of revocation tombstones, reuse of a revoked identity with different bytes, and ordinary trusted-root
+edits. A published package may be removed only after its exact revocation tombstone has been added. A reviewed
+root rotation may explicitly add `--allow-trust-root-rotation`; this flag does not make an invalid TUF rotation
+valid.
 
 ## CI release
 
@@ -58,6 +60,18 @@ removal of revocation tombstones, and ordinary trusted-root edits. A reviewed ro
 and refreshes metadata weekly before expiration. Ordinary pushes run validation without publishing. Metadata
 versions use repository-wide `GITHUB_RUN_ID`; timestamp expires after 14 days, snapshot after 30 days, and
 targets/delegations after 90 days.
+
+The same controlled run mirrors each package ZIP to a version-specific GitHub Release asset. Existing assets are
+accepted only when their GitHub digest matches the freshly built ZIP; different bytes under the same package
+identity fail publication. Repository administrators may remove an asset or release, but publication never
+overwrites one. The generated catalog reads public Release download counts in the browser and falls back to the
+Pages ZIP when the GitHub API is unavailable.
+
+`site/catalog-display.json` is mutable presentation policy, separate from signed package identity. Every exact
+package card has an independent `showDownloadCount` switch; changing it affects only generated HTML. To reset one
+GitHub counter, manually run `Publish Marketplace` with the `reset_download_count` input set to an exact reference
+such as `marketplace/github@1.0.0`. The write-authorized workflow deletes and reuploads the same verified asset;
+it cannot set an arbitrary count or replace the package with different bytes.
 
 The workflow expects these neutral secrets:
 
@@ -84,7 +98,7 @@ cargo run --locked -p marketplace-tool -- revoke . marketplace/package-name 1.2.
 cargo run --locked -p marketplace-tool -- validate .
 ```
 
-`revoke` derives the generic normalized digest from immutable source and atomically inserts the exact ref.
+`revoke` derives the generic normalized digest from currently published source and atomically inserts the exact ref.
 Tombstones are append-only. After publishing, verify the new `targets/marketplace/revocations.json`; each consumer
 owns how it durably remembers and enforces a verified revocation.
 

@@ -20,4 +20,7 @@ published Language packages and cannot drift from the signed package metadata.
 
 The distribution root also contains a generated `index.html` catalog for people. It is rendered directly from
 the same validated package manifests and compared byte-for-byte during distribution verification, while package
-downloads remain protected by the signed TUF metadata.
+downloads remain protected by the signed TUF metadata. The page can resolve matching GitHub Release mirrors for
+public download counts, but retains each signed Pages target as its network-failure fallback.
+Per-card count visibility comes from `site/catalog-display.json`, a presentation-only source that does not alter
+package identity or signed target bytes.

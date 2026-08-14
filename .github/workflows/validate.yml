@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0
       - name: Install Rust stable
         run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
-      - name: Preserve immutable release history
+      - name: Preserve published version identity
         if: github.event_name == 'pull_request'
         env:
           BASE_REVISION: ${{ github.event.pull_request.base.sha }}

@@ -53,20 +53,26 @@ pub(crate) fn validate_revocation_source(
     submissions: &[Submission],
 ) -> Result<(), String> {
     let revoked = read_revocations(&repository_root.join(REVOCATIONS_PATH))?;
-    let mut available = BTreeSet::new();
+    let mut available = BTreeMap::new();
     for submission in submissions {
         let snapshot = load_package(&submission.root, &submission.manifest)?;
-        available.insert(ExactPackageRef {
-            id: submission.manifest.id.clone(),
-            version: submission.manifest.version.clone(),
-            digest: snapshot.digest,
-        });
+        available.insert(
+            (
+                submission.manifest.id.clone(),
+                submission.manifest.version.clone(),
+            ),
+            snapshot.digest,
+        );
     }
-    if let Some(missing) = revoked.iter().find(|package| !available.contains(*package)) {
-        return Err(format!(
-            "revocation {}@{} {} does not match immutable Marketplace source",
-            missing.id, missing.version, missing.digest
-        ));
+    for package in revoked {
+        if let Some(digest) = available.get(&(package.id.clone(), package.version.clone()))
+            && digest != &package.digest
+        {
+            return Err(format!(
+                "revoked version {}@{} cannot be reused with different bytes",
+                package.id, package.version
+            ));
+        }
     }
     Ok(())
 }

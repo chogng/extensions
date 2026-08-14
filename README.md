@@ -1,6 +1,6 @@
 # Marketplace
 
-产品无关的、受签名保护的 capability registry。仓库负责 package 发现信息、不可变 payload、
+产品无关的、受签名保护的 capability registry。仓库负责 package 发现信息、版本化且不可覆盖的 payload、
 publisher namespace、精确撤销和 TUF 发行；任何产品都可以选择消费，也可以完全不使用它。
 
 Marketplace 不解析某个产品的私有 manifest。产品额外语义只能作为可选
@@ -51,6 +51,7 @@ marketplace/
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones
+├── site/catalog-display.json                      # 可修改的逐卡展示控制
 ├── distribution/trusted-root.json                 # 公共 TUF trust anchor
 ├── tools/marketplace-tool/                        # 独立 validator/publisher/verifier
 └── .github/                                       # 投稿验证和受控的 main 发布
@@ -67,7 +68,7 @@ marketplace/
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
 | Consumer metadata | bounded opaque JSON in `.marketplace/consumers/`, bound to the package digest |
 | Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
-| Revocation | append-only exact `(id, version, digest)` tombstone |
+| Revocation | append-only exact `(id, version, digest)` tombstone; permits removal without identity reuse |
 | Distribution verification | `verify::verify_distribution` using TUF directly |
 
 `marketplace-tool` 没有任何产品源码依赖。它只依赖通用 crates，并在没有 consumer repository、
@@ -89,8 +90,9 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | 可选 opaque consumer adapters | ✅ |
 | deterministic ZIP 和通用 normalized digest | ✅ |
 | publisher delegation、TUF metadata 与独立 verifier | ✅ |
-| immutable history 与 append-only revocation | ✅ |
-| GitHub Pages 可搜索目录与静态发布 | ✅ 已接线 |
+| no-overwrite history、revoked deletion 与 append-only revocation | ✅ |
+| GitHub Pages 可搜索目录、品牌图标、中英文与明暗主题 | ✅ 已接线 |
+| Release 下载量与逐卡显示控制 | ✅ 已接线 |
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
 Authoring 见 [`docs/package-authoring.md`](docs/package-authoring.md)，发布与密钥职责见

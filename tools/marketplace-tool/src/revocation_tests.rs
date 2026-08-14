@@ -3,6 +3,7 @@ use std::fs;
 
 use super::parse_revocations;
 use super::read_revocations;
+use super::validate_revocation_source;
 use super::write_revocations;
 use crate::model::ExactPackageRef;
 use crate::model::PackageDigest;
@@ -77,4 +78,17 @@ fn revocations_replace_the_source_atomically_in_stable_order() {
         BTreeSet::from([first, second])
     );
     assert!(fs::read(&path).unwrap().ends_with(b"\n"));
+}
+
+#[test]
+fn revoked_versions_may_be_removed_from_active_source() {
+    let root = tempfile::TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("revocations")).unwrap();
+    fs::write(
+        root.path().join("revocations/revocations.json"),
+        br#"{"schemaVersion":1,"revoked":[{"id":"example/review","version":"1.0.0","digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}"#,
+    )
+    .unwrap();
+
+    validate_revocation_source(root.path(), &[]).unwrap();
 }

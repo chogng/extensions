@@ -3,6 +3,10 @@ use std::path::Component;
 use std::path::Path;
 use std::process::Command;
 
+use serde::Deserialize;
+
+use crate::model::PackageId;
+use crate::model::PackageVersion;
 use crate::revocation::parse_revocations;
 
 const TRUSTED_ROOT_PATH: &str = "distribution/trusted-root.json";
@@ -32,16 +36,23 @@ pub(crate) fn check_release_history(
     }
     for version_root in changed_version_roots {
         if path_exists_at_revision(repository_root, base_revision, &version_root)? {
-            return Err(format!(
-                "published package version '{version_root}' is immutable; create a new SemVer directory"
-            ));
+            if repository_root.join(&version_root).exists() {
+                return Err(format!(
+                    "published package version '{version_root}' cannot be overwritten; create a new SemVer directory"
+                ));
+            }
+            let catalog_manifest = catalog_manifest_for_version_root(&version_root)?;
+            require_revoked_deletion(repository_root, base_revision, &catalog_manifest)?;
         }
     }
     for catalog_manifest in changed_catalog_manifests {
         if path_exists_at_revision(repository_root, base_revision, &catalog_manifest)? {
-            return Err(format!(
-                "published catalog manifest '{catalog_manifest}' is immutable; create a new SemVer release"
-            ));
+            if repository_root.join(&catalog_manifest).exists() {
+                return Err(format!(
+                    "published catalog manifest '{catalog_manifest}' cannot be overwritten; create a new SemVer release"
+                ));
+            }
+            require_revoked_deletion(repository_root, base_revision, &catalog_manifest)?;
         }
     }
     if changed.contains(TRUSTED_ROOT_PATH)
@@ -52,7 +63,7 @@ pub(crate) fn check_release_history(
         );
     }
     require_append_only_revocations(repository_root, base_revision)?;
-    println!("release history preserves immutable versions and append-only revocations");
+    println!("release history prevents version replacement and preserves append-only revocations");
     Ok(())
 }
 
@@ -155,6 +166,66 @@ fn catalog_manifest_path(path: &str) -> Result<Option<String>, String> {
         ));
     }
     Ok(Some(path.to_owned()))
+}
+
+fn catalog_manifest_for_version_root(version_root: &str) -> Result<String, String> {
+    let components = Path::new(version_root)
+        .components()
+        .map(|component| match component {
+            Component::Normal(value) => value
+                .to_str()
+                .map(str::to_owned)
+                .ok_or_else(|| "package path is not portable UTF-8".to_owned()),
+            _ => Err("package path is not canonical".to_owned()),
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    if components.len() != 4 || components[0] != "src" {
+        return Err(format!("package version root '{version_root}' is invalid"));
+    }
+    Ok(format!(
+        "catalog/{}/{}/{}.json",
+        components[1], components[2], components[3]
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PublishedIdentity {
+    id: PackageId,
+    version: PackageVersion,
+}
+
+fn require_revoked_deletion(
+    repository_root: &Path,
+    base_revision: &str,
+    catalog_manifest: &str,
+) -> Result<(), String> {
+    let object = format!("{base_revision}:{catalog_manifest}");
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(repository_root)
+        .args(["show", &object])
+        .output()
+        .map_err(|error| format!("git cannot read published package identity: {error}"))?;
+    if !output.status.success() {
+        return Err(format!(
+            "published catalog manifest '{catalog_manifest}' is unavailable at the base revision"
+        ));
+    }
+    let identity: PublishedIdentity = serde_json::from_slice(&output.stdout)
+        .map_err(|error| format!("published catalog identity is invalid: {error}"))?;
+    let revoked = crate::revocation::read_revocations(&repository_root.join(REVOCATIONS_PATH))?;
+    if revoked
+        .iter()
+        .any(|package| package.id == identity.id && package.version == identity.version)
+    {
+        Ok(())
+    } else {
+        Err(format!(
+            "{}@{} must be revoked before its published source can be deleted",
+            identity.id, identity.version
+        ))
+    }
 }
 
 fn path_exists_at_revision(
