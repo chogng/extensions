@@ -30,6 +30,10 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
         PackageType::Language,
     )?;
     validate_template(&repository_root.join("templates/theme"), PackageType::Theme)?;
+    validate_template(
+        &repository_root.join("templates/localization"),
+        PackageType::Localization,
+    )?;
 
     let mut submissions = Vec::new();
     for package_type in PackageType::all() {

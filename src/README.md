@@ -4,8 +4,8 @@ This directory contains the immutable payloads that the Marketplace validates, a
 publishes. Keep each package under its family root:
 
 ```text
-src/<plugins|skills|mcp|languages|themes>/<package>/<version>/
+src/<plugins|skills|mcp|languages|themes|localizations>/<package>/<version>/
 ```
 
 Each version has one matching manifest at
-`catalog/<plugins|skills|mcp|languages|themes>/<package>/<version>.json`.
+`catalog/<plugins|skills|mcp|languages|themes|localizations>/<package>/<version>.json`.

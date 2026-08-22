@@ -10,6 +10,7 @@ metadata. Choose the package family before authoring:
 | MCP | `src/mcp/` | One local or remote MCP integration |
 | Language | `src/languages/` | Grammar, snippets, metadata, and optional LSP |
 | Theme | `src/themes/` | Static color theme assets |
+| Localization | `src/localizations/` | Static locale catalogs for a consuming product's UI |
 
 Each payload at `src/<family>/<package>/<version>/` has one matching catalog record at
 `catalog/<family>/<package>/<version>.json`. Start from the matching directory below `templates/`.
@@ -82,10 +83,35 @@ published packages; new packages use the explicit schema 2 mapping.
 Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.
 
+Localization catalogs use `"packageType": "localization"` and declare exactly one
+`localizations[]` entry. They expose `localization/` as an `asset`; the payload must contain
+`localization/package.json` with `schemaVersion: 1`, the declared `locale`, language names, a
+`catalogVersion`, and a non-empty `bundles` object:
+
+```json
+{
+  "schemaVersion": 1,
+  "locale": "fr",
+  "languageName": "French",
+  "localizedLanguageName": "Français",
+  "catalogVersion": "consumer-1",
+  "bundles": {
+    "opaque.bundle.id": {
+      "message.key": "Translated message"
+    }
+  }
+}
+```
+
+Bundle IDs and message keys are opaque to the Marketplace. A consumer must validate that the
+catalog targets its own product and catalog version before applying it; the registry never embeds
+product-specific install or activation logic.
+
 ## Catalog fields
 
 Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`, `displayName`,
-`description`, `license`, and at least one capability. Only Language packages declare `languages[]`.
+`description`, `license`, and at least one capability. Only Language packages declare `languages[]`;
+only Localization packages declare `localizations[]`.
 New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
 Managers normalize the signed capability declarations instead of depending on package-native adapters.
 

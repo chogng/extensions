@@ -290,6 +290,7 @@ fn prepare_import(
             runtime: None,
         }],
         languages: Vec::new(),
+        localizations: Vec::new(),
         consumers: Default::default(),
     };
     manifest.validate()?;

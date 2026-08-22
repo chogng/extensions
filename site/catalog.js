@@ -5,7 +5,8 @@ const typeLabels = {
     skill: 'Skill',
     mcp: 'MCP',
     language: 'Language',
-    theme: 'Theme'
+    theme: 'Theme',
+    localization: 'Localization'
 };
 const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, (character) => ({
     '&': '&amp;',
@@ -78,7 +79,8 @@ const packageTypes = [
     { value: 'skill', label: 'Skills', i18n: 'filter-skill' },
     { value: 'mcp', label: 'MCP servers', i18n: 'filter-mcp' },
     { value: 'language', label: 'Languages', i18n: 'filter-language' },
-    { value: 'theme', label: 'Themes', i18n: 'filter-theme' }
+    { value: 'theme', label: 'Themes', i18n: 'filter-theme' },
+    { value: 'localization', label: 'Localization', i18n: 'filter-localization' }
 ];
 const loadCatalog = async () => {
     const response = await fetch('catalog-data.json');
@@ -158,7 +160,7 @@ const bootstrap = async () => {
             heroLineTwo: 'ready to plug in.',
             heroCopy: 'Browse product integrations, reusable workflows, language tooling, MCP servers, and themes. Every package is validated, versioned, and published with signed metadata.',
             registrySummary: 'Registry summary',
-            packageSummary: 'published packages across five capability families',
+            packageSummary: 'published packages across six capability families',
             officialSummary: 'official packages, with provenance shown on every entry',
             exploreCatalog: 'Explore the catalog',
             searchPlaceholder: 'Search names, descriptions, and capabilities…',
@@ -186,11 +188,13 @@ const bootstrap = async () => {
             'filter-mcp': 'MCP servers',
             'filter-language': 'Languages',
             'filter-theme': 'Themes',
+            'filter-localization': 'Localization',
             'type-plugin': 'Plugin',
             'type-skill': 'Skill',
             'type-mcp': 'MCP',
             'type-language': 'Language',
             'type-theme': 'Theme',
+            'type-localization': 'Localization',
             downloadZip: 'Download .zip',
             resetCount: 'Reset count ↗',
             openPackage: 'View package details',
@@ -209,7 +213,7 @@ const bootstrap = async () => {
             heroLineTwo: '即插即用。',
             heroCopy: '浏览产品集成、可复用工作流、语言工具、MCP 服务和主题。每个软件包都经过校验、版本化，并通过签名元数据发布。',
             registrySummary: '目录概览',
-            packageSummary: '个已发布软件包，覆盖五类能力',
+            packageSummary: '个已发布软件包，覆盖六类能力',
             officialSummary: '个官方软件包，每个条目均展示来源',
             exploreCatalog: '浏览目录',
             searchPlaceholder: '搜索名称、描述和能力…',
@@ -237,11 +241,13 @@ const bootstrap = async () => {
             'filter-mcp': 'MCP 服务',
             'filter-language': '语言',
             'filter-theme': '主题',
+            'filter-localization': '本地化',
             'type-plugin': '插件',
             'type-skill': '技能',
             'type-mcp': 'MCP',
             'type-language': '语言',
             'type-theme': '主题',
+            'type-localization': '本地化',
             downloadZip: '下载 .zip',
             resetCount: '重置计数 ↗',
             openPackage: '查看软件包详情',

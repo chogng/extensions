@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 2,
+  "packageType": "localization",
+  "source": "thirdParty",
+  "id": "example/example-localization",
+  "version": "0.1.0",
+  "displayName": "Example French Localization",
+  "description": "A minimal product-independent locale catalog.",
+  "license": "MIT",
+  "localizations": [
+    {
+      "locale": "fr",
+      "languageName": "French",
+      "localizedLanguageName": "Français"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "localization-catalog",
+      "path": "localization"
+    }
+  ]
+}

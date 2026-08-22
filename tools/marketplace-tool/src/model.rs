@@ -255,6 +255,8 @@ pub(crate) struct PackageManifest {
     pub(crate) capabilities: Vec<Capability>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) languages: Vec<LanguageDeclaration>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) localizations: Vec<LocalizationDeclaration>,
     /// Legacy schema 1 transition metadata retained for immutable package verification.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) consumers: BTreeMap<String, ConsumerDeclaration>,
@@ -284,6 +286,20 @@ impl PackageManifest {
             package_type if package_type != PackageType::Language && !self.languages.is_empty() => {
                 return Err(format!(
                     "{} packages must not declare languages; use a language package",
+                    self.package_type
+                ));
+            }
+            _ => {}
+        }
+        match self.package_type {
+            PackageType::Localization if self.localizations.len() != 1 => {
+                return Err("localization packages must declare exactly one localization".into());
+            }
+            package_type
+                if package_type != PackageType::Localization && !self.localizations.is_empty() =>
+            {
+                return Err(format!(
+                    "{} packages must not declare localizations; use a localization package",
                     self.package_type
                 ));
             }
@@ -319,6 +335,7 @@ impl PackageManifest {
                     CapabilityKind::Asset | CapabilityKind::Executable
                 ),
                 PackageType::Theme => capability.kind == CapabilityKind::Asset,
+                PackageType::Localization => capability.kind == CapabilityKind::Asset,
             };
             if !allowed {
                 return Err(format!(
@@ -377,6 +394,9 @@ impl PackageManifest {
                 self.package_type
             ));
         }
+        if self.package_type == PackageType::Localization && self.capabilities.len() != 1 {
+            return Err("localization packages must declare exactly one capability".into());
+        }
         let mut language_ids = std::collections::BTreeSet::new();
         for language in &self.languages {
             language.validate()?;
@@ -433,6 +453,9 @@ impl PackageManifest {
                     "consumer '{consumer}' metadataPath must be '{expected}'"
                 ));
             }
+        }
+        for localization in &self.localizations {
+            localization.validate()?;
         }
         Ok(())
     }
@@ -522,16 +545,18 @@ pub(crate) enum PackageType {
     Mcp,
     Language,
     Theme,
+    Localization,
 }
 
 impl PackageType {
-    pub(crate) fn all() -> [Self; 5] {
+    pub(crate) fn all() -> [Self; 6] {
         [
             Self::Plugin,
             Self::Skill,
             Self::Mcp,
             Self::Language,
             Self::Theme,
+            Self::Localization,
         ]
     }
 
@@ -542,6 +567,7 @@ impl PackageType {
             Self::Mcp => "mcp",
             Self::Language => "languages",
             Self::Theme => "themes",
+            Self::Localization => "localizations",
         }
     }
 
@@ -560,6 +586,7 @@ impl fmt::Display for PackageType {
             Self::Mcp => formatter.write_str("mcp"),
             Self::Language => formatter.write_str("language"),
             Self::Theme => formatter.write_str("theme"),
+            Self::Localization => formatter.write_str("localization"),
         }
     }
 }
@@ -589,6 +616,38 @@ pub(crate) struct LanguageDeclaration {
     pub(crate) lsp: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) language_server: Option<String>,
+}
+
+/// Product-independent metadata for one locale catalog package.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct LocalizationDeclaration {
+    pub(crate) locale: String,
+    pub(crate) language_name: String,
+    pub(crate) localized_language_name: String,
+}
+
+impl LocalizationDeclaration {
+    fn validate(&self) -> Result<(), String> {
+        if !valid_locale(&self.locale) {
+            return Err(format!("localization locale '{}' is invalid", self.locale));
+        }
+        for (label, value) in [
+            ("languageName", self.language_name.as_str()),
+            (
+                "localizedLanguageName",
+                self.localized_language_name.as_str(),
+            ),
+        ] {
+            if value.trim().is_empty() || value.len() > 128 {
+                return Err(format!(
+                    "localization '{}' {} is empty or too large",
+                    self.locale, label
+                ));
+            }
+        }
+        Ok(())
+    }
 }
 
 impl LanguageDeclaration {
@@ -705,6 +764,17 @@ fn digest_error() -> String {
 
 fn valid_local_id(value: &str) -> bool {
     value.len() <= MAX_LOCAL_ID_BYTES && valid_identifier_segment(value)
+}
+
+fn valid_locale(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 32
+        && !value.starts_with('-')
+        && !value.ends_with('-')
+        && !value.contains("--")
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
 }
 
 fn validate_unique_bounded_strings(

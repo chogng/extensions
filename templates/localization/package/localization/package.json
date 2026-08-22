@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "locale": "fr",
+  "languageName": "French",
+  "localizedLanguageName": "Français",
+  "catalogVersion": "example-1",
+  "bundles": {
+    "example": {
+      "hello": "Bonjour"
+    }
+  }
+}

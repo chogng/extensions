@@ -96,6 +96,17 @@ struct LanguageSnippetDeclaration {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct LocalizationAssetManifest {
+    schema_version: u32,
+    locale: String,
+    language_name: String,
+    localized_language_name: String,
+    catalog_version: String,
+    bundles: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ThemePackageManifest {
     schema_version: u32,
     themes: Vec<ThemeDeclaration>,
@@ -541,6 +552,7 @@ fn validate_package_layout(
         PackageType::Mcp => validate_mcp_package_layout(manifest),
         PackageType::Language => validate_language_layout(root, manifest, entries),
         PackageType::Theme => validate_theme_layout(root, manifest, entries),
+        PackageType::Localization => validate_localization_layout(root, manifest, entries),
     }
 }
 
@@ -711,6 +723,71 @@ fn validate_theme_layout(
 ) -> Result<(), String> {
     validate_asset_package_layout(root, manifest, entries, "theme", "theme")?;
     validate_theme_manifest(root, entries)
+}
+
+fn validate_localization_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+) -> Result<(), String> {
+    validate_asset_package_layout(root, manifest, entries, "localization", "localization")?;
+    let path = root.join("localization/package.json");
+    require_entry(
+        entries,
+        &PackagePath::new("localization/package.json")?,
+        ScannedEntryKind::File,
+        "localization catalog",
+    )?;
+    let catalog: LocalizationAssetManifest = serde_json::from_slice(
+        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
+    )
+    .map_err(|error| format!("localization catalog is invalid: {error}"))?;
+    if catalog.schema_version != 1 {
+        return Err("localization catalog schemaVersion must be 1".into());
+    }
+    let declaration = manifest
+        .localizations
+        .first()
+        .ok_or_else(|| "localization package must declare a locale".to_owned())?;
+    if catalog.locale != declaration.locale
+        || catalog.language_name != declaration.language_name
+        || catalog.localized_language_name != declaration.localized_language_name
+    {
+        return Err(format!(
+            "localization catalog metadata does not match catalog declaration for '{}'",
+            declaration.locale
+        ));
+    }
+    if catalog.language_name.trim().is_empty()
+        || catalog.localized_language_name.trim().is_empty()
+        || catalog.language_name.len() > 128
+        || catalog.localized_language_name.len() > 128
+    {
+        return Err("localization catalog language names are empty or too large".into());
+    }
+    if catalog.catalog_version.trim().is_empty() || catalog.catalog_version.len() > 128 {
+        return Err("localization catalog catalogVersion is empty or too large".into());
+    }
+    if catalog.bundles.is_empty() {
+        return Err("localization catalog must declare at least one bundle".into());
+    }
+    for (bundle, messages) in catalog.bundles {
+        if bundle.trim().is_empty() || bundle.len() > 256 || messages.is_empty() {
+            return Err(format!(
+                "localization bundle '{}' is empty, too large, or has no messages",
+                bundle
+            ));
+        }
+        for (key, value) in messages {
+            if key.trim().is_empty() || key.len() > 512 || value.len() > 64 * 1024 {
+                return Err(format!(
+                    "localization message '{}' in bundle '{}' is invalid",
+                    key, bundle
+                ));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn validate_theme_manifest(

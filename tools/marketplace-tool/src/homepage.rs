@@ -313,6 +313,7 @@ fn strip_type_suffix(display_name: &str, package_type: PackageType) -> String {
         PackageType::Mcp => &[" MCP"],
         PackageType::Language => &[" Language Support", " Language"],
         PackageType::Theme => &[" Theme"],
+        PackageType::Localization => &[" Localization", " Language Pack"],
     };
     suffixes
         .iter()

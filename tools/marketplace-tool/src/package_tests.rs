@@ -185,6 +185,67 @@ fn theme_requires_a_theme_asset_package() {
 }
 
 #[test]
+fn localization_catalog_requires_declared_metadata() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("localization")).unwrap();
+    fs::write(root.path().join("README.md"), "# Example Localization\n").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT\n").unwrap();
+    fs::write(
+        root.path().join("localization/package.json"),
+        serde_json::to_vec(&json!({
+            "schemaVersion": 1,
+            "locale": "fr",
+            "languageName": "French",
+            "localizedLanguageName": "Français",
+            "catalogVersion": "example-1",
+            "bundles": {"example": {"hello": "Bonjour"}}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2,
+        "packageType": "localization",
+        "source": "thirdParty",
+        "id": "community/example-localization",
+        "version": "1.0.0",
+        "displayName": "Example Localization",
+        "description": "A static locale catalog.",
+        "license": "MIT",
+        "localizations": [{
+            "locale": "fr",
+            "languageName": "French",
+            "localizedLanguageName": "Français"
+        }],
+        "capabilities": [{"kind": "asset", "id": "localization-catalog", "path": "localization"}]
+    }))
+    .unwrap();
+
+    manifest.validate().unwrap();
+    load_package(root.path(), &manifest).unwrap();
+
+    fs::write(
+        root.path().join("localization/package.json"),
+        serde_json::to_vec(&json!({
+            "schemaVersion": 1,
+            "locale": "fr",
+            "languageName": "French",
+            "localizedLanguageName": "Français (Canada)",
+            "catalogVersion": "example-1",
+            "bundles": {"example": {"hello": "Bonjour"}}
+        }))
+        .unwrap(),
+    )
+    .unwrap();
+    let error = load_package(root.path(), &manifest).unwrap_err();
+    assert!(
+        error.contains("metadata does not match catalog declaration"),
+        "{error}"
+    );
+}
+
+#[test]
 fn language_pairs_language_assets_with_consumer_launch_metadata() {
     let root = TempDir::new().unwrap();
     fs::create_dir_all(root.path().join("language")).unwrap();

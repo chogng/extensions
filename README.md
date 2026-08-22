@@ -13,8 +13,8 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 
 ## 快速开始
 
-1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language` 或
-   `templates/theme` 选择匹配的模板。
+1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language`、
+   `templates/theme` 或 `templates/localization` 选择匹配的模板。
 2. 将 `package/` 和 `catalog.json` 放入对应的 source root 与 catalog root：
 
    ```text
@@ -23,6 +23,7 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
    src/mcp/<package>/<version>/            catalog/mcp/<package>/<version>.json
    src/languages/<package>/<version>/      catalog/languages/<package>/<version>.json
    src/themes/<package>/<version>/         catalog/themes/<package>/<version>.json
+   src/localizations/<package>/<version>/  catalog/localizations/<package>/<version>.json
    ```
 
 3. 将 publisher 加入 [`policy/allowed-publishers.txt`](policy/allowed-publishers.txt)，然后运行：
@@ -67,12 +68,14 @@ marketplace/
 ├── catalog/mcp/<package>/<version>.json                         # MCP 发现信息
 ├── catalog/languages/<package>/<version>.json                   # Language 发现信息
 ├── catalog/themes/<package>/<version>.json                      # Theme 发现信息
+├── catalog/localizations/<package>/<version>.json                # Localization 发现信息
 ├── src/
 │   ├── plugins/<package>/<version>/                             # Plugin payload
 │   ├── skills/<package>/<version>/                              # Skill payload
 │   ├── mcp/<package>/<version>/                                 # MCP payload
 │   ├── languages/<package>/<version>/                           # Language payload
-│   └── themes/<package>/<version>/                              # Theme payload
+│   ├── themes/<package>/<version>/                              # Theme payload
+│   └── localizations/<package>/<version>/                        # Localization payload
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones
@@ -97,6 +100,7 @@ marketplace/
 | Capability paths | `PackageManifest::capabilities` + payload scanner |
 | Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
+| UI localization discovery | `localization` manifests + opaque static locale catalogs |
 | Remote consumer boundary | signed catalog metadata, revocations and exact TUF package targets |
 | Web catalog presentation | validated manifests → `catalog-data.json` → `site/catalog.ts` / `site/catalog.js` card component |
 | Legacy transition metadata | schema 1-only opaque `.marketplace/consumers/` data retained for immutable history |
@@ -117,7 +121,7 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 
 | 能力 | 状态 |
 | --- | --- |
-| Plugin、Skill、MCP、Language、Theme 独立 packaging | ✅ |
+| Plugin、Skill、MCP、Language、Theme、Localization 独立 packaging | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
 | schema 2 package 禁止 consumer-specific metadata | ✅ |
