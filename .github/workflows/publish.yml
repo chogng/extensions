@@ -62,9 +62,9 @@ jobs:
           printf '%s' "$PUBLISHER_KEY" | base64 --decode > "$RUNNER_TEMP/marketplace-keys/publisher.pk8"
           chmod 600 "$RUNNER_TEMP/marketplace-keys"/*.pk8
       - name: Build signed distribution
-        run: cargo +stable run --locked -p marketplace-tool -- build . "$RUNNER_TEMP/marketplace-keys" distribution/trusted-root.json dist "$GITHUB_RUN_ID"
+        run: cargo +stable run --locked -p marketplace-tool -- build . "$RUNNER_TEMP/marketplace-keys" distribution/trusted-root.json "$RUNNER_TEMP/marketplace-dist" "$GITHUB_RUN_ID"
       - name: Verify signed Marketplace distribution
-        run: cargo +stable run --locked -p marketplace-tool -- verify . dist distribution/trusted-root.json
+        run: cargo +stable run --locked -p marketplace-tool -- verify . "$RUNNER_TEMP/marketplace-dist" distribution/trusted-root.json
       - name: Remove materialized signing keys
         if: always()
         run: |
@@ -86,7 +86,7 @@ jobs:
                 release_key="${package_id//\//--}"
                 release_tag="package-${release_key}-v${version}"
                 release_asset="${version}.zip"
-                package_path="dist/targets/packages/${package_id}/${version}.zip"
+                package_path="$RUNNER_TEMP/marketplace-dist/targets/packages/${package_id}/${version}.zip"
                 local_digest="sha256:$(sha256sum "$package_path" | cut -d ' ' -f 1)"
                 package_ref="${package_id}@${version}"
                 reset_requested=false
@@ -128,7 +128,7 @@ jobs:
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: dist
+          path: ${{ runner.temp }}/marketplace-dist
 
   deploy:
     environment:
