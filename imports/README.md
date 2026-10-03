@@ -36,8 +36,9 @@ self-contained Skill and its redistribution license, and add an `imports[]` entr
 For remote plugins, the catalog must provide a full `sha`; moving refs alone are
 rejected. Update the catalog `commit` and choose a new package `version` when any
 imported bytes change. Identical repeated imports are retained, and a conflict is
-reported before any selected package is written. Published versions are never
-overwritten.
+reported before any selected package is written. Revoked identities are rejected
+even after their payload and catalog have been removed; a new version is required.
+Published versions are never overwritten.
 
 After review, use the existing [signed publishing pipeline](../docs/publishing.md).
 The importer neither signs packages nor writes to GitHub. The distribution format,

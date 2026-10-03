@@ -40,6 +40,9 @@ class CatalogImportsTest(unittest.TestCase):
         (skill / "assets/reference.txt").write_text("Supporting content\n")
         (upstream / "plugins/demo/LICENSE").write_text("MIT License\nCopyright Example\n")
         self.git = SourceFixture(upstream)
+        revocations = self.root / "registry/revocations"
+        revocations.mkdir(parents=True)
+        (revocations / "revocations.json").write_text(json.dumps({"schemaVersion": 1, "revoked": []}))
 
     def prepare(self, entry=None):
         return importer.prepare_import(
@@ -78,7 +81,7 @@ class CatalogImportsTest(unittest.TestCase):
     def test_rerun_retains_identical_bytes_and_rejects_changed_published_payload(self):
         package = self.prepare()
         repository = self.root / "registry"
-        repository.mkdir()
+        repository.mkdir(exist_ok=True)
         self.assertEqual(importer.install_imports(repository, self.root / "staging", [package]), 1)
         self.assertEqual(importer.install_imports(repository, self.root / "staging", [package]), 0)
         payload, _ = package
@@ -98,6 +101,33 @@ class CatalogImportsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different bytes"):
             importer.install_imports(repository, self.root / "staging", [package, second])
         self.assertFalse((repository / package[0]).exists())
+
+    def test_removed_revoked_version_is_rejected_before_any_import_is_written(self):
+        package = self.prepare()
+        self.spec["packageName"] = "other-review"
+        other = self.prepare()
+        repository = self.root / "registry"
+        tombstones = {"schemaVersion": 1, "revoked": [{
+            "id": "example/example-demo-review", "version": "1.0.0",
+            "digest": "sha256:" + "a" * 64,
+        }]}
+        (repository / "revocations/revocations.json").write_text(json.dumps(tombstones))
+        with self.assertRaisesRegex(ValueError, "revoked"):
+            importer.install_imports(repository, self.root / "staging", [other, package])
+        for payload, catalog in [package, other]:
+            self.assertFalse((repository / payload).exists())
+            self.assertFalse((repository / catalog).exists())
+
+    def test_new_version_of_a_revoked_package_can_be_imported(self):
+        self.spec["version"] = "2.0.0"
+        package = self.prepare()
+        repository = self.root / "registry"
+        tombstones = {"schemaVersion": 1, "revoked": [{
+            "id": "example/example-demo-review", "version": "1.0.0",
+            "digest": "sha256:" + "a" * 64,
+        }]}
+        (repository / "revocations/revocations.json").write_text(json.dumps(tombstones))
+        self.assertEqual(importer.install_imports(repository, self.root / "staging", [package]), 1)
 
     def test_invalid_paths_commits_and_repositories_are_rejected_before_fetch(self):
         for path in ["../secret", "/absolute", "a/../b", "a//b", "a\\b", "a/./b"]:

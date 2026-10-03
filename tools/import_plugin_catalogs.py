@@ -174,8 +174,15 @@ def same_tree(left, right):
 
 
 def install_imports(repository, staging, packages):
+    revocations = json.loads((repository / "revocations/revocations.json").read_text(encoding="utf-8"))
+    revoked = {(entry["id"], entry["version"]) for entry in revocations["revoked"]}
     pending = []
     for payload, catalog in packages:
+        manifest = json.loads((staging / catalog).read_text(encoding="utf-8"))
+        # Removal does not free an identity: consumers retain exact revocations
+        # even when the original payload and catalog paths no longer exist.
+        if (manifest["id"], manifest["version"]) in revoked:
+            raise ValueError(f"{manifest['id']}@{manifest['version']} is revoked; choose a new package version")
         destination = repository / payload
         destination_catalog = repository / catalog
         if destination.exists() or destination_catalog.exists():
