@@ -19,7 +19,7 @@ directory, its supporting files, and an explicitly selected upstream license.
 The existing Rust validator checks every generated package before it enters this
 repository. No upstream setup command, Git hook, plugin command, or script is run.
 
-The first selection is Claude's Frontend Design, the Writing Plans skill from
+The first selection is Claude's Frontend Design, the Verification Before Completion skill from
 Superpowers in the Codex directory, and Cloudflare Workers Best Practices in the
 xAI directory. Package names include the directory and plugin identity so results
 from different catalogs remain distinct. The display name and description retain

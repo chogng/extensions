@@ -28,8 +28,8 @@
       "imports": [
         {
           "plugin": "superpowers",
-          "skill": "writing-plans",
-          "packageName": "codex-superpowers-writing-plans",
+          "skill": "verification-before-completion",
+          "packageName": "codex-superpowers-verification",
           "version": "1.0.0",
           "license": "MIT",
           "licensePath": "plugins/superpowers/LICENSE"

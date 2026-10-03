@@ -1,4 +1,4 @@
-# Codex official · superpowers · writing-plans
+# Codex official · superpowers · verification-before-completion
 
 Imported skill from `openai-curated`.
 
@@ -8,9 +8,9 @@ The signed package contains this skill and its supporting files, not the full up
 
 - Catalog: https://github.com/openai/plugins.git at `5fd93af4cd0c623e020d0cc7e9ce178b4ac1f70f`
 - Plugin: `superpowers`
-- Skill: `writing-plans`
+- Skill: `verification-before-completion`
 - Source repository: https://github.com/openai/plugins.git
 - Source commit: `5fd93af4cd0c623e020d0cc7e9ce178b4ac1f70f`
-- Source path: `plugins/superpowers/skills/writing-plans`
+- Source path: `plugins/superpowers/skills/verification-before-completion`
 
 The directory's official status does not make every listed plugin first-party. This republished package is marked `thirdParty`; its original license is retained in `LICENSE`. Full source pins are recorded in `SOURCE.json`.
