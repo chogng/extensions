@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/codex-superpowers-verification",
+  "version": "1.0.0",
+  "displayName": "Codex official · superpowers · verification-before-completion",
+  "description": "Codex official / superpowers: verification-before-completion. Imported from an exact upstream commit; includes only this skill and its supporting files.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "verification-before-completion",
+      "path": "skill"
+    }
+  ]
+}
