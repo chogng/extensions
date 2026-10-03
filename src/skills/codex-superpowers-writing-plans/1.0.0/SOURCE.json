@@ -1,0 +1,11 @@
+{
+  "catalogName": "openai-curated",
+  "catalogRepository": "https://github.com/openai/plugins.git",
+  "catalogCommit": "5fd93af4cd0c623e020d0cc7e9ce178b4ac1f70f",
+  "catalogPath": ".agents/plugins/marketplace.json",
+  "plugin": "superpowers",
+  "repository": "https://github.com/openai/plugins.git",
+  "commit": "5fd93af4cd0c623e020d0cc7e9ce178b4ac1f70f",
+  "skillPath": "plugins/superpowers/skills/writing-plans",
+  "licensePath": "plugins/superpowers/LICENSE"
+}

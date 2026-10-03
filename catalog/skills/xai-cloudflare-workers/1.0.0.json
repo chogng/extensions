@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/xai-cloudflare-workers",
+  "version": "1.0.0",
+  "displayName": "xAI official · cloudflare · workers-best-practices",
+  "description": "xAI official / cloudflare: workers-best-practices. Imported from an exact upstream commit; includes only this skill and its supporting files.",
+  "license": "Apache-2.0",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "workers-best-practices",
+      "path": "skill"
+    }
+  ]
+}

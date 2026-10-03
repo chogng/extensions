@@ -1,0 +1,26 @@
+name: Validate catalog imports
+
+on:
+  pull_request:
+    paths:
+      - 'imports/**'
+      - 'tools/import_plugin_catalogs.py'
+      - 'tools/test_import_plugin_catalogs.py'
+      - '.github/workflows/imports.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'imports/**'
+      - 'tools/import_plugin_catalogs.py'
+      - 'tools/test_import_plugin_catalogs.py'
+      - '.github/workflows/imports.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 -m unittest discover -s tools -p 'test_import_plugin_catalogs.py'

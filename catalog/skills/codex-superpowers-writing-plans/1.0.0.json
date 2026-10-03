@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/codex-superpowers-writing-plans",
+  "version": "1.0.0",
+  "displayName": "Codex official · superpowers · writing-plans",
+  "description": "Codex official / superpowers: writing-plans. Imported from an exact upstream commit; includes only this skill and its supporting files.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "writing-plans",
+      "path": "skill"
+    }
+  ]
+}

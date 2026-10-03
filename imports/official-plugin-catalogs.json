@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "publisher": "marketplace",
+  "sources": [
+    {
+      "name": "claude-plugins-official",
+      "displayName": "Claude official",
+      "repository": "https://github.com/anthropics/claude-plugins-official.git",
+      "commit": "d182ca456ca09d31d139f7d3818d1d333b103cce",
+      "catalog": ".claude-plugin/marketplace.json",
+      "imports": [
+        {
+          "plugin": "frontend-design",
+          "skill": "frontend-design",
+          "packageName": "claude-frontend-design",
+          "version": "1.0.0",
+          "license": "Apache-2.0",
+          "licensePath": "plugins/frontend-design/skills/frontend-design/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "openai-curated",
+      "displayName": "Codex official",
+      "repository": "https://github.com/openai/plugins.git",
+      "commit": "5fd93af4cd0c623e020d0cc7e9ce178b4ac1f70f",
+      "catalog": ".agents/plugins/marketplace.json",
+      "imports": [
+        {
+          "plugin": "superpowers",
+          "skill": "writing-plans",
+          "packageName": "codex-superpowers-writing-plans",
+          "version": "1.0.0",
+          "license": "MIT",
+          "licensePath": "plugins/superpowers/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "xai-official",
+      "displayName": "xAI official",
+      "repository": "https://github.com/xai-org/plugin-marketplace.git",
+      "commit": "77a16ec85ded1c3b133f686bd2e1bea36090e124",
+      "catalog": ".grok-plugin/marketplace.json",
+      "imports": [
+        {
+          "plugin": "cloudflare",
+          "skill": "workers-best-practices",
+          "packageName": "xai-cloudflare-workers",
+          "version": "1.0.0",
+          "license": "Apache-2.0",
+          "licensePath": "LICENSE"
+        }
+      ]
+    }
+  ]
+}
