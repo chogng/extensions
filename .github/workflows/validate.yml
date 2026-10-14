@@ -1,4 +1,4 @@
-name: Validate Marketplace submissions
+name: Validate Extensions submissions
 
 on:
   pull_request:

@@ -1,15 +1,15 @@
-# Marketplace
+# Extensions
 
 产品无关的、受签名保护的 capability registry。仓库负责 package 发现信息、版本化且不可覆盖的 payload、
 publisher namespace、精确撤销和 TUF 发行；任何产品都可以选择消费，也可以完全不使用它。
 
-本仓库是远端 Marketplace，不是本地安装器。它通过 GitHub Pages/HTTPS 发布 TUF metadata、签名 catalog、
+本仓库是远端 Extensions 资源仓库，不是本地安装器。它通过 GitHub Pages/HTTPS 发布 TUF metadata、签名 catalog、
 revocations 和 package targets。每个消费产品在自己的进程内实现 Marketplace Manager，负责下载后的
 校验落盘、安装、更新、卸载、lease 与 capability handoff；本仓库不提供 Manager 进程、JSONL 服务、
 安装数据库或产品专属 adapter。远端消费契约见
 [`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)。
 
-在线目录：[chogng.github.io/marketplace](https://chogng.github.io/marketplace/)，[Schema 2 投稿指南](https://chogng.github.io/marketplace/contributeschema/)。
+在线目录：[chogng.github.io/extensions](https://chogng.github.io/extensions/)，[Schema 2 投稿指南](https://chogng.github.io/extensions/contributeschema/)。
 
 ## 快速开始
 
@@ -62,7 +62,7 @@ cargo run --locked -p marketplace-tool -- \
 ## Source layout
 
 ```text
-marketplace/
+extensions/
 ├── catalog/plugins/<package>/<version>.json                     # Plugin 发现信息
 ├── catalog/skills/<package>/<version>.json                      # Skill 发现信息
 ├── catalog/mcp/<package>/<version>.json                         # MCP 发现信息

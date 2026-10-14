@@ -61,6 +61,9 @@
     },
     "marketplace/yaml@1.0.0": {
       "showDownloadCount": true
+    },
+    "marketplace/ash-language-fr@0.1.0": {
+      "showDownloadCount": false
     }
   }
 }

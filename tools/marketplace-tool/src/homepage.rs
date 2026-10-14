@@ -533,7 +533,7 @@ mod tests {
         assert!(page.contains("href=\"#layout\""));
         assert!(page.contains("id=\"permissions\""));
         assert!(page.contains("cargo run --locked -p marketplace-tool -- validate ."));
-        assert!(page.contains("github.com/chogng/marketplace/compare"));
+        assert!(page.contains("github.com/chogng/extensions/compare"));
         assert!(!page.contains("信任元数据"));
     }
 

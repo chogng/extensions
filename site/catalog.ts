@@ -178,10 +178,10 @@ const bootstrap = async (): Promise<void> => {
   const packageModalLicense = document.querySelector('#package-modal-license');
   const packageModalCapabilities = document.querySelector('#package-modal-capabilities');
   const packageModalDownload = document.querySelector('#package-modal-download');
-  const resetWorkflow = 'https://github.com/chogng/marketplace/actions/workflows/publish.yml';
+  const resetWorkflow = 'https://github.com/chogng/extensions/actions/workflows/publish.yml';
   const translations = {
     en: {
-      title: 'Marketplace — signed packages for compatible hosts',
+      title: 'Extensions — signed packages for compatible hosts',
       primaryNavigation: 'Primary navigation',
       catalogNavigation: 'Catalog',
       contributeGuide: 'Contribute',
@@ -200,7 +200,7 @@ const bootstrap = async (): Promise<void> => {
       'source-official': 'Official',
       'source-thirdParty': 'Third party',
       filterType: 'Filter by package type',
-      marketplacePackages: 'Marketplace packages',
+      marketplacePackages: 'Extensions packages',
       emptyState: 'No packages match those filters. Try a broader search.',
       footerCopy: 'Published with independently verifiable TUF metadata. Published versions cannot be overwritten.',
       languageLabel: 'Language',
@@ -234,7 +234,7 @@ const bootstrap = async (): Promise<void> => {
       closeModalAria: 'Close details'
     },
     zh: {
-      title: 'Marketplace — 经过签名验证的软件包目录',
+      title: 'Extensions — 经过签名验证的软件包目录',
       primaryNavigation: '主导航',
       catalogNavigation: '目录',
       contributeGuide: '投稿指南',
@@ -253,7 +253,7 @@ const bootstrap = async (): Promise<void> => {
       'source-official': '官方',
       'source-thirdParty': '第三方',
       filterType: '按软件包类型筛选',
-      marketplacePackages: 'Marketplace 软件包',
+      marketplacePackages: 'Extensions 软件包',
       emptyState: '没有符合当前条件的软件包，请尝试更宽泛的搜索。',
       footerCopy: '使用可独立验证的 TUF 元数据发布；已发布版本不可被其他内容覆盖。',
       languageLabel: '语言',
@@ -541,7 +541,7 @@ const bootstrap = async (): Promise<void> => {
 
   const hydrateDownloads = async () => {
     try {
-      const response = await fetch('https://api.github.com/repos/chogng/marketplace/releases?per_page=100', {
+      const response = await fetch('https://api.github.com/repos/chogng/extensions/releases?per_page=100', {
         headers: { Accept: 'application/vnd.github+json' }
       });
       if (!response.ok) return;
@@ -622,10 +622,10 @@ const bootstrap = async (): Promise<void> => {
 };
 
 void bootstrap().catch((error: unknown) => {
-  console.error('Marketplace catalog failed to load', error);
+  console.error('Extensions catalog failed to load', error);
   const empty = document.querySelector<HTMLElement>('#empty-state');
   if (empty) {
-    empty.textContent = 'The Marketplace catalog could not be loaded.';
+    empty.textContent = 'The Extensions catalog could not be loaded.';
     empty.classList.add('is-visible');
   }
 });

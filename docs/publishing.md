@@ -8,12 +8,14 @@
 | Skill discovery | `catalog/skills/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
 | MCP discovery | `catalog/mcp/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
 | Language discovery | `catalog/languages/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Localization discovery | `catalog/localizations/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
 | Theme discovery | `catalog/themes/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
 | Language index | `language` `languages[]` declarations | signed `targets/marketplace/languages/index.json` |
 | Plugin payload | `src/plugins/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | Skill payload | `src/skills/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | MCP payload | `src/mcp/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | Language payload | `src/languages/<name>/<version>/` | `targets/packages/.../<version>.zip` |
+| Localization payload | `src/localizations/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | Theme payload | `src/themes/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | Revocations | `revocations/revocations.json` | `targets/marketplace/revocations.json` |
 | Publisher policy | `policy/allowed-publishers.txt` | `publishers/<publisher>` delegations |
@@ -95,7 +97,7 @@ Pages ZIP when the GitHub API is unavailable.
 `site/catalog-display.json` is mutable presentation policy, separate from signed package identity. Every exact
 package card has an independent `showDownloadCount` switch and may expose a credential-free `externalUrl` for
 an upstream project; external links must use HTTPS and affect only generated HTML. To reset one
-GitHub counter, manually run `Publish Marketplace` with the `reset_download_count` input set to an exact reference
+GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input set to an exact reference
 such as `marketplace/github@1.0.0`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.
 

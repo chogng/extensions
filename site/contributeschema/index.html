@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Marketplace Schema 2 package contribution guide.">
+  <meta name="description" content="Extensions Schema 2 package contribution guide.">
   <meta name="color-scheme" content="light dark">
-  <title>Schema 2 投稿指南 — Marketplace</title>
+  <title>Schema 2 投稿指南 — Extensions</title>
   <script>
     (() => {
       try {
@@ -490,21 +490,21 @@
 <body>
   <header class="shell">
     <nav class="site-nav" aria-label="主导航">
-      <a class="wordmark" href="../" aria-label="Marketplace 首页"><span class="mark" aria-hidden="true"></span>Marketplace</a>
+      <a class="wordmark" href="../" aria-label="Extensions 首页"><span class="mark" aria-hidden="true"></span>Extensions</a>
       <div class="nav-links">
         <a href="../#catalog">目录</a>
         <a class="is-current" href="./" aria-current="page">投稿指南</a>
-        <a href="https://github.com/chogng/marketplace">GitHub ↗</a>
+        <a href="https://github.com/chogng/extensions">GitHub ↗</a>
       </div>
     </nav>
     <div class="hero">
       <div>
         <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>P1 · CONTRIBUTION GUIDE</p>
-        <h1>把能力提交进 Marketplace。</h1>
+        <h1>把能力提交进 Extensions。</h1>
         <p class="hero-copy">从 Schema 2 模板开始，完成目录、权限和验证，再用一个可复核的 PR 进入审查。下面的导航会带你直接跳到每个投稿环节。</p>
       </div>
       <div class="hero-actions">
-        <a class="primary-action" href="https://github.com/chogng/marketplace/compare" target="_blank" rel="noopener noreferrer">打开 PR 入口 ↗</a>
+        <a class="primary-action" href="https://github.com/chogng/extensions/compare" target="_blank" rel="noopener noreferrer">打开 PR 入口 ↗</a>
         <a class="secondary-action" href="../#catalog">返回软件包目录</a>
       </div>
     </div>
@@ -526,11 +526,11 @@
         <p>新 package 使用 <strong>schemaVersion: 2</strong>。选择一个 family 模板，保留中性的起始结构，再替换 identity、说明和 capability。不要为新 package 添加 consumer-specific metadata。</p>
       </div>
       <div class="template-grid">
-        <article class="template-card"><h3>Plugin</h3><p>完整产品集成，至少包含 Connector 或 MCP。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skill/SKILL.md。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>MCP</h3><p>一个 MCP capability，可用 stdio 或 HTTP transport。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/mcp" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Theme</h3><p>可移植的静态主题，暴露 theme/ asset。</p><a href="https://github.com/chogng/marketplace/tree/main/templates/theme" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Plugin</h3><p>完整产品集成，至少包含 Connector 或 MCP。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skill/SKILL.md。</p><a href="https://github.com/chogng/extensions/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>MCP</h3><p>一个 MCP capability，可用 stdio 或 HTTP transport。</p><a href="https://github.com/chogng/extensions/tree/main/templates/mcp" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/extensions/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Theme</h3><p>可移植的静态主题，暴露 theme/ asset。</p><a href="https://github.com/chogng/extensions/tree/main/templates/theme" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
       </div>
       <div class="code-panel">
         <div class="code-label">最小 Schema 2 catalog 示例</div>
@@ -560,7 +560,7 @@
         <div class="info-card">
           <h3>对应关系</h3>
           <p>把模板中的 <code>package/</code> 和 <code>catalog.json</code> 分别放到对应 family 的 source root 与 catalog root。</p>
-          <p><a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
+          <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
         </div>
         <div class="code-panel">
           <div class="code-label">repository layout</div>
@@ -593,14 +593,14 @@ catalog/skills/example-workflow/0.1.0.json</code></pre>
       <div class="section-heading">
         <p class="section-number">04 / VERIFY</p>
         <h2>在提交前跑完同一组命令。</h2>
-        <p>维护者和外部投稿都应先完成格式、测试、Clippy 与 Marketplace validator。外部投稿再检查 release history，确保没有覆盖已发布版本。</p>
+        <p>维护者和外部投稿都应先完成格式、测试、Clippy 与 Extensions validator。外部投稿再检查 release history，确保没有覆盖已发布版本。</p>
       </div>
       <div class="verify-grid">
         <ul class="check-list">
           <li>格式检查通过：cargo fmt</li>
           <li>workspace tests 全部通过</li>
           <li>Clippy 以 warnings-as-errors 运行</li>
-          <li>Marketplace schema 与 payload 校验通过</li>
+          <li>Extensions schema 与 payload 校验通过</li>
           <li>外部投稿检查 origin/main 的 release history</li>
         </ul>
         <div class="code-panel">
@@ -627,11 +627,11 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pr
           <h3>准备好后，打开 GitHub Compare</h3>
           <p>PR 描述请列出 capabilities、任何 executable 或 network side effect、consumer adapters、验证结果，以及版本不可变性声明。推荐标题：<code>package(example/code-review): publish 1.0.0</code></p>
           <div class="pr-links">
-            <a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">查看投稿规范 ↗</a>
-            <a class="inline-link" href="https://github.com/chogng/marketplace/blob/main/policy/permissions.md" target="_blank" rel="noopener noreferrer">查看权限政策 ↗</a>
+            <a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">查看投稿规范 ↗</a>
+            <a class="inline-link" href="https://github.com/chogng/extensions/blob/main/policy/permissions.md" target="_blank" rel="noopener noreferrer">查看权限政策 ↗</a>
           </div>
         </div>
-        <a class="primary-action" href="https://github.com/chogng/marketplace/compare" target="_blank" rel="noopener noreferrer">创建 PR ↗</a>
+        <a class="primary-action" href="https://github.com/chogng/extensions/compare" target="_blank" rel="noopener noreferrer">创建 PR ↗</a>
       </div>
     </section>
   </main>
@@ -654,8 +654,8 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pr
         </span>
       </div>
       <div class="footer-links">
-        <a href="../">Marketplace 目录</a>
-        <a href="https://github.com/chogng/marketplace/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md ↗</a>
+        <a href="../">Extensions 目录</a>
+        <a href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">CONTRIBUTING.md ↗</a>
       </div>
     </div>
   </footer>
