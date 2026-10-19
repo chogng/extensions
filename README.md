@@ -14,7 +14,7 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 ## 快速开始
 
 1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language`、
-   `templates/theme` 或 `templates/localization` 选择匹配的模板。
+   `templates/editor`、`templates/theme` 或 `templates/localization` 选择匹配的模板。
 2. 将 `package/` 和 `catalog.json` 放入对应的 source root 与 catalog root：
 
    ```text
@@ -22,6 +22,7 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
    src/skills/<package>/<version>/         catalog/skills/<package>/<version>.json
    src/mcp/<package>/<version>/            catalog/mcp/<package>/<version>.json
    src/languages/<package>/<version>/      catalog/languages/<package>/<version>.json
+   src/editors/<package>/<version>/        catalog/editors/<package>/<version>.json
    src/themes/<package>/<version>/         catalog/themes/<package>/<version>.json
    src/localizations/<package>/<version>/  catalog/localizations/<package>/<version>.json
    ```
@@ -67,6 +68,7 @@ extensions/
 ├── catalog/skills/<package>/<version>.json                      # Skill 发现信息
 ├── catalog/mcp/<package>/<version>.json                         # MCP 发现信息
 ├── catalog/languages/<package>/<version>.json                   # Language 发现信息
+├── catalog/editors/<package>/<version>.json                     # Editor 发现信息
 ├── catalog/themes/<package>/<version>.json                      # Theme 发现信息
 ├── catalog/localizations/<package>/<version>.json                # Localization 发现信息
 ├── src/
@@ -74,6 +76,7 @@ extensions/
 │   ├── skills/<package>/<version>/                              # Skill payload
 │   ├── mcp/<package>/<version>/                                 # MCP payload
 │   ├── languages/<package>/<version>/                           # Language payload
+│   ├── editors/<package>/<version>/                             # Editor payload
 │   ├── themes/<package>/<version>/                              # Theme payload
 │   └── localizations/<package>/<version>/                        # Localization payload
 ├── templates/                                    # 无 consumer 依赖的起始模板
@@ -121,7 +124,7 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 
 | 能力 | 状态 |
 | --- | --- |
-| Plugin、Skill、MCP、Language、Theme、Localization 独立 packaging | ✅ |
+| Plugin、Skill、MCP、Language、Editor、Theme、Localization 独立 packaging | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
 | schema 2 package 禁止 consumer-specific metadata | ✅ |

@@ -9,6 +9,7 @@ metadata. Choose the package family before authoring:
 | Skill | `src/skills/` | One independently installable workflow |
 | MCP | `src/mcp/` | One local or remote MCP integration |
 | Language | `src/languages/` | Grammar, snippets, metadata, and optional LSP |
+| Editor | `src/editors/` | Standard editor extension directory and optional executable runtimes |
 | Theme | `src/themes/` | Static color theme assets |
 | Localization | `src/localizations/` | Static locale catalogs for a consuming product's UI |
 
@@ -79,6 +80,19 @@ capability by ID; the capability declares whether consumers execute it directly 
 runtime. `runtime: "direct"` means it executes the package path itself. Language server entrypoints
 use LSP over stdio with no required arguments. Schema 1 `lsp` flags remain valid only for existing
 published packages; new packages use the explicit schema 2 mapping.
+
+Editor catalogs use `"packageType": "editor"` with `schemaVersion: 2`. They expose exactly one
+`asset` capability at `editor/` and may declare executable capabilities with explicit runtimes.
+The directory contains the extension's public `editor/package.json` JSON object and its resources.
+Start from `templates/editor/`.
+
+This public extension manifest is the Editor family's native asset format. Its extension fields
+and packaged runtime declarations remain opaque to the registry: validation, deterministic ZIP
+creation, hashing, and signing preserve the original bytes. The consuming product owns API
+compatibility, interpretation, permission grants, loading, and activation. This format does not
+introduce a catalog consumer adapter; catalog `consumers` and `.marketplace/consumers/` remain
+forbidden in new schema 2 packages. Registry code must not interpret product-specific fields or
+sidecars in the editor assets.
 
 Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.

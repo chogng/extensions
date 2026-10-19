@@ -312,6 +312,7 @@ fn strip_type_suffix(display_name: &str, package_type: PackageType) -> String {
         PackageType::Skill => &[" Skill"],
         PackageType::Mcp => &[" MCP"],
         PackageType::Language => &[" Language Support", " Language"],
+        PackageType::Editor => &[" Editor"],
         PackageType::Theme => &[" Theme"],
         PackageType::Localization => &[" Localization", " Language Pack"],
     };

@@ -17,6 +17,9 @@ catalog/mcp/<package>/<version>.json
 src/languages/<package>/<version>/
 catalog/languages/<package>/<version>.json
 
+src/editors/<package>/<version>/
+catalog/editors/<package>/<version>.json
+
 src/themes/<package>/<version>/
 catalog/themes/<package>/<version>.json
 ```
@@ -30,12 +33,13 @@ manifest 中的 publisher ID 仍用于签名和撤销，但不参与目录层级
 
 通用 `catalog.json` 必须声明：
 
-- `packageType`：`plugin`、`skill`、`mcp`、`language` 或 `theme`，并匹配物理 source root；
+- `packageType`：`plugin`、`skill`、`mcp`、`language`、`editor`、`theme` 或 `localization`，并匹配物理 source root；
 - `source`：`official` 或 `thirdParty`，只标记来源，不创建对应的目录或替代 publisher；
 - 与目录一致的 `id` 和 `version`；
 - 面向用户的 `displayName`、`description` 和 `license`；
 - Plugin 至少声明一个 `connector` 或 `mcp`，并可附带 Skills；
 - Skill 和 MCP 各声明一个同类型 capability；Language 只声明 asset 和可选 executable；
+- Editor 使用 schema 2，恰好一个 `editor/` asset 和可选 executable；公开的 `editor/package.json` 及扩展自有字段由消费产品解释，registry 只原样归档，不能使用 legacy `consumers` 或 `.marketplace/consumers/`；
 - Theme 只声明 asset；只有 `language` 声明 `languages[]`；
 - 每个 capability 的 lowercase kebab-case ID 和 package-relative path。
 

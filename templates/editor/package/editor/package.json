@@ -1,0 +1,15 @@
+{
+  "name": "example-editor",
+  "publisher": "example",
+  "version": "0.1.0",
+  "engines": { "vscode": "*" },
+  "contributes": {
+    "customEditors": [
+      {
+        "viewType": "example.document",
+        "displayName": "Example Document",
+        "selector": [{ "filenamePattern": "*.example-document" }]
+      }
+    ]
+  }
+}

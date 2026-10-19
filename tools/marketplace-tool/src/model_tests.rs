@@ -3,6 +3,33 @@ use serde_json::json;
 use super::PackageManifest;
 
 #[test]
+fn schema_two_editor_family_requires_one_editor_asset_and_explicit_executable_runtimes() {
+    let value = json!({
+        "schemaVersion": 2, "packageType": "editor", "source": "thirdParty",
+        "id": "example/editor", "version": "1.0.0", "displayName": "Example Editor",
+        "description": "An editor extension.", "license": "MIT",
+        "capabilities": [
+            { "kind": "asset", "id": "editor-resources", "path": "editor" },
+            { "kind": "executable", "id": "native-runtime", "path": "bin/editor", "runtime": "direct" }
+        ]
+    });
+    let manifest: PackageManifest = serde_json::from_value(value.clone()).unwrap();
+    manifest.validate().unwrap();
+    assert_eq!(manifest.package_type.family_directory(), "editors");
+    for (pointer, replacement) in [
+        ("/schemaVersion", json!(1)),
+        ("/capabilities/0/path", json!("assets")),
+        ("/capabilities/0/kind", json!("connector")),
+        ("/capabilities/1/runtime", serde_json::Value::Null),
+    ] {
+        let mut invalid = value.clone();
+        *invalid.pointer_mut(pointer).unwrap() = replacement;
+        let invalid: PackageManifest = serde_json::from_value(invalid).unwrap();
+        assert!(invalid.validate().is_err(), "{pointer}");
+    }
+}
+
+#[test]
 fn product_independent_manifest_accepts_no_consumers() {
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 1,

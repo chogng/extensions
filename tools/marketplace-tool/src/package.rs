@@ -151,6 +151,16 @@ pub(crate) fn load_package(
 ) -> Result<PackageSnapshot, String> {
     let root = validate_root(root)?;
     let scanned = scan_and_digest(&root)?;
+    if manifest.schema_version == 2
+        && scanned.entries.keys().any(|path| {
+            path.as_str() == ".marketplace/consumers"
+                || path.as_str().starts_with(".marketplace/consumers/")
+        })
+    {
+        return Err(
+            "schema 2 packages must not include legacy .marketplace/consumers metadata".into(),
+        );
+    }
     require_entry(
         &scanned.entries,
         &PackagePath::new("README.md")?,
@@ -551,6 +561,11 @@ fn validate_package_layout(
         PackageType::Skill => validate_skill_package_layout(manifest),
         PackageType::Mcp => validate_mcp_package_layout(manifest),
         PackageType::Language => validate_language_layout(root, manifest, entries),
+        // Editor manifests are the family's public asset format, with consumer-owned opaque
+        // fields. The registry freezes these bytes without interpreting activation or runtimes.
+        PackageType::Editor => {
+            validate_asset_package_layout(root, manifest, entries, "editor", "editor")
+        }
         PackageType::Theme => validate_theme_layout(root, manifest, entries),
         PackageType::Localization => validate_localization_layout(root, manifest, entries),
     }

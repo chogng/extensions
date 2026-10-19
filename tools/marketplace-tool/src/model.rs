@@ -334,6 +334,10 @@ impl PackageManifest {
                     capability.kind,
                     CapabilityKind::Asset | CapabilityKind::Executable
                 ),
+                PackageType::Editor => matches!(
+                    capability.kind,
+                    CapabilityKind::Asset | CapabilityKind::Executable
+                ),
                 PackageType::Theme => capability.kind == CapabilityKind::Asset,
                 PackageType::Localization => capability.kind == CapabilityKind::Asset,
             };
@@ -385,6 +389,20 @@ impl PackageManifest {
             return Err(
                 "plugin packages must declare at least one connector or mcp capability".into(),
             );
+        }
+        if self.package_type == PackageType::Editor
+            && (self.schema_version != 2
+                || self
+                    .capabilities
+                    .iter()
+                    .filter(|capability| capability.kind == CapabilityKind::Asset)
+                    .count()
+                    != 1
+                || !self.capabilities.iter().any(|capability| {
+                    capability.kind == CapabilityKind::Asset && capability.path.as_str() == "editor"
+                }))
+        {
+            return Err("editor packages must use schemaVersion 2 and expose exactly one editor/ asset capability".into());
         }
         if matches!(self.package_type, PackageType::Skill | PackageType::Mcp)
             && self.capabilities.len() != 1
@@ -544,17 +562,19 @@ pub(crate) enum PackageType {
     Skill,
     Mcp,
     Language,
+    Editor,
     Theme,
     Localization,
 }
 
 impl PackageType {
-    pub(crate) fn all() -> [Self; 6] {
+    pub(crate) fn all() -> [Self; 7] {
         [
             Self::Plugin,
             Self::Skill,
             Self::Mcp,
             Self::Language,
+            Self::Editor,
             Self::Theme,
             Self::Localization,
         ]
@@ -566,6 +586,7 @@ impl PackageType {
             Self::Skill => "skills",
             Self::Mcp => "mcp",
             Self::Language => "languages",
+            Self::Editor => "editors",
             Self::Theme => "themes",
             Self::Localization => "localizations",
         }
@@ -585,6 +606,7 @@ impl fmt::Display for PackageType {
             Self::Skill => formatter.write_str("skill"),
             Self::Mcp => formatter.write_str("mcp"),
             Self::Language => formatter.write_str("language"),
+            Self::Editor => formatter.write_str("editor"),
             Self::Theme => formatter.write_str("theme"),
             Self::Localization => formatter.write_str("localization"),
         }

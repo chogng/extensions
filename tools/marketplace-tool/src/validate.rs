@@ -31,6 +31,10 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
     )?;
     validate_template(&repository_root.join("templates/theme"), PackageType::Theme)?;
     validate_template(
+        &repository_root.join("templates/editor"),
+        PackageType::Editor,
+    )?;
+    validate_template(
         &repository_root.join("templates/localization"),
         PackageType::Localization,
     )?;

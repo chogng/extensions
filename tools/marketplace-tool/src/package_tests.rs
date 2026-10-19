@@ -11,6 +11,50 @@ use super::write_deterministic_archive;
 use crate::model::PackageManifest;
 
 #[test]
+fn editor_assets_are_archived_unchanged_without_interpreting_host_owned_fields() {
+    let root = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("editor/vendor")).unwrap();
+    fs::write(root.path().join("README.md"), "Editor documentation").unwrap();
+    fs::write(root.path().join("LICENSE"), "MIT").unwrap();
+    let extension_manifest = br#"{"name":"example-editor","publisher":"example","version":"1.0.0","vendorRuntime":{"opaque":42},"contributes":{"customEditors":[{"viewType":"example.editor"}]}}"#;
+    fs::write(root.path().join("editor/package.json"), extension_manifest).unwrap();
+    fs::write(
+        root.path().join("editor/vendor/runtime.data"),
+        b"host-owned declaration",
+    )
+    .unwrap();
+    let manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2, "packageType": "editor", "source": "thirdParty", "id": "example/editor",
+        "version": "1.0.0", "displayName": "Example Editor", "description": "An editor extension.", "license": "MIT",
+        "capabilities": [{ "kind": "asset", "id": "editor-resources", "path": "editor" }]
+    })).unwrap();
+    manifest.validate().unwrap();
+    let package = load_package(root.path(), &manifest).unwrap();
+    assert!(package.consumer_metadata.is_empty());
+    let archive_root = TempDir::new().unwrap();
+    let archive_path = archive_root.path().join("editor.zip");
+    write_deterministic_archive(root.path(), &archive_path).unwrap();
+    let archive_bytes = fs::read(&archive_path).unwrap();
+    verify_archive_bytes(&archive_bytes, &package).unwrap();
+    let mut archive = ZipArchive::new(std::io::Cursor::new(archive_bytes)).unwrap();
+    let mut archived_manifest = Vec::new();
+    std::io::Read::read_to_end(
+        &mut archive.by_name("editor/package.json").unwrap(),
+        &mut archived_manifest,
+    )
+    .unwrap();
+    assert_eq!(archived_manifest, extension_manifest);
+
+    fs::create_dir_all(root.path().join(".marketplace/consumers")).unwrap();
+    fs::write(root.path().join(".marketplace/consumers/host.json"), b"{}").unwrap();
+    assert!(
+        load_package(root.path(), &manifest)
+            .unwrap_err()
+            .contains("legacy")
+    );
+}
+
+#[test]
 fn generic_package_does_not_require_consumer_metadata() {
     let root = TempDir::new().unwrap();
     fs::create_dir_all(root.path().join("skill")).unwrap();
