@@ -20,5 +20,9 @@
       "id": "localization-catalog",
       "path": "localization"
     }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
   ]
 }

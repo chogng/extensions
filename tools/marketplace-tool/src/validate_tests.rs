@@ -7,7 +7,25 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 
     let submissions = validate_repository(&root).unwrap();
 
-    assert_eq!(submissions.len(), 27);
+    assert_eq!(submissions.len(), 52);
+    let catalog: serde_json::Value = serde_json::from_slice(
+        &crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap(),
+    )
+    .unwrap();
+    let packages = catalog.as_array().unwrap();
+    assert_eq!(packages.len(), 25);
+    assert!(packages.iter().all(|package| {
+        package["uiTargets"]
+            .as_array()
+            .is_some_and(|targets| !targets.is_empty())
+    }));
+    assert_eq!(
+        packages
+            .iter()
+            .find(|package| package["id"] == "marketplace/python")
+            .unwrap()["uiTargets"],
+        serde_json::json!(["ide"])
+    );
     assert!(
         submissions
             .iter()
@@ -18,55 +36,55 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.source.to_string() == "official")
             .count(),
-        20
+        38
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.source.to_string() == "thirdParty")
             .count(),
-        7
+        14
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Plugin)
             .count(),
-        4
+        6
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Skill)
             .count(),
-        9
+        18
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Mcp)
             .count(),
-        2
+        4
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Language)
             .count(),
-        9
+        18
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Editor)
             .count(),
-        1
+        2
     );
     assert_eq!(
         submissions
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Theme)
             .count(),
-        1
+        2
     );
 }

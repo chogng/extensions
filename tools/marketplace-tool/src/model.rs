@@ -238,6 +238,14 @@ impl<'de> Deserialize<'de> for PackagePath {
     }
 }
 
+/// Product windows declared by an author, separate from runtime and operating system.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum UiTarget {
+    Ide,
+    Agents,
+}
+
 /// Product-independent catalog metadata signed by the Marketplace.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -250,6 +258,9 @@ pub(crate) struct PackageManifest {
     pub(crate) display_name: String,
     pub(crate) description: String,
     pub(crate) license: String,
+    /// Omission must preserve legacy serialized bytes and package identity.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) ui_targets: Option<Vec<UiTarget>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) upstream: Option<UpstreamReference>,
     pub(crate) capabilities: Vec<Capability>,
@@ -264,6 +275,13 @@ pub(crate) struct PackageManifest {
 
 impl PackageManifest {
     pub(crate) fn validate(&self) -> Result<(), String> {
+        if self.ui_targets.as_ref().is_some_and(|targets| {
+            targets.is_empty()
+                || targets.len() > 2
+                || (targets.len() == 2 && targets[0] == targets[1])
+        }) {
+            return Err("uiTargets must contain ide, agents, or both without duplicates".into());
+        }
         if !matches!(self.schema_version, 1 | 2) {
             return Err("catalog manifest schemaVersion must be 1 or 2".into());
         }

@@ -1,0 +1,11 @@
+{
+  "catalogName": "xai-official",
+  "catalogRepository": "https://github.com/xai-org/plugin-marketplace.git",
+  "catalogCommit": "77a16ec85ded1c3b133f686bd2e1bea36090e124",
+  "catalogPath": ".grok-plugin/marketplace.json",
+  "plugin": "cloudflare",
+  "repository": "https://github.com/cloudflare/skills.git",
+  "commit": "626547c06881a20b3322bdc2ed6e6451b33a4fb6",
+  "skillPath": "skills/workers-best-practices",
+  "licensePath": "LICENSE"
+}

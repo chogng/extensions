@@ -47,6 +47,12 @@ extraction, and reject revoked `(id, version, digest)` identities.
 The signed catalog is the search/get API. Exact package targets are the download API. GitHub Pages,
 another static host or a CDN may serve these bytes without changing the contract.
 
+The optional signed manifest field `uiTargets` contains `ide`, `agents`, or both. It declares
+intended product windows, independently of capability kind and runtime. Absence denotes an
+unclassified legacy package. Clients must preserve that absence rather than infer shared support.
+New declarations are published under a new immutable package version; old targets and manifests
+remain available with their original bytes.
+
 ## Consumer obligations
 
 A product remote client:

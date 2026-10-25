@@ -18,5 +18,9 @@
       "id": "example-workflow",
       "path": "skills/example-workflow"
     }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
   ]
 }

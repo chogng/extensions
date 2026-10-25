@@ -18,6 +18,15 @@ Each payload at `src/<family>/<package>/<version>/` has one matching catalog rec
 
 ## Family rules
 
+Every new package should explicitly declare its intended product windows in the signed catalog:
+`"uiTargets": ["ide"]`, `["agents"]`, or `["ide", "agents"]`. The last form declares shared use.
+The field is independent of package family, operating system, runtime and execution permissions;
+authors must review the actual consumer workflows. Empty arrays, duplicate entries and unknown
+values are rejected. Omission remains valid for immutable legacy versions and means “not declared”,
+not shared support. Add metadata through a new version rather than editing a published manifest.
+The generated web catalog, package details and product recommendation clients consume this same
+signed declaration. See the [audited package classifications](ui-targets-audit.md).
+
 Plugin catalogs use `"packageType": "plugin"`. A Plugin must declare a `connector` or `mcp`
 capability and may bundle Skills. A Skill-only workflow is not a Plugin.
 

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/typescript",
+  "version": "1.0.1",
+  "displayName": "TypeScript Language Support",
+  "description": "TypeScript, TSX, and JSX-tag metadata, TextMate grammars, JSDoc injections, and snippets.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "typescript",
+      "displayName": "TypeScript",
+      "aliases": [
+        "TypeScript",
+        "ts",
+        "typescript"
+      ],
+      "fileExtensions": [
+        ".ts",
+        ".cts",
+        ".mts"
+      ]
+    },
+    {
+      "id": "typescriptreact",
+      "displayName": "TypeScript JSX",
+      "aliases": [
+        "TypeScript JSX",
+        "TypeScript React",
+        "tsx"
+      ],
+      "fileExtensions": [
+        ".tsx"
+      ]
+    },
+    {
+      "id": "jsx-tags",
+      "displayName": "JSX Tags"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ],
+  "uiTargets": [
+    "ide"
+  ]
+}

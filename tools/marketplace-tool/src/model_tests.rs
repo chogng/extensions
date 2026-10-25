@@ -50,6 +50,52 @@ fn product_independent_manifest_accepts_no_consumers() {
 
     manifest.validate().unwrap();
     assert!(manifest.consumers.is_empty());
+    assert!(manifest.ui_targets.is_none());
+    assert!(
+        serde_json::to_value(&manifest)
+            .unwrap()
+            .get("uiTargets")
+            .is_none()
+    );
+}
+
+#[test]
+fn ui_targets_validate_author_declarations_without_inferring_from_package_type() {
+    let base = json!({
+        "schemaVersion": 2, "packageType": "skill", "source": "official",
+        "id": "example/review", "version": "1.0.0", "displayName": "Review",
+        "description": "Review changes.", "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    });
+    for targets in [
+        json!(["ide"]),
+        json!(["agents"]),
+        json!(["ide", "agents"]),
+        json!(["agents", "ide"]),
+    ] {
+        let mut value = base.clone();
+        value["uiTargets"] = targets.clone();
+        let manifest: PackageManifest = serde_json::from_value(value).unwrap();
+        manifest.validate().unwrap();
+        assert_eq!(
+            serde_json::to_value(manifest).unwrap()["uiTargets"],
+            targets
+        );
+    }
+    for targets in [
+        json!([]),
+        json!(["ide", "ide"]),
+        json!(["agents", "agents"]),
+        json!(["ide", "agents", "ide"]),
+        json!(["web"]),
+        json!("ide"),
+    ] {
+        let mut value = base.clone();
+        value["uiTargets"] = targets;
+        if let Ok(manifest) = serde_json::from_value::<PackageManifest>(value) {
+            assert!(manifest.validate().is_err());
+        }
+    }
 }
 
 #[test]

@@ -11,8 +11,12 @@
     {
       "id": "example",
       "displayName": "Example",
-      "aliases": ["example"],
-      "fileExtensions": [".example"]
+      "aliases": [
+        "example"
+      ],
+      "fileExtensions": [
+        ".example"
+      ]
     }
   ],
   "capabilities": [
@@ -21,5 +25,8 @@
       "id": "language-assets",
       "path": "language"
     }
+  ],
+  "uiTargets": [
+    "ide"
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "marketplace/chronicle",
+  "version": "1.0.1",
+  "displayName": "Chronicle",
+  "description": "Uses recent screen recordings and history to resolve references to the user's current work.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "chronicle",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ]
+}

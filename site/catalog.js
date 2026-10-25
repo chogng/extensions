@@ -31,6 +31,10 @@ const renderIcon = (packageData) => {
     return `<span class="package-icon${brandClass} icon-${escapeHtml(packageData.packageType)}" aria-hidden="true"><span class="icon-fallback">${escapeHtml(packageData.iconInitials)}</span>${brand}<i></i></span>`;
 };
 const renderCard = (element, packageData) => {
+    const targets = packageData.uiTargets;
+    const uiTarget = targets?.includes('ide') && targets.includes('agents') ? 'shared' : targets?.includes('ide') ? 'ide' : targets?.includes('agents') ? 'agents' : 'unknown';
+    const uiTargetId = `ui-target-${packageData.id.replace('/', '-')}-${packageData.version}`;
+    const uiTargetLabels = { ide: 'IDE', agents: 'Agent Window', shared: 'IDE and Agent Window', unknown: 'Not declared' };
     const hidden = packageData.showDownloadCount ? '' : ' hidden';
     const languageSummary = packageData.languageCount
         ? `<span data-language-count="${packageData.languageCount}">${packageData.languageCount} language${packageData.languageCount === 1 ? '' : 's'}</span>`
@@ -50,10 +54,11 @@ const renderCard = (element, packageData) => {
     element.dataset.releaseTag = packageData.releaseTag;
     element.dataset.releaseAsset = packageData.releaseAsset;
     element.innerHTML = `
-  <div class="card-main" data-open-package role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="package-modal" aria-label="View package details" data-i18n-aria="openPackage">
+  <div class="card-main" data-open-package role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="package-modal" aria-label="View package details" aria-describedby="${escapeHtml(uiTargetId)}" data-i18n-aria="openPackage">
     <div class="card-topline">
       <span class="type-badge type-${escapeHtml(packageData.packageType)}" data-i18n="type-${escapeHtml(packageData.packageType)}">${typeLabel}</span>
       ${renderSourceBadge(packageData)}
+      <span class="source-badge ui-target-badge" id="${escapeHtml(uiTargetId)}" data-i18n="window-${uiTarget}">${uiTargetLabels[uiTarget]}</span>
     </div>
     <div class="package-identity">
       ${renderIcon(packageData)}
@@ -144,6 +149,7 @@ const bootstrap = async () => {
     const packageModalClose = document.querySelector('#package-modal-close');
     const packageModalType = document.querySelector('#package-modal-type');
     const packageModalSource = document.querySelector('#package-modal-source');
+    const packageModalUiTargets = document.querySelector('#package-modal-ui-targets');
     const packageModalHeading = document.querySelector('#package-modal-heading');
     const packageModalVersion = document.querySelector('#package-modal-version');
     const packageModalDescription = document.querySelector('#package-modal-description');
@@ -170,6 +176,10 @@ const bootstrap = async () => {
             filterSource: 'Filter by package source',
             allSources: 'All sources',
             'source-official': 'Official',
+            'window-ide': 'IDE',
+            'window-agents': 'Agent Window',
+            'window-shared': 'IDE and Agent Window',
+            'window-unknown': 'Not declared',
             'source-thirdParty': 'Third party',
             filterType: 'Filter by package type',
             marketplacePackages: 'Extensions packages',
@@ -225,6 +235,10 @@ const bootstrap = async () => {
             filterSource: '按软件包来源筛选',
             allSources: '全部来源',
             'source-official': '官方',
+            'window-ide': 'IDE',
+            'window-agents': 'Agent Window',
+            'window-shared': 'IDE 和 Agent Window',
+            'window-unknown': '未声明',
             'source-thirdParty': '第三方',
             filterType: '按软件包类型筛选',
             marketplacePackages: 'Extensions 软件包',
@@ -306,6 +320,9 @@ const bootstrap = async () => {
         packageModalType.className = type.className;
         packageModalType.textContent = type.textContent;
         packageModalSource.textContent = sourceBadge.textContent;
+        const uiTargetsBadge = card.querySelector('.ui-target-badge');
+        packageModalUiTargets.textContent = uiTargetsBadge.textContent;
+        packageModalUiTargets.dataset.i18n = uiTargetsBadge.dataset.i18n;
         packageModalHeading.textContent = heading.textContent;
         packageModalVersion.textContent = version ? `v${version}` : '';
         packageModalDescription.textContent = description;

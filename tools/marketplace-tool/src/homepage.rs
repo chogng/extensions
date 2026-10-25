@@ -10,6 +10,7 @@ use url::Url;
 use crate::layout::RepositoryLayout;
 use crate::model::PackageType;
 use crate::model::Submission;
+use crate::model::UiTarget;
 
 pub(crate) const HOMEPAGE_FILE: &str = "index.html";
 pub(crate) const CONTRIBUTION_PAGE_FILE: &str = "contributeschema/index.html";
@@ -114,6 +115,8 @@ struct CatalogPackage {
     display_name: String,
     description: String,
     license: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ui_targets: Option<Vec<UiTarget>>,
     capability_count: usize,
     capability_summary: String,
     language_count: usize,
@@ -279,6 +282,7 @@ fn catalog_package(
         display_name: display_name.clone(),
         description: manifest.description.clone(),
         license: manifest.license.clone(),
+        ui_targets: manifest.ui_targets.clone(),
         capability_count: manifest.capabilities.len(),
         capability_summary,
         language_count: manifest.languages.len(),

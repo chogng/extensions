@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/css",
+  "version": "1.0.1",
+  "displayName": "CSS Language Support",
+  "description": "CSS, SCSS, and Less language metadata, snippets, and a bundled language server.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "css",
+      "displayName": "CSS",
+      "aliases": [
+        "css"
+      ],
+      "fileExtensions": [
+        ".css"
+      ],
+      "languageServer": "css-language-server"
+    },
+    {
+      "id": "less",
+      "displayName": "Less",
+      "aliases": [
+        "less"
+      ],
+      "fileExtensions": [
+        ".less"
+      ],
+      "languageServer": "css-language-server"
+    },
+    {
+      "id": "scss",
+      "displayName": "SCSS",
+      "aliases": [
+        "scss"
+      ],
+      "fileExtensions": [
+        ".scss"
+      ],
+      "languageServer": "css-language-server"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    },
+    {
+      "kind": "executable",
+      "id": "css-language-server",
+      "path": "server/css-language-server",
+      "runtime": "node"
+    }
+  ],
+  "uiTargets": [
+    "ide"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/go",
+  "version": "1.0.1",
+  "displayName": "Go Language Support",
+  "description": "Go language metadata, configuration, and TextMate grammar.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "go",
+      "displayName": "Go",
+      "aliases": [
+        "Go"
+      ],
+      "fileExtensions": [
+        ".go"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ],
+  "uiTargets": [
+    "ide"
+  ]
+}

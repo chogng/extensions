@@ -276,6 +276,7 @@ fn prepare_import(
             .unwrap_or_else(|| humanize(&package_name)),
         description: response.server.description,
         license: "MIT".into(),
+        ui_targets: None,
         upstream: Some(UpstreamReference {
             registry: UpstreamRegistry::OfficialMcp,
             name: response.server.name.clone(),

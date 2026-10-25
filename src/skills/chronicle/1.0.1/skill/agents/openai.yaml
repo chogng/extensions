@@ -1,0 +1,4 @@
+interface:
+  display_name: "Chronicle"
+  short_description: "View recent screen activity and history"
+  default_prompt: "Use $chronicle to inspect recent screen context and resolve what I am referring to."

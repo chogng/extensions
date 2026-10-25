@@ -38,6 +38,7 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
         "displayName": "Review",
         "description": "Reviews changes.",
         "license": "MIT",
+        "uiTargets": ["ide", "agents"],
         "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}],
         "consumers": {"some-host": {"metadataPath": ".marketplace/consumers/some-host.json"}}
     }))
@@ -72,6 +73,10 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
     assert_eq!(identity["id"], "example/review");
     assert!(identity.get("manifest").is_none());
     assert_eq!(catalog["manifest"]["displayName"], "Review");
+    assert_eq!(
+        catalog["manifest"]["uiTargets"],
+        serde_json::json!(["ide", "agents"])
+    );
     assert_eq!(catalog["consumerMetadata"]["some-host"]["arbitrary"], true);
     assert_eq!(catalog["packageFileCount"], 4);
     assert_eq!(catalog["packageSizeBytes"], 512);

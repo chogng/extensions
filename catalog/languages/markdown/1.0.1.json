@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/markdown",
+  "version": "1.0.1",
+  "displayName": "Markdown Language Support",
+  "description": "Markdown language metadata, TextMate grammar, embedded code-block mappings, and snippets.",
+  "license": "MIT",
+  "languages": [
+    {
+      "id": "markdown",
+      "displayName": "Markdown",
+      "aliases": [
+        "Markdown",
+        "markdown"
+      ],
+      "fileExtensions": [
+        ".md",
+        ".mkd",
+        ".mkdn",
+        ".mdwn",
+        ".mdown",
+        ".markdown",
+        ".markdn",
+        ".mdtxt",
+        ".mdtext",
+        ".litcoffee",
+        ".ron",
+        ".ronn",
+        ".workbook"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ],
+  "uiTargets": [
+    "ide"
+  ]
+}

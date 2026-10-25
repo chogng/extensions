@@ -1,0 +1,11 @@
+{
+  "catalogName": "claude-plugins-official",
+  "catalogRepository": "https://github.com/anthropics/claude-plugins-official.git",
+  "catalogCommit": "d182ca456ca09d31d139f7d3818d1d333b103cce",
+  "catalogPath": ".claude-plugin/marketplace.json",
+  "plugin": "frontend-design",
+  "repository": "https://github.com/anthropics/claude-plugins-official.git",
+  "commit": "d182ca456ca09d31d139f7d3818d1d333b103cce",
+  "skillPath": "plugins/frontend-design/skills/frontend-design",
+  "licensePath": "plugins/frontend-design/skills/frontend-design/LICENSE.txt"
+}

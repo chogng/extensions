@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "packageType": "theme",
+  "source": "official",
+  "id": "marketplace/aurora-theme",
+  "version": "1.0.1",
+  "displayName": "Aurora Theme",
+  "description": "A focused portable dark color theme.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "theme-assets",
+      "path": "theme"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ]
+}

@@ -13,5 +13,9 @@
       "id": "theme-assets",
       "path": "theme"
     }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
   ]
 }
