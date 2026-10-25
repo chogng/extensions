@@ -77,7 +77,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESET_DOWNLOAD_COUNT: ${{ inputs.reset_download_count }}
         run: |
-          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/themes catalog/localizations; do
+          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/editors catalog/themes catalog/localizations; do
             [[ -d "$catalog_root" ]] || continue
             find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
               while IFS= read -r -d '' catalog_path; do
@@ -157,7 +157,7 @@ jobs:
           done < policy/allowed-publishers.txt
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/revocations.json" >/dev/null
           curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/languages/index.json" >/dev/null
-          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/themes catalog/localizations; do
+          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/editors catalog/themes catalog/localizations; do
             [[ -d "$catalog_root" ]] || continue
             find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
               while IFS= read -r -d '' catalog_path; do

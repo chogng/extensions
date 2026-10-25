@@ -312,3 +312,30 @@ fn plugin_rejects_a_skill_without_an_integration() {
     let error = manifest.validate().unwrap_err();
     assert!(error.contains("connector or mcp"));
 }
+
+#[test]
+fn publication_and_deployment_cover_every_package_family() {
+    let workflow = include_str!("../../../.github/workflows/publish.yml");
+    let loops: Vec<_> = workflow
+        .lines()
+        .filter_map(|line| {
+            line.trim()
+                .strip_prefix("for catalog_root in ")?
+                .strip_suffix("; do")
+        })
+        .collect();
+    assert_eq!(
+        loops.len(),
+        2,
+        "release mirrors and deployed targets must both be checked"
+    );
+    let expected: std::collections::BTreeSet<_> = super::PackageType::all()
+        .into_iter()
+        .map(|kind| format!("catalog/{}", kind.family_directory()))
+        .collect();
+    for roots in loops {
+        let actual: std::collections::BTreeSet<_> =
+            roots.split_whitespace().map(str::to_owned).collect();
+        assert_eq!(actual, expected);
+    }
+}
