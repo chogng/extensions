@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-java",
+  "version": "1.0.0",
+  "displayName": "Java Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Java Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "java",
+      "displayName": "Java",
+      "aliases": [
+        "Java",
+        "java"
+      ],
+      "fileExtensions": [
+        ".java",
+        ".jav"
+      ]
+    }
+  ]
+}

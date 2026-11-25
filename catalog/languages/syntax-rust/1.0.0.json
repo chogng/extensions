@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-rust",
+  "version": "1.0.0",
+  "displayName": "Rust Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Rust.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "rust",
+      "displayName": "Rust",
+      "aliases": [
+        "Rust",
+        "rust"
+      ],
+      "fileExtensions": [
+        ".rs"
+      ]
+    }
+  ]
+}

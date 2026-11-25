@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-html",
+  "version": "1.0.0",
+  "displayName": "HTML Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for HTML.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "html",
+      "displayName": "HTML",
+      "aliases": [
+        "HTML",
+        "htm",
+        "html",
+        "xhtml"
+      ],
+      "fileExtensions": [
+        ".html",
+        ".htm",
+        ".shtml",
+        ".xhtml",
+        ".xht",
+        ".mdoc",
+        ".jsp",
+        ".asp",
+        ".aspx",
+        ".jshtm",
+        ".volt",
+        ".ejs",
+        ".rhtml"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-json",
+  "version": "1.0.0",
+  "displayName": "JSON Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for JSON.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "json",
+      "displayName": "JSON",
+      "aliases": [
+        "JSON",
+        "json"
+      ],
+      "fileExtensions": [
+        ".json"
+      ]
+    },
+    {
+      "id": "jsonc",
+      "displayName": "JSON with Comments",
+      "aliases": [
+        "JSON with Comments"
+      ],
+      "fileExtensions": [
+        ".jsonc",
+        ".ash-workspace",
+        ".code-workspace",
+        ".eslintrc",
+        ".eslintrc.json",
+        ".jsfmtrc",
+        ".jshintrc",
+        ".swcrc",
+        ".hintrc",
+        ".babelrc"
+      ]
+    },
+    {
+      "id": "jsonl",
+      "displayName": "JSON Lines",
+      "aliases": [
+        "%jsonl.alias%",
+        "jsonl"
+      ],
+      "fileExtensions": [
+        ".jsonl",
+        ".ndjson"
+      ]
+    },
+    {
+      "id": "snippets",
+      "displayName": "Code Snippets",
+      "aliases": [
+        "%snippets.alias%",
+        "snippets"
+      ],
+      "fileExtensions": [
+        ".code-snippets"
+      ]
+    }
+  ]
+}

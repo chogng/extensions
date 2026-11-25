@@ -7,19 +7,23 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 
     let submissions = validate_repository(&root).unwrap();
 
-    assert_eq!(submissions.len(), 53);
+    assert_eq!(submissions.len(), 91);
     let catalog: serde_json::Value = serde_json::from_slice(
         &crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap(),
     )
     .unwrap();
     let packages = catalog.as_array().unwrap();
-    assert_eq!(packages.len(), 26);
+    assert_eq!(packages.len(), 64);
     assert!(packages.iter().all(|package| {
         package["uiTargets"]
             .as_array()
             .is_some_and(|targets| !targets.is_empty())
     }));
-    for id in ["marketplace/python", "marketplace/zig"] {
+    for id in [
+        "marketplace/python",
+        "marketplace/zig",
+        "marketplace/syntax-markdown-basics",
+    ] {
         assert_eq!(
             packages.iter().find(|package| package["id"] == id).unwrap()["uiTargets"],
             serde_json::json!(["ide"])
@@ -35,7 +39,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.source.to_string() == "official")
             .count(),
-        39
+        77
     );
     assert_eq!(
         submissions
@@ -70,7 +74,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Language)
             .count(),
-        19
+        57
     );
     assert_eq!(
         submissions

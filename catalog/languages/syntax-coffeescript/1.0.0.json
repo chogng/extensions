@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-coffeescript",
+  "version": "1.0.0",
+  "displayName": "CoffeeScript Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for CoffeeScript Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "coffeescript",
+      "displayName": "CoffeeScript",
+      "aliases": [
+        "CoffeeScript",
+        "coffeescript",
+        "coffee"
+      ],
+      "fileExtensions": [
+        ".coffee",
+        ".cson",
+        ".iced"
+      ]
+    }
+  ]
+}

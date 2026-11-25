@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-julia",
+  "version": "1.0.0",
+  "displayName": "Julia Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Julia Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "julia",
+      "displayName": "Julia",
+      "aliases": [
+        "Julia",
+        "julia"
+      ],
+      "fileExtensions": [
+        ".jl"
+      ]
+    }
+  ]
+}

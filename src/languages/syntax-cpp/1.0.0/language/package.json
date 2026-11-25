@@ -1,0 +1,76 @@
+{
+  "name": "syntax-cpp",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "c",
+        "aliases": [
+          "C",
+          "c"
+        ],
+        "extensions": [
+          ".c",
+          ".i"
+        ]
+      },
+      {
+        "id": "cpp",
+        "aliases": [
+          "C++",
+          "Cpp",
+          "cpp"
+        ],
+        "extensions": [
+          ".cpp",
+          ".cppm",
+          ".cc",
+          ".ccm",
+          ".cxx",
+          ".cxxm",
+          ".c++",
+          ".c++m",
+          ".hpp",
+          ".hh",
+          ".hxx",
+          ".h++",
+          ".h",
+          ".ii",
+          ".ino",
+          ".inl",
+          ".ipp",
+          ".ixx",
+          ".mpp",
+          ".mxx",
+          ".tpp",
+          ".txx",
+          ".hpp.in",
+          ".h.in"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "c",
+        "wasm": "grammars/c.wasm.gz",
+        "highlights": "queries/c.highlights.scm",
+        "tags": "queries/c.tags.scm",
+        "folds": "queries/c.folds.scm"
+      },
+      {
+        "language": "cpp",
+        "wasm": "grammars/cpp.wasm.gz",
+        "highlights": "queries/cpp.highlights.scm",
+        "tags": "queries/cpp.tags.scm",
+        "folds": "queries/cpp.folds.scm"
+      }
+    ]
+  }
+}

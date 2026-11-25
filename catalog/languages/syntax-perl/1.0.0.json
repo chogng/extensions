@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-perl",
+  "version": "1.0.0",
+  "displayName": "Perl Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Perl Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "perl",
+      "displayName": "Perl",
+      "aliases": [
+        "Perl",
+        "perl"
+      ],
+      "fileExtensions": [
+        ".pl",
+        ".pm",
+        ".pod",
+        ".t",
+        ".psgi"
+      ]
+    }
+  ]
+}

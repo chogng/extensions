@@ -1,0 +1,37 @@
+{
+  "name": "syntax-r",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "r",
+        "aliases": [
+          "R",
+          "r"
+        ],
+        "extensions": [
+          ".r",
+          ".rhistory",
+          ".rprofile",
+          ".rt"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "r",
+        "wasm": "grammars/r.wasm.gz",
+        "highlights": "queries/r.highlights.scm",
+        "tags": "queries/r.tags.scm",
+        "folds": "queries/r.folds.scm"
+      }
+    ]
+  }
+}

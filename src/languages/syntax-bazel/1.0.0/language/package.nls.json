@@ -1,0 +1,4 @@
+{
+  "displayName": "Bazel Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Bazel."
+}

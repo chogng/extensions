@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-cpp",
+  "version": "1.0.0",
+  "displayName": "C/C++ Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for C/C++ Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "c",
+      "displayName": "C",
+      "aliases": [
+        "C",
+        "c"
+      ],
+      "fileExtensions": [
+        ".c",
+        ".i"
+      ]
+    },
+    {
+      "id": "cpp",
+      "displayName": "C++",
+      "aliases": [
+        "C++",
+        "Cpp",
+        "cpp"
+      ],
+      "fileExtensions": [
+        ".cpp",
+        ".cppm",
+        ".cc",
+        ".ccm",
+        ".cxx",
+        ".cxxm",
+        ".c++",
+        ".c++m",
+        ".hpp",
+        ".hh",
+        ".hxx",
+        ".h++",
+        ".h",
+        ".ii",
+        ".ino",
+        ".inl",
+        ".ipp",
+        ".ixx",
+        ".mpp",
+        ".mxx",
+        ".tpp",
+        ".txx",
+        ".hpp.in",
+        ".h.in"
+      ]
+    }
+  ]
+}

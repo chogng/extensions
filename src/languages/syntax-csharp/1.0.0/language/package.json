@@ -1,0 +1,36 @@
+{
+  "name": "syntax-csharp",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "csharp",
+        "aliases": [
+          "C#",
+          "csharp"
+        ],
+        "extensions": [
+          ".cs",
+          ".csx",
+          ".cake"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "csharp",
+        "wasm": "grammars/csharp.wasm.gz",
+        "highlights": "queries/csharp.highlights.scm",
+        "tags": "queries/csharp.tags.scm",
+        "folds": "queries/csharp.folds.scm"
+      }
+    ]
+  }
+}

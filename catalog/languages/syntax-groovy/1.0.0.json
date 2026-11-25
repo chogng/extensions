@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-groovy",
+  "version": "1.0.0",
+  "displayName": "Groovy Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Groovy Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "groovy",
+      "displayName": "Groovy",
+      "aliases": [
+        "Groovy",
+        "groovy"
+      ],
+      "fileExtensions": [
+        ".groovy",
+        ".gvy",
+        ".gradle",
+        ".jenkinsfile",
+        ".nf"
+      ]
+    }
+  ]
+}

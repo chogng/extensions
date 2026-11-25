@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-docker",
+  "version": "1.0.0",
+  "displayName": "Dockerfile Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Dockerfile Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "dockerfile",
+      "displayName": "Docker",
+      "aliases": [
+        "Docker",
+        "Dockerfile",
+        "Containerfile"
+      ],
+      "fileExtensions": [
+        ".dockerfile",
+        ".containerfile"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "name": "syntax-julia",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "julia",
+        "aliases": [
+          "Julia",
+          "julia"
+        ],
+        "extensions": [
+          ".jl"
+        ],
+        "firstLine": "^#!\\s*/.*\\bjulia[0-9.-]*\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "julia",
+        "wasm": "grammars/julia.wasm.gz",
+        "highlights": "queries/julia.highlights.scm",
+        "tags": "queries/julia.tags.scm",
+        "folds": "queries/julia.folds.scm"
+      }
+    ]
+  }
+}

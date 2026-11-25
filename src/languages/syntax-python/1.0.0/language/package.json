@@ -1,0 +1,47 @@
+{
+  "name": "syntax-python",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "python",
+        "extensions": [
+          ".py",
+          ".rpy",
+          ".pyw",
+          ".cpy",
+          ".gyp",
+          ".gypi",
+          ".pyi",
+          ".ipy",
+          ".pyt"
+        ],
+        "aliases": [
+          "Python",
+          "py"
+        ],
+        "filenames": [
+          "SConstruct",
+          "SConscript"
+        ],
+        "firstLine": "^#!\\s*/?.*\\bpython[0-9.-]*\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "python",
+        "wasm": "grammars/python.wasm.gz",
+        "highlights": "queries/python.highlights.scm",
+        "tags": "queries/python.tags.scm",
+        "folds": "queries/python.folds.scm"
+      }
+    ]
+  }
+}

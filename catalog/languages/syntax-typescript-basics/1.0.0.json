@@ -1,0 +1,62 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-typescript-basics",
+  "version": "1.0.0",
+  "displayName": "TypeScript, TypeScript JSX, jsonc, json Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for TypeScript, TypeScript JSX, jsonc, json.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "typescript",
+      "displayName": "TypeScript",
+      "aliases": [
+        "TypeScript",
+        "ts",
+        "typescript"
+      ],
+      "fileExtensions": [
+        ".ts",
+        ".cts",
+        ".mts"
+      ]
+    },
+    {
+      "id": "typescriptreact",
+      "displayName": "TypeScript JSX",
+      "aliases": [
+        "TypeScript JSX",
+        "TypeScript React",
+        "tsx"
+      ],
+      "fileExtensions": [
+        ".tsx"
+      ]
+    },
+    {
+      "id": "jsonc",
+      "displayName": "JSON with Comments",
+      "aliases": [],
+      "fileExtensions": []
+    },
+    {
+      "id": "json",
+      "displayName": "JSON",
+      "aliases": [],
+      "fileExtensions": [
+        ".tsbuildinfo"
+      ]
+    }
+  ]
+}

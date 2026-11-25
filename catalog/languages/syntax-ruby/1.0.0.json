@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-ruby",
+  "version": "1.0.0",
+  "displayName": "Ruby Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Ruby Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "ruby",
+      "displayName": "Ruby",
+      "aliases": [
+        "Ruby",
+        "rb"
+      ],
+      "fileExtensions": [
+        ".rb",
+        ".rbx",
+        ".rjs",
+        ".gemspec",
+        ".rake",
+        ".ru",
+        ".podspec",
+        ".rbi"
+      ]
+    }
+  ]
+}

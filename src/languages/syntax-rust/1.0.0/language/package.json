@@ -1,0 +1,34 @@
+{
+  "name": "syntax-rust",
+  "publisher": "marketplace",
+  "version": "1.0.0",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "rust",
+        "extensions": [
+          ".rs"
+        ],
+        "aliases": [
+          "Rust",
+          "rust"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "rust",
+        "wasm": "grammars/rust.wasm.gz",
+        "highlights": "queries/rust.highlights.scm",
+        "tags": "queries/rust.tags.scm",
+        "folds": "queries/rust.folds.scm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-css",
+  "version": "1.0.0",
+  "displayName": "CSS, Less, SCSS Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for CSS, Less, SCSS.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "css",
+      "displayName": "CSS",
+      "aliases": [
+        "CSS",
+        "css"
+      ],
+      "fileExtensions": [
+        ".css"
+      ]
+    },
+    {
+      "id": "less",
+      "displayName": "Less",
+      "aliases": [
+        "Less",
+        "less"
+      ],
+      "fileExtensions": [
+        ".less"
+      ]
+    },
+    {
+      "id": "scss",
+      "displayName": "SCSS",
+      "aliases": [
+        "SCSS",
+        "scss"
+      ],
+      "fileExtensions": [
+        ".scss"
+      ]
+    }
+  ]
+}

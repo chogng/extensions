@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-dart",
+  "version": "1.0.0",
+  "displayName": "Dart Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Dart Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "dart",
+      "displayName": "Dart",
+      "aliases": [
+        "Dart"
+      ],
+      "fileExtensions": [
+        ".dart"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-go",
+  "version": "1.0.0",
+  "displayName": "Go Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Go Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "go",
+      "displayName": "Go",
+      "aliases": [
+        "Go"
+      ],
+      "fileExtensions": [
+        ".go"
+      ]
+    }
+  ]
+}

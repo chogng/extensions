@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/syntax-powershell",
+  "version": "1.0.0",
+  "displayName": "PowerShell Language Support Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for PowerShell Language Support.",
+  "license": "LicenseRef-Ash",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "powershell",
+      "displayName": "PowerShell",
+      "aliases": [
+        "PowerShell",
+        "powershell",
+        "ps",
+        "ps1",
+        "pwsh"
+      ],
+      "fileExtensions": [
+        ".ps1",
+        ".psm1",
+        ".psd1",
+        ".pssc",
+        ".psrc"
+      ]
+    }
+  ]
+}
