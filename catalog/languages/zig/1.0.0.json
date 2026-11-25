@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "packageType": "language",
+  "source": "official",
+  "id": "marketplace/zig",
+  "version": "1.0.0",
+  "displayName": "Zig Language Support",
+  "description": "Tree-sitter highlighting, folding, and outline for Zig files.",
+  "license": "MIT",
+  "uiTargets": [
+    "ide"
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "zig",
+      "displayName": "Zig",
+      "aliases": [
+        "Zig"
+      ],
+      "fileExtensions": [
+        ".zig"
+      ]
+    }
+  ]
+}
