@@ -7,18 +7,23 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 
     let submissions = validate_repository(&root).unwrap();
 
-    assert_eq!(submissions.len(), 91);
+    assert_eq!(submissions.len(), 92);
     let catalog: serde_json::Value = serde_json::from_slice(
         &crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap(),
     )
     .unwrap();
     let packages = catalog.as_array().unwrap();
-    assert_eq!(packages.len(), 64);
+    assert_eq!(packages.len(), 65);
     assert!(packages.iter().all(|package| {
         package["uiTargets"]
             .as_array()
             .is_some_and(|targets| !targets.is_empty())
     }));
+    let chat = packages
+        .iter()
+        .find(|package| package["id"] == "marketplace/chatgpt-web")
+        .unwrap();
+    assert_eq!(chat["uiTargets"], serde_json::json!(["agents"]));
     for id in [
         "marketplace/python",
         "marketplace/zig",
@@ -39,7 +44,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.source.to_string() == "official")
             .count(),
-        77
+        78
     );
     assert_eq!(
         submissions
@@ -53,7 +58,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .iter()
             .filter(|submission| submission.manifest.package_type == PackageType::Plugin)
             .count(),
-        6
+        7
     );
     assert_eq!(
         submissions
