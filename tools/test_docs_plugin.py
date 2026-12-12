@@ -10,7 +10,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
-CATALOG = json.loads((ROOT / "catalog/plugins/docs/1.0.0.json").read_bytes())
+CATALOG = json.loads((ROOT / "catalog/plugins/docs/0.1.0.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/docs" / CATALOG["version"]
 
 
@@ -66,6 +66,22 @@ class DocsPluginTests(unittest.TestCase):
         self.file = Path(folder.name) / "项目 周报.docx"
         self.path = str(self.file)
 
+    def test_docs_identity_and_editor_connector(self):
+        self.assertEqual(CATALOG["id"], "marketplace/docs")
+        self.assertEqual(CATALOG["version"], "0.1.0")
+        entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "connector")
+        connector = json.loads((PACKAGE / entry["path"]).read_bytes())
+        self.assertEqual(entry["id"], "local-docx")
+        self.assertEqual(connector, {
+            "schemaVersion": 1,
+            "id": entry["id"],
+            "displayName": "Local Word document",
+            "authentication": "none",
+        })
+        skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
+        self.assertEqual(skill["id"], "docs")
+        self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
+
     def test_discovery_and_read_only_ordered_body(self):
         digest = document(
             self.file,
@@ -94,6 +110,7 @@ class DocsPluginTests(unittest.TestCase):
             call(path=self.path, start=3, expected_sha256=digest),
         )
         self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
+        self.assertEqual(init["result"]["serverInfo"], {"name": "docs", "version": CATALOG["version"]})
         self.assertEqual(tools["result"]["tools"][0]["name"], "docs_read")
         self.assertEqual(first["id"], 3)
         head = content(first)

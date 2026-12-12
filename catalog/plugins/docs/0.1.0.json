@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/docs",
+  "version": "0.1.0",
+  "displayName": "Docs",
+  "description": {
+    "en": "Edit local Word documents in Chat and save changes automatically.",
+    "zh-CN": "在聊天中编辑本地 Word 文档，自动保存更改。"
+  },
+  "overview": {
+    "en": "Connect a local DOCX to review paragraphs and tables or ask for edits. Changes save to the original file. To preserve it, connect a copy. New drafts can be exported to Word.\n\nThe optional offline reader requires a host that can launch Python 3.11 or later.",
+    "zh-CN": "连接本地 DOCX 后，可以就段落和表格提问，也可以直接请 Ash 修改。更改会自动保存到原文件。如需保留原稿，请连接副本。新建草稿可以导出为 Word 文档。\n\n可选的离线只读工具需要宿主支持启动 Python 3.11 或更高版本。"
+  },
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "local-docx",
+      "path": "connectors/local-docx.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "docs",
+      "path": "mcp/docs.json"
+    },
+    {
+      "kind": "skill",
+      "id": "docs",
+      "path": "skills/docs"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

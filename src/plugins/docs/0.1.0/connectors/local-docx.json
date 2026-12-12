@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "local-docx",
+  "displayName": "Local Word document",
+  "authentication": "none"
+}

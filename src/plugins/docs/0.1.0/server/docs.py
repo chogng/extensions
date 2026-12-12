@@ -206,7 +206,7 @@ def handle(message):
         version = params.get("protocolVersion")
         result = {
             "protocolVersion": version if version in versions else versions[0],
-            "serverInfo": {"name": "docs", "version": "1.0.0"},
+            "serverInfo": {"name": "docs", "version": "0.1.0"},
             "capabilities": {"tools": {}},
         }
     elif method == "ping":

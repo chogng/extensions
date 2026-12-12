@@ -1,6 +1,26 @@
 {
   "revoked": [
     {
+      "digest": "sha256:a901953beba39eb23f003cac32f7b7a244cdced44d05fe6564e77d618413b2ba",
+      "id": "marketplace/docs",
+      "version": "1.0.0"
+    },
+    {
+      "digest": "sha256:0f44407cced0187d695482d0da9bafcc3495809fe7d4b038a10ca29b1117ebb2",
+      "id": "marketplace/docs",
+      "version": "1.0.1"
+    },
+    {
+      "digest": "sha256:108d249d32270e2c62e019a42065cfab6798b4f12612428650251cd907693b9f",
+      "id": "marketplace/docs",
+      "version": "1.0.2"
+    },
+    {
+      "digest": "sha256:108d249d32270e2c62e019a42065cfab6798b4f12612428650251cd907693b9f",
+      "id": "marketplace/docs",
+      "version": "1.0.3"
+    },
+    {
       "digest": "sha256:1205996060e75590c20153091ab6ccb1e9f6fc74b8bfda5c2952a50b01d02d36",
       "id": "marketplace/github",
       "version": "1.0.0"
