@@ -34,9 +34,9 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 详见[按插件开发与测试](CONTRIBUTING.md#4-验证)。
 
 ```bash
-cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.2
+cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.3
 cargo run --locked -p marketplace-tool -- validate-changed . origin/main
-python3 tests/run_plugin.py github 0.1.2
+python3 tests/run_plugin.py github 0.1.3
 ```
 
 官方 MCP Registry 中的条目可以先转换成固定版本、可审查的本仓库 package：

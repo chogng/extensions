@@ -1,4 +1,3 @@
-# One lowercase publisher namespace per line.
-# Current first-party packages are published by the Marketplace authority. The source field in each catalog manifest
-# separately records whether a package is official or third-party.
+# Use namespace=developer to reserve a developer name and publisher together.
+ash=Ash
 marketplace

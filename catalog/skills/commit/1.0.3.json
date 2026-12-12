@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "ash/commit",
+  "version": "1.0.3",
+  "displayName": "Commit",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Draft a commit message from staged changes.",
+    "zh-CN": "根据暂存的更改起草提交信息。"
+  },
+  "overview": {
+    "en": "Summarize the staged diff using Conventional Commits. Choose the change type and scope and describe any breaking changes.",
+    "zh-CN": "按约定式提交格式概括暂存的更改，选择变更类型和范围，说明可能影响兼容性的改动。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "commit",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

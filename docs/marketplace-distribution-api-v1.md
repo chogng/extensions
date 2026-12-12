@@ -69,6 +69,18 @@ Select the requested language or fall back to `en`. Treat both fields as plain t
 listing is absent, use the manifest description alone. Copy belongs to the exact release.
 Website options `homepage` and `showDownloadCount` stay out of the v1 wire manifest.
 
+## Developer and discovery metadata
+
+The signed target may include `marketplaceListing.developer` (plain name) and
+`marketplaceListing.updatedAt` (YYYY-MM-DD). The date is independent of the client's time zone.
+A client can verify the developer by matching the trusted source, delegated publisher and
+signed developer name against its policy. The `source` field describes content provenance. A display name alone grants no privileges.
+
+A signed target with `marketplaceUnlisted: true` remains available by package ID and version.
+Omit the package from search and browsing. The publisher applies this flag to all releases
+of an ID in [the unlisted policy](../policy/unlisted-packages.txt). It leaves the archived
+bytes and release identity unchanged. Revocations still take precedence.
+
 ## Package artwork
 
 The optional schema 2 manifest field `icon` names an SVG inside the immutable ZIP. For each

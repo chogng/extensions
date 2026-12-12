@@ -12,7 +12,6 @@ use url::Url;
 use crate::homepage::CATALOG_DATA_FILE;
 use crate::homepage::STATIC_FILES;
 use crate::homepage::catalog_data_bytes;
-use crate::metadata::package_metadata;
 use crate::model::Submission;
 use crate::package::verify_archive_bytes;
 use crate::signing::runtime;
@@ -129,7 +128,7 @@ async fn verify_submission(
         .as_ref()
         .and_then(|targets| targets.signed.targets.get(&target_name))
         .ok_or_else(|| format!("signed package target '{}' is missing", target_name.raw()))?;
-    if target.custom != package_metadata(manifest, &submission.snapshot) {
+    if target.custom != submission.signed_metadata() {
         return Err(format!(
             "signed catalog metadata for {}@{} does not match source",
             manifest.id, manifest.version

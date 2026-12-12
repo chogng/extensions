@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "ash/chronicle",
+  "version": "1.0.3",
+  "displayName": "Chronicle",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Find recent work in screen history.",
+    "zh-CN": "从屏幕记录中查找最近的工作。"
+  },
+  "overview": {
+    "en": "Ask what you were working on or find something you saw earlier. This skill requires a host with Chronicle recording and memory support.",
+    "zh-CN": "可以回顾之前的工作，或查找屏幕上见过的内容。宿主需要支持 Chronicle 录制和记忆功能。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "chronicle",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

@@ -33,7 +33,7 @@ function convert(value) {
 
 test('the declared command provides a local app-only MCP archive reader and consumes exported JSON', () => {
   const manifest = JSON.parse(readFileSync(new URL(`../../../catalog/plugins/chatgpt-web/${version}.json`, import.meta.url)));
-  assert.equal(manifest.id, 'marketplace/chatgpt-web');
+  assert.equal(manifest.id, version === '1.1.0' ? 'marketplace/chatgpt-web' : 'ash/chatgpt-web');
   assert.equal(manifest.version, version);
   assert.deepEqual(manifest.uiTargets, ['agents']);
   assert.deepEqual(manifest.capabilities.map(c => [c.kind, c.id]), [['mcp', 'chat-archive'], ['mcp', 'chat-session']]);

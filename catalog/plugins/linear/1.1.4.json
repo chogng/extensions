@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/linear",
+  "version": "1.1.4",
+  "displayName": "Linear",
+  "description": {
+    "en": "Track issues, projects, and cycles in Linear.",
+    "zh-CN": "跟踪 Linear 中的事项、项目和周期。"
+  },
+  "overview": {
+    "en": "Connect a Linear account to review open issues in the current cycle, find blocked tasks, or summarize project progress. The bundled workflow checks the latest issue details before reassigning work or updating a status.",
+    "zh-CN": "连接 Linear 账号后，可以查看当前周期内未完成的事项，找出受阻的任务，或汇总项目进展。随插件提供的工作流会先查看事项的最新信息，再重新分配任务或更新状态。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "linear",
+      "path": "connectors/linear.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "linear",
+      "path": "mcp/linear.json"
+    },
+    {
+      "kind": "skill",
+      "id": "linear-workflow",
+      "path": "skills/linear-workflow"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12"
+}

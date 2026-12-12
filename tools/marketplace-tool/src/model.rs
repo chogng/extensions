@@ -157,6 +157,7 @@ pub(crate) struct Submission {
     pub(crate) manifest: PackageManifest,
     pub(crate) snapshot: PackageSnapshot,
     pub(crate) revoked: bool,
+    pub(crate) unlisted: bool,
 }
 
 /// Portable package-relative path used by a capability or consumer adapter.
@@ -238,6 +239,10 @@ pub(crate) struct PackageManifest {
     pub(crate) display_name: String,
     pub(crate) description: Description,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) developer: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) updated_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) overview: Option<BTreeMap<String, String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) homepage: Option<String>,
@@ -275,6 +280,13 @@ fn deserialize_legacy_license<'de, D: serde::Deserializer<'de>>(
     String::deserialize(deserializer).map(Some)
 }
 
+pub(crate) fn valid_developer_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.trim() == name
+        && name.len() <= 128
+        && !name.chars().any(char::is_control)
+}
+
 impl PackageManifest {
     pub(crate) fn identity(&self) -> (&PackageId, &PackageVersion) {
         (&self.id, &self.version)
@@ -290,21 +302,41 @@ impl PackageManifest {
                 "omit license from new manifests and include LICENSE in the package root".into(),
             );
         }
-        if self.package_type == PackageType::Plugin
-            && self.source == PackageSource::Official
-            && !self
+        if self.package_type == PackageType::Plugin && self.source == PackageSource::Official {
+            if !self
                 .overview
                 .as_ref()
                 .is_some_and(|copy| copy.contains_key("zh-CN"))
-        {
-            return Err(
-                "new official plugins require description and overview in en and zh-CN".into(),
-            );
+            {
+                return Err(
+                    "new official plugins require description and overview in en and zh-CN".into(),
+                );
+            }
+            if self.developer.is_none() || self.updated_at.is_none() {
+                return Err("new official plugins require developer and updatedAt".into());
+            }
         }
         Ok(())
     }
 
     fn validate_presentation(&self) -> Result<(), String> {
+        if self.developer.is_some() || self.updated_at.is_some() {
+            if self.overview.is_none() {
+                return Err("developer and updatedAt require a localized listing".into());
+            }
+            if let Some(developer) = &self.developer
+                && !valid_developer_name(developer)
+            {
+                return Err("developer must be a plain name of 1–128 bytes".into());
+            }
+            if let Some(date) = &self.updated_at
+                && (date.len() != 10
+                    || date.parse::<jiff::civil::Date>().is_err()
+                    || date.starts_with("0000"))
+            {
+                return Err("updatedAt must be a calendar date in YYYY-MM-DD format".into());
+            }
+        }
         if self.schema_version != 2
             && (self.homepage.is_some()
                 || self.show_download_count.is_some()

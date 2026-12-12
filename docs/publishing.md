@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | Package discovery | `catalog/<family>/<name>/<version>.json` | signed `marketplaceCatalog` and optional `marketplaceListing` |
 | Package payload | `src/<family>/<name>/<version>/` | `targets/packages/<manifest-id>/<version>.zip` |
-| Web catalog | latest non-revoked manifest per ID | `catalog-data.json` |
+| Web catalog | latest listed, non-revoked manifest per ID | `catalog-data.json` |
 | Language index | `language` `languages[]` declarations | signed `targets/marketplace/languages/index.json` |
 | Revocations | `revocations/revocations.json` | `targets/marketplace/revocations.json` |
 | Publisher policy | `policy/allowed-publishers.txt` | `publishers/<publisher>` delegations |
@@ -14,7 +14,7 @@
 | Online keys | GitHub secrets | targets, delegated targets, snapshot, timestamp signatures |
 
 See [package authoring](package-authoring.md) for family directories. The manifest ID includes
-the publisher, so `marketplace/plugin-starter` yields a ZIP under `targets/packages/marketplace/plugin-starter/`.
+the publisher, so `ash/plugin-starter` yields a ZIP under `targets/packages/ash/plugin-starter/`.
 Marketplace validation and publication require no consumer source tree, dependency, release status or pinned root.
 
 ## Local release rehearsal
@@ -110,7 +110,7 @@ overwrites one. The generated catalog reads public Release download counts in th
 Pages ZIP when the GitHub API is unavailable.
 
 To reset one GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input
-set to an exact reference such as `marketplace/github@0.1.0`. The write-authorized workflow deletes and reuploads the same verified asset;
+set to an exact reference such as `ash/github@0.1.3`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.
 
 The workflow expects these neutral secrets:

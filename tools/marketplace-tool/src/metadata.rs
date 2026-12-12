@@ -5,6 +5,17 @@ use serde_json::json;
 
 use crate::model::PackageManifest;
 use crate::model::PackageSnapshot;
+use crate::model::Submission;
+
+impl Submission {
+    pub(crate) fn signed_metadata(&self) -> HashMap<String, Value> {
+        let mut fields = package_metadata(&self.manifest, &self.snapshot);
+        if self.unlisted {
+            fields.insert("marketplaceUnlisted".into(), Value::Bool(true));
+        }
+        fields
+    }
+}
 
 /// Project the validated release into the existing TUF v1 fields. Strict clients
 /// expect an English string and no website options in the signed manifest.
@@ -38,13 +49,13 @@ pub(crate) fn package_metadata(
     if let Some(overview) = public.remove("overview") {
         let descriptions = public["description"].take();
         public["description"] = json!(manifest.description.english());
-        fields.insert(
-            "marketplaceListing".into(),
-            json!({
-                "description": descriptions,
-                "overview": overview,
-            }),
-        );
+        let mut listing = json!({ "description": descriptions, "overview": overview });
+        for key in ["developer", "updatedAt"] {
+            if let Some(value) = public.remove(key) {
+                listing[key] = value;
+            }
+        }
+        fields.insert("marketplaceListing".into(), listing);
     }
     fields.insert("marketplaceCatalog".into(), catalog);
     fields

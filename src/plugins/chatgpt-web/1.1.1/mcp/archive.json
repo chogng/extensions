@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/chatgpt-web.mjs",
+  "args": []
+}

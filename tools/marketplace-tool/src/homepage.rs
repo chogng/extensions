@@ -43,6 +43,10 @@ struct CatalogPackage<'a> {
     package_type: String,
     source: String,
     display_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    developer: Option<&'a str>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    updated_at: Option<&'a str>,
     description: &'a Description,
     #[serde(skip_serializing_if = "Option::is_none")]
     overview: Option<&'a BTreeMap<String, String>>,
@@ -73,7 +77,11 @@ fn latest_submissions(submissions: &[Submission]) -> Vec<&Submission> {
     // Validation sorts by ID and semantic version. A revoked release can still be archived.
     submissions
         .chunk_by(|a, b| a.manifest.id == b.manifest.id)
-        .filter_map(|versions| versions.iter().rfind(|release| !release.revoked))
+        .filter_map(|versions| {
+            versions
+                .iter()
+                .rfind(|release| !release.revoked && !release.unlisted)
+        })
         .collect()
 }
 
@@ -139,6 +147,8 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
         package_type: package_type.clone(),
         source,
         display_name: display_name.clone(),
+        developer: manifest.developer.as_deref(),
+        updated_at: manifest.updated_at.as_deref(),
         description: &manifest.description,
         overview: manifest.overview.as_ref(),
         ui_targets: manifest.ui_targets.clone(),
@@ -247,6 +257,7 @@ mod tests {
         Submission {
             root: PathBuf::new(),
             revoked: false,
+            unlisted: false,
             manifest,
             snapshot: PackageSnapshot {
                 digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),

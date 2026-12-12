@@ -423,3 +423,36 @@ fn publication_and_deployment_cover_every_package_family() {
         "release mirrors and deployed targets must both enumerate all version manifests"
     );
 }
+
+#[test]
+fn official_plugin_identity_and_calendar_date_are_release_metadata() {
+    let mut example: serde_json::Value =
+        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    example["source"] = json!("official");
+    example["updatedAt"] = json!("2024-02-29");
+    let manifest: PackageManifest = serde_json::from_value(example.clone()).unwrap();
+    manifest.validate().unwrap();
+    manifest.validate_new_release().unwrap();
+    for key in ["developer", "updatedAt"] {
+        let mut old = example.clone();
+        old.as_object_mut().unwrap().remove(key);
+        let manifest: PackageManifest = serde_json::from_value(old).unwrap();
+        manifest.validate().unwrap();
+        assert!(manifest.validate_new_release().is_err());
+    }
+    for (key, value) in [
+        ("developer", json!(" Example")),
+        ("developer", json!("Example\nLabs")),
+        ("developer", json!("x".repeat(129))),
+        ("updatedAt", json!("2025-02-29")),
+        ("updatedAt", json!("2026-1-01")),
+        ("updatedAt", json!("0000-01-01")),
+    ] {
+        let mut invalid = example.clone();
+        invalid[key] = value;
+        let manifest: PackageManifest = serde_json::from_value(invalid).unwrap();
+        assert!(manifest.validate().is_err());
+    }
+    example["verified"] = json!(true);
+    assert!(serde_json::from_value::<PackageManifest>(example).is_err());
+}

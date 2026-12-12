@@ -83,7 +83,12 @@ class DocsPluginTests(unittest.TestCase):
                         encoding="utf8"
                     ),
                 )
-        self.assertEqual(CATALOG["id"], "marketplace/docs")
+        publisher = (
+            "marketplace"
+            if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0"}
+            else "ash"
+        )
+        self.assertEqual(CATALOG["id"], f"{publisher}/docs")
         self.assertEqual(CATALOG["version"], VERSION)
         entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "connector")
         connector = json.loads((PACKAGE / entry["path"]).read_bytes())

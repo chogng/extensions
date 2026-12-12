@@ -1,0 +1,4 @@
+interface:
+  display_name: "Commit"
+  short_description: "Generate high-quality commit messages"
+  default_prompt: "Use $commit to analyze the current git changes and draft the best Conventional Commit message."

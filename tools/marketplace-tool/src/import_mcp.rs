@@ -263,6 +263,8 @@ fn prepare_import(
             .title
             .unwrap_or_else(|| humanize(&package_name)),
         description: Description::Plain(response.server.description),
+        developer: None,
+        updated_at: None,
         overview: None,
         homepage: None,
         show_download_count: None,

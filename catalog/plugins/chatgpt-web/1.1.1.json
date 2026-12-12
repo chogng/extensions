@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/chatgpt-web",
+  "version": "1.1.1",
+  "displayName": "ChatGPT Web",
+  "description": {
+    "en": "Sync visible ChatGPT projects and conversations with Ash, send messages and follow replies as they appear.",
+    "zh-CN": "在 Ash 同步 ChatGPT 页面中已加载的项目和聊天，发送消息并查看实时回复。"
+  },
+  "capabilities": [
+    {
+      "kind": "mcp",
+      "id": "chat-archive",
+      "path": "mcp/archive.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "chat-session",
+      "path": "mcp/live.json"
+    }
+  ],
+  "uiTargets": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "overview": {
+    "en": "Right-click New Chat, choose Start syncing ChatGPT Web and approve the site. Sign in in the temporary Ash browser tab. Keep the tab open and the website sidebar expanded. Ash displays loaded projects and chats, submits messages you send and shows replies as they appear. Close the tab or stop syncing to disconnect. You can import read-only exports separately.\n\nRequires Ash desktop with browser sync on macOS or Linux and Node.js 22+. Website layout and access can affect sync.",
+    "zh-CN": "右键「新建聊天」，选择「开始同步 ChatGPT Web」并确认网站。在 Ash 临时浏览器标签页登录，保持标签页打开并展开网页侧栏。Ash 会同步页面已加载的项目和聊天，将你发送的消息提交到官网，并显示实时回复。关闭标签页或停止同步即可断开。另可导入只读历史副本。\n\n需要支持浏览器同步的 macOS 或 Linux 版 Ash 和 Node.js 22 或更高版本。网页布局和网站访问情况可能影响同步。"
+  },
+  "developer": "Ash",
+  "updatedAt": "2026-12-12"
+}

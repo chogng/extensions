@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_download_count:
-        description: "Optional exact package ref to reset, for example marketplace/github@1.0.0"
+        description: "Optional exact package ref to reset, for example ash/github@0.1.3"
         required: false
         type: string
 
@@ -151,7 +151,7 @@ jobs:
           for role in timestamp snapshot targets; do
             check_marketplace_path "metadata/${role}.json"
           done
-          while IFS= read -r publisher; do
+          while IFS='=' read -r publisher _; do
             [[ -z "$publisher" || "$publisher" == \#* ]] && continue
             check_marketplace_path "metadata/publishers%2F${publisher}.json"
           done < policy/allowed-publishers.txt

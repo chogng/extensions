@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "ash/playwright",
+  "version": "1.0.4",
+  "displayName": "Playwright CLI Skill",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Test web pages from the terminal with Playwright CLI.",
+    "zh-CN": "使用 Playwright CLI 从终端测试网页。"
+  },
+  "overview": {
+    "en": "Navigate a site, interact with page elements and capture screenshots or traces. The host must provide a browser and the tools listed in the skill.",
+    "zh-CN": "访问网站、操作页面元素，并截取屏幕或记录跟踪信息。宿主需要提供浏览器和技能所列的工具。"
+  },
+  "homepage": "https://github.com/microsoft/playwright-cli",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "playwright",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "skill/assets/icon.svg"
+}

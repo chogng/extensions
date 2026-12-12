@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "ash/codex-superpowers-verification",
+  "version": "1.0.3",
+  "displayName": "Codex official · superpowers · verification-before-completion",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Check that a change works before reporting completion.",
+    "zh-CN": "在报告完成前验证改动是否生效。"
+  },
+  "overview": {
+    "en": "Use the verification-before-completion skill from Superpowers to select and run checks and review their output before reporting results.",
+    "zh-CN": "使用 Superpowers 中的 verification-before-completion 技能选择并执行检查，核对输出后再报告结果。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "verification-before-completion",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

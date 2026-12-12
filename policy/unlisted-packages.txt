@@ -1,0 +1,14 @@
+# Retain exact signed releases for installed clients, omit these IDs from discovery.
+marketplace/chatgpt-web
+marketplace/docs
+marketplace/github
+marketplace/linear
+marketplace/chronicle
+marketplace/claude-frontend-design
+marketplace/code-review
+marketplace/codex-superpowers-verification
+marketplace/commit
+marketplace/playwright
+marketplace/playwright-interactive
+marketplace/plugin-starter
+marketplace/xai-cloudflare-workers

@@ -143,6 +143,7 @@ fn language_index_exposes_the_language_server_capability_reference() {
     let submission = Submission {
         root: PathBuf::from("package"),
         revoked: false,
+        unlisted: false,
         manifest,
         snapshot: snapshot(),
     };
@@ -176,6 +177,7 @@ fn submission(id: &str, version: &str, languages: serde_json::Value) -> Submissi
     Submission {
         root: PathBuf::from("package"),
         revoked: false,
+        unlisted: false,
         manifest,
         snapshot: snapshot(),
     }

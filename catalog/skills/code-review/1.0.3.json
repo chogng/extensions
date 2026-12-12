@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "ash/code-review",
+  "version": "1.0.3",
+  "displayName": "Code Review",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Review a code change for actionable defects.",
+    "zh-CN": "审查代码改动，找出可以修复的问题。"
+  },
+  "overview": {
+    "en": "Review a specific diff and see potential defects in order of severity, with the affected code and suggested fixes.",
+    "zh-CN": "审查指定的代码差异，按严重程度列出潜在问题、相关代码和修复建议。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "code-review",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

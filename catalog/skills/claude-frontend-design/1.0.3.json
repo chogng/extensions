@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "ash/claude-frontend-design",
+  "version": "1.0.3",
+  "displayName": "Claude official · frontend-design · frontend-design",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12",
+  "description": {
+    "en": "Design and build web interfaces.",
+    "zh-CN": "设计和构建网页界面。"
+  },
+  "overview": {
+    "en": "Use the frontend-design skill from the Claude plugin catalog to build pages, components and applications. The package includes only this skill and its supporting files.",
+    "zh-CN": "使用 Claude 插件目录中的 frontend-design 技能构建页面、组件和应用。软件包只包含该技能及其配套文件。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "frontend-design",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

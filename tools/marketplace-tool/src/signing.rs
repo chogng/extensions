@@ -22,7 +22,6 @@ use tough::schema::RoleType;
 use tough::schema::Root;
 use tough::schema::Target;
 
-use crate::metadata::package_metadata;
 use crate::model::Submission;
 use crate::validate::ValidatedRepository;
 
@@ -198,7 +197,7 @@ pub(crate) async fn sign_distribution(
             }
             let path = manifest.package_target();
             let (name, mut target) = describe_target(&targets_root, &path).await?;
-            target.custom = package_metadata(manifest, &submission.snapshot);
+            target.custom = submission.signed_metadata();
             editor
                 .add_target(name, target)
                 .map_err(|error| format!("{path} cannot be added: {error}"))?;

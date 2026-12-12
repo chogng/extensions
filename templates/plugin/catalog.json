@@ -5,6 +5,8 @@
   "id": "example/example-integration",
   "version": "0.1.0",
   "displayName": "Example Integration",
+  "developer": "Example",
+  "updatedAt": "2026-12-12",
   "description": {
     "en": "Track tasks in Example.",
     "zh-CN": "跟踪 Example 中的任务。"

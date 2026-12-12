@@ -112,7 +112,9 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     let mut legacy = manifest.clone();
     legacy["version"] = serde_json::json!("0.0.1");
     legacy["description"] = legacy["description"]["en"].take();
-    legacy.as_object_mut().unwrap().remove("overview");
+    for key in ["overview", "developer", "updatedAt"] {
+        legacy.as_object_mut().unwrap().remove(key);
+    }
     fs::write(catalog.join("0.0.1.json"), legacy.to_string()).unwrap();
     git(repo, &["add", "."]);
     git(repo, &["commit", "-m", "legacy"]);
@@ -527,4 +529,34 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     .unwrap();
     // This minimal fixture intentionally has no templates. A policy edit must check them.
     assert!(check().unwrap_err().contains("templates"));
+}
+
+#[test]
+fn selected_release_honors_reserved_publisher_and_developer_together() {
+    let root = test_repo();
+    let repo = root.path();
+    let release = add_skill(repo, "selected");
+    fs::write(
+        repo.join("policy/allowed-publishers.txt"),
+        "studio=Studio\nmarketplace",
+    )
+    .unwrap();
+    let path = repo.join(&release.catalog);
+    let mut manifest: serde_json::Value =
+        serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    manifest["developer"] = serde_json::json!("Studio");
+    manifest["description"] = serde_json::json!({"en": "Reviews changes."});
+    manifest["overview"] = serde_json::json!({"en": "Ask for a review."});
+    let check = |value: &serde_json::Value| {
+        fs::write(&path, value.to_string()).unwrap();
+        validate_selected(repo, std::slice::from_ref(&release))
+    };
+    assert!(check(&manifest).unwrap_err().contains("reserved publisher"));
+    manifest["id"] = serde_json::json!("studio/selected");
+    // A distributor can also maintain a skill with third-party provenance.
+    check(&manifest).unwrap();
+    manifest["source"] = serde_json::json!("official");
+    check(&manifest).unwrap();
+    manifest["developer"] = serde_json::json!("Other");
+    assert!(check(&manifest).unwrap_err().contains("requires developer"));
 }

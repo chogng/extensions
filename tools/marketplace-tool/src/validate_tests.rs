@@ -16,7 +16,7 @@ fn canonical_repository_passes_without_linking_a_consumer() {
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
-    for submission in submissions.iter().filter(|s| !s.revoked) {
+    for submission in submissions.iter().filter(|s| !s.revoked && !s.unlisted) {
         let manifest = &submission.manifest;
         latest_manifests
             .entry(manifest.id.to_string())
@@ -33,6 +33,8 @@ fn canonical_repository_passes_without_linking_a_consumer() {
         let manifest = latest_manifests
             .remove(id)
             .unwrap_or_else(|| panic!("unexpected or duplicate catalog card for {id}"));
+        assert_eq!(card["developer"], json!(manifest.developer));
+        assert_eq!(card["updatedAt"], json!(manifest.updated_at));
         assert_eq!(card["description"], json!(manifest.description));
         assert_eq!(card["overview"], json!(manifest.overview));
         assert_eq!(card["externalUrl"], json!(manifest.homepage));
@@ -77,4 +79,40 @@ fn canonical_repository_passes_without_linking_a_consumer() {
         "missing catalog cards for {:?}",
         latest_manifests.keys().collect::<Vec<_>>()
     );
+}
+
+#[test]
+fn ash_plugins_and_skills_have_one_discoverable_identity_and_retain_historical_targets() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let releases = validate_repository(&root).unwrap().submissions;
+    for name in [
+        "github",
+        "linear",
+        "docs",
+        "chatgpt-web",
+        "chronicle",
+        "claude-frontend-design",
+        "code-review",
+        "codex-superpowers-verification",
+        "commit",
+        "playwright",
+        "playwright-interactive",
+        "plugin-starter",
+        "xai-cloudflare-workers",
+    ] {
+        let current = format!("ash/{name}");
+        let historical = format!("marketplace/{name}");
+        assert!(releases.iter().any(|s| s.manifest.id.to_string() == current
+            && !s.revoked
+            && !s.unlisted
+            && s.signed_metadata()["marketplaceListing"]["developer"] == "Ash"));
+        let previous: Vec<_> = releases
+            .iter()
+            .filter(|s| s.manifest.id.to_string() == historical && !s.revoked)
+            .collect();
+        assert!(!previous.is_empty());
+        for release in previous {
+            assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
+        }
+    }
 }

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -89,6 +90,27 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         ));
     }
     let revocations = validate_revocation_source(&repository_root, &mut submissions)?;
+    let policy = repository_root.join("policy/unlisted-packages.txt");
+    if policy.try_exists().map_err(|error| error.to_string())? {
+        let mut unlisted = BTreeSet::new();
+        let contents = fs::read_to_string(policy).map_err(|error| error.to_string())?;
+        for id in contents
+            .lines()
+            .map(str::trim)
+            .filter(|s| !s.is_empty() && !s.starts_with('#'))
+        {
+            let id = PackageId::new(id)?;
+            if !submissions.iter().any(|release| release.manifest.id == id) {
+                return Err(format!("unknown unlisted package '{id}'"));
+            }
+            if !unlisted.insert(id.clone()) {
+                return Err(format!("unlisted package '{id}' is duplicated"));
+            }
+        }
+        for submission in &mut submissions {
+            submission.unlisted = unlisted.contains(&submission.manifest.id);
+        }
+    }
     let language_index = crate::language_index::language_index_bytes(&submissions)?;
     println!(
         "validated product-independent templates and {} published package submission(s)",
@@ -192,7 +214,7 @@ fn check_other_families(root: &Path, manifest: &PackageManifest) -> Result<(), S
 fn validate_release(
     root: &Path,
     paths: &ReleasePaths,
-    publishers: &BTreeSet<String>,
+    publishers: &BTreeMap<String, Option<String>>,
 ) -> Result<Submission, String> {
     let manifest = read_manifest(&root.join(&paths.catalog))?;
     let expected = ReleasePaths::new(manifest.package_type, manifest.id.name(), &manifest.version);
@@ -203,8 +225,24 @@ fn validate_release(
         ));
     }
     let publisher = manifest.id.publisher();
-    if !publishers.contains(publisher) {
-        return Err(format!("publisher namespace '{publisher}' is not allowed"));
+    let required = publishers
+        .get(publisher)
+        .ok_or_else(|| format!("publisher namespace '{publisher}' is not allowed"))?;
+    if let Some(developer) = required {
+        if manifest.developer.as_ref() != Some(developer) {
+            return Err(format!(
+                "publisher '{publisher}' requires developer '{developer}'"
+            ));
+        }
+    } else if let Some(developer) = &manifest.developer
+        && publishers
+            .values()
+            .flatten()
+            .any(|reserved| reserved == developer)
+    {
+        return Err(format!(
+            "developer '{developer}' must use its reserved publisher namespace"
+        ));
     }
     let version_root = root.join(&paths.source);
     let snapshot = load_package(&version_root, &manifest)
@@ -222,6 +260,7 @@ fn validate_release(
     Ok(Submission {
         root: version_root,
         revoked: false,
+        unlisted: false,
         manifest,
         snapshot,
     })
@@ -295,18 +334,34 @@ fn collect_catalog_files(directory: &Path, files: &mut BTreeSet<PathBuf>) -> Res
     Ok(())
 }
 
-fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, String> {
+fn read_allowed_publishers(
+    repository_root: &Path,
+) -> Result<BTreeMap<String, Option<String>>, String> {
     let path = repository_root.join("policy/allowed-publishers.txt");
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("{} is unavailable: {error}", path.display()))?;
-    let mut publishers = BTreeSet::new();
+    let mut publishers = BTreeMap::<String, Option<String>>::new();
     for line in contents.lines() {
-        let publisher = line.trim();
-        if publisher.is_empty() || publisher.starts_with('#') {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
             continue;
         }
+        let (publisher, developer) = match line.split_once('=') {
+            Some((publisher, name)) => {
+                if !crate::model::valid_developer_name(name)
+                    || publishers
+                        .values()
+                        .flatten()
+                        .any(|reserved| reserved == name)
+                {
+                    return Err(format!("invalid or duplicate developer name '{name}'"));
+                }
+                (publisher, Some(name.to_owned()))
+            }
+            None => (line, None),
+        };
         PackageId::new(format!("{publisher}/placeholder"))?;
-        if !publishers.insert(publisher.to_owned()) {
+        if publishers.insert(publisher.to_owned(), developer).is_some() {
             return Err(format!("publisher namespace '{publisher}' is duplicated"));
         }
     }

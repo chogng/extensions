@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/docs",
+  "version": "0.5.1",
+  "displayName": "Docs",
+  "description": {
+    "en": "Edit an open Word document in Chat or create and revise local DOCX files.",
+    "zh-CN": "在聊天中编辑 Word 正在打开的文档，或新建和修改本地 DOCX 副本。"
+  },
+  "overview": {
+    "en": "In Word on Windows, bring the document forward. Choose Connect Microsoft Word in Chat and confirm its name. Read unsaved text, change fonts and headings, edit simple tables, insert a PNG, review comments and tracked changes, and update simple headers and footers. Word controls saving and undo. Text and review previews can be shared with the selected model.\n\nLive edits require desktop Word, Windows PowerShell and a host with Node.js and support for document provider operations. Separate local DOCX tools use Python 3.11 or later. Creating files and editing copies also require python-docx 1.2.0. Existing files are never overwritten by these file tools.",
+    "zh-CN": "在 Windows 桌面版 Word 中切到目标文档，在聊天中选择“连接 Microsoft Word”并确认文档名。可以读取未保存的正文，设置字体和标题，编辑简单表格，插入 PNG 图片，处理批注和修订，或修改简单的页眉页脚。保存和撤销由 Word 负责。聊天读取的正文和审阅预览可能发送给所选模型。\n\n实时编辑需要桌面版 Word、Windows PowerShell，以及提供 Node.js 并支持文档插件高级操作的宿主。独立的本地 DOCX 工具需要 Python 3.11 或更高版本。新建文档和编辑副本还需要 python-docx 1.2.0。文件工具不会覆盖已有文件。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/word-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "docs",
+      "path": "mcp/docs.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "document-provider",
+      "path": "mcp/document-provider.json"
+    },
+    {
+      "kind": "skill",
+      "id": "docs",
+      "path": "skills/docs"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-12"
+}

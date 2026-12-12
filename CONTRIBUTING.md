@@ -29,6 +29,11 @@
 ### 简介与正文
 
 每个版本的市场信息都写在同一份 [catalog 清单](templates/plugin/catalog.json) 中。
+新发布的官方插件填写开发者名称 `developer` 和该版本的更新日期 `updatedAt`（`YYYY-MM-DD`）。
+Ash 维护的插件和技能使用 `ash/<name>` 和 `"developer": "Ash"`。认证状态由客户端根据签名和来源策略判断。
+重新分发上游技能时保留 `source: thirdParty`、原作者信息和许可证。
+更换发布者时新建版本，将旧包 ID 加入 [不再展示的包](policy/unlisted-packages.txt)。旧版本保留原始清单和文件。
+
 新发布的官方插件必须在 `description` 和 `overview` 中同时提供 `en` 和 `zh-CN`。
 其他包只有英文简介时，可以直接写 `"description": "Track tasks in Example."` 并省略 `overview`。
 这种字符串写法最多 4096 个 UTF-8 字节。
@@ -94,13 +99,13 @@
 
 ```bash
 # 仅校验一个版本。选择器适用于所有包类型，使用目录名、包名和 SemVer。
-cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.2
+cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.3
 
 # 校验从分支共同祖先到当前工作区的变动，包含已提交、暂存、未暂存及未忽略的新包文件。
 cargo run --locked -p marketplace-tool -- validate-changed . origin/main
 
 # 独立运行插件测试。省略版本时测试该插件所有未撤销的版本。
-python3 tests/run_plugin.py github 0.1.2
+python3 tests/run_plugin.py github 0.1.3
 ```
 
 单版本校验核对清单、目录、发布者、包内容、撤销摘要和其他类型中同名同版本的目标冲突。

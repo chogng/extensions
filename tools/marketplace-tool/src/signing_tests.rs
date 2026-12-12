@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use super::*;
+use crate::metadata::package_metadata;
 use crate::model::PackageDigest;
 use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
@@ -88,7 +89,16 @@ fn localized_manifest_generates_a_v1_summary_and_the_signed_translations() {
         catalog["manifest"]["description"],
         listing["description"]["en"]
     );
-    for field in ["overview", "homepage", "showDownloadCount", "license"] {
+    assert_eq!(listing["developer"], "Example");
+    assert_eq!(listing["updatedAt"], "2026-12-12");
+    for field in [
+        "overview",
+        "homepage",
+        "showDownloadCount",
+        "license",
+        "developer",
+        "updatedAt",
+    ] {
         assert!(catalog["manifest"].get(field).is_none());
     }
     manifest.legacy_license = Some("LicenseRef-Ash".into());

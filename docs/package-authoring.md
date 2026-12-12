@@ -17,6 +17,11 @@ Copy the contents of `package/` to `src/<family>/<name>/<version>/` and `catalog
 `catalog/<family>/<name>/<version>.json`. Replace the template's `example` publisher with an
 [allowed namespace](../policy/allowed-publishers.txt). The manifest ID is `<publisher>/<name>`.
 Keep both the publisher and the `source` value out of the directory hierarchy.
+A policy entry of the form `namespace=developer` binds the namespace and the named package
+developer to each other. Keep the original provenance in `source` for redistributed Skills. New official plugins require
+a plain `developer` name of 1–128 UTF-8 bytes and a calendar date in `updatedAt` (YYYY-MM-DD).
+Both fields belong to the localized listing. Use the date of this release. Consumers determine
+developer verification from their own trust policies.
 
 Include `README.md` and `LICENSE` at the package root. Replace the template license with the
 terms for your package. Omit `license` from new catalogs, including when copying an older
