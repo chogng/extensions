@@ -903,7 +903,7 @@ pub(crate) fn is_false(value: &bool) -> bool {
     !value
 }
 
-fn valid_identifier_segment(value: &str) -> bool {
+pub(crate) fn valid_identifier_segment(value: &str) -> bool {
     !value.is_empty()
         && !value.starts_with('-')
         && !value.ends_with('-')

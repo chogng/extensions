@@ -29,6 +29,16 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
    cargo run --locked -p marketplace-tool -- validate .
    ```
 
+多人并行开发时，每个插件用独立分支。同一台机器上的多个任务可以分配到不同的 Git worktree。
+用下面的命令单独检查一个版本，或检查当前分支和工作区相对基线新增的版本。
+详见[按插件开发与测试](CONTRIBUTING.md#4-验证)。
+
+```bash
+cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.2
+cargo run --locked -p marketplace-tool -- validate-changed . origin/main
+python3 tests/run_plugin.py github 0.1.2
+```
+
 官方 MCP Registry 中的条目可以先转换成固定版本、可审查的本仓库 package：
 
 ```bash
@@ -58,6 +68,7 @@ cargo run --locked -p marketplace-tool -- \
 extensions/
 ├── catalog/<family>/<name>/<version>.json         # 版本清单
 ├── src/<family>/<name>/<version>/                 # 包内容
+├── tests/plugins/<name>/                         # 插件专属测试，不进入分发包
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones

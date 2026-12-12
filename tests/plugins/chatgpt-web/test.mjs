@@ -2,12 +2,22 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { project } from '../src/plugins/chatgpt-web/1.0.0/server/provider.mjs';
+import { readFileSync } from 'node:fs';
+
+const version = process.argv[2];
+const root = new URL('../../../', import.meta.url);
+const server = new URL(`src/plugins/chatgpt-web/${version}/server/`, root);
+const { project } = await import(new URL('provider.mjs', server));
+
+test('declares chat in the agent window', () => {
+  const catalog = new URL(`catalog/plugins/chatgpt-web/${version}.json`, root);
+  assert.deepEqual(JSON.parse(readFileSync(catalog, 'utf8')).uiTargets, ['agents']);
+});
 
 const call = (operation, data) => project({ version: 1, operation, data });
 
 test('negotiates stdio MCP, waits for initialization and exposes one app-only tool', () => {
-  const script = fileURLToPath(new URL('../src/plugins/chatgpt-web/1.0.0/server/chatgpt-web.mjs', import.meta.url));
+  const script = fileURLToPath(new URL('chatgpt-web.mjs', server));
   const requests = [
     { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } } },
     { id: 2, method: 'tools/list' },

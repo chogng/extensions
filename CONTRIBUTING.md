@@ -83,6 +83,34 @@
 
 ## 4. 验证
 
+### 按插件开发与测试
+
+一个插件的日常改动集中在 `src/plugins/<name>/`、`catalog/plugins/<name>/` 和可选的
+`tests/plugins/<name>/`。不同插件可以各自开分支、提交和评审。同一台机器上同时开发时，
+可以用 `git worktree add -b feature/github ../extensions-github origin/main` 创建独立工作区。
+同一插件的同一版本仍需协调，选择未发布且未撤销的版本号。
+
+```bash
+# 仅校验一个版本。选择器适用于所有包类型，使用目录名、包名和 SemVer。
+cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.2
+
+# 校验从分支共同祖先到当前工作区的变动，包含已提交、暂存、未暂存及未忽略的新包文件。
+cargo run --locked -p marketplace-tool -- validate-changed . origin/main
+
+# 独立运行插件测试。省略版本时测试该插件所有未撤销的版本。
+python3 tests/run_plugin.py github 0.1.2
+```
+
+单版本校验核对清单、目录、发布者、包内容、撤销摘要和其他类型中同名同版本的目标冲突。
+它不需要 Git 历史，适合旁边还有未完成草稿的工作区。增量校验还检查历史、删除和新增版本规则，
+改动 `policy/`、`revocations/` 或 `templates/` 时自动执行全仓库校验。基线请替换成实际目标分支。
+
+新插件可直接添加 `tests/plugins/<name>/test.py` 或 `test.mjs`。测试从仓库根目录运行，
+第一个参数是要测试的版本。测试脚本、依赖和临时输出放在发布包之外。CI 自动发现测试入口，
+每个受影响的插件独立运行。测试可能执行插件代码，请在独立测试环境中运行。发布工具只检查和打包文件。
+
+### 提交前完整检查
+
 ```bash
 cargo fmt --all -- --check
 cargo test --locked --workspace

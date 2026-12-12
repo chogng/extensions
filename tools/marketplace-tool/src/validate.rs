@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
+use std::thread;
 
 use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::layout::REVOCATIONS_TARGET;
@@ -54,7 +55,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             for version_root in child_directories(&package_root, false)? {
                 let version = PackageVersion::new(filename(&version_root)?)?;
                 let paths = ReleasePaths::new(package_type, package_name, &version);
-                let catalog_path = repository_root.join(paths.catalog);
+                let catalog_path = repository_root.join(&paths.catalog);
                 if !catalogs.remove(&catalog_path) {
                     return Err(format!(
                         "{} is missing its matching catalog {}",
@@ -62,47 +63,11 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
                         catalog_path.display()
                     ));
                 }
-                let manifest = read_manifest(&catalog_path)?;
-                if manifest.package_type != package_type {
-                    return Err(format!(
-                        "{} packageType '{}' does not match source root '{}'",
-                        catalog_path.display(),
-                        manifest.package_type,
-                        package_type.family_directory()
-                    ));
-                }
-                let manifest_package_name = manifest.id.name();
-                if manifest_package_name != package_name || manifest.version != version {
-                    return Err(format!(
-                        "{} identity {}@{} does not match package directory {}@{}",
-                        catalog_path.display(),
-                        manifest.id,
-                        manifest.version,
-                        package_name,
-                        version
-                    ));
-                }
-                let publisher = manifest.id.publisher();
-                if !allowed_publishers.contains(publisher) {
-                    return Err(format!("publisher namespace '{publisher}' is not allowed"));
-                }
-                let snapshot = load_package(&version_root, &manifest)?;
-                println!(
-                    "validated {} {}@{} {} ({} files, {} bytes; {} consumer adapter(s))",
-                    package_type,
-                    manifest.id,
-                    manifest.version,
-                    snapshot.digest,
-                    snapshot.stats.file_count,
-                    snapshot.stats.total_bytes,
-                    manifest.consumers.len()
-                );
-                submissions.push(Submission {
-                    root: version_root,
-                    revoked: false,
-                    manifest,
-                    snapshot,
-                });
+                submissions.push(validate_release(
+                    &repository_root,
+                    &paths,
+                    &allowed_publishers,
+                )?);
             }
         }
     }
@@ -135,6 +100,130 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             (LANGUAGE_INDEX_TARGET, language_index),
             (REVOCATIONS_TARGET, revocations),
         ],
+    })
+}
+
+/// Only full validation can produce a ValidatedRepository for the publisher.
+pub(crate) fn validate_selected(root: &Path, releases: &[ReleasePaths]) -> Result<(), String> {
+    if releases.is_empty() {
+        println!("no changed package versions to validate");
+        return Ok(());
+    }
+    let publishers = read_allowed_publishers(root)?;
+    let check = |paths: &ReleasePaths| {
+        // Scoped checks skip the directory walks that normally reject symlink parents.
+        check_parents(root, &paths.source)?;
+        check_parents(root, &paths.catalog)?;
+        let submission = validate_release(root, paths, &publishers)?;
+        check_other_families(root, &submission.manifest)?;
+        Ok::<_, String>(submission)
+    };
+
+    // Share one compiled validator. Bound concurrent scans and report every failed release.
+    let workers = thread::available_parallelism()
+        .map_or(1, usize::from)
+        .min(8);
+    let mut submissions = Vec::new();
+    let mut errors = Vec::new();
+    for batch in releases.chunks(workers) {
+        thread::scope(|scope| {
+            let jobs: Vec<_> = batch
+                .iter()
+                .map(|paths| scope.spawn(|| check(paths)))
+                .collect();
+            for (paths, job) in batch.iter().zip(jobs) {
+                match job.join().expect("package validator panicked") {
+                    Ok(submission) => submissions.push(submission),
+                    Err(error) => errors.push(format!("{}: {error}", paths.source)),
+                }
+            }
+        });
+    }
+    if !errors.is_empty() {
+        return Err(errors.join("\n"));
+    }
+    validate_revocation_source(root, &mut submissions)?;
+    crate::language_index::language_index_bytes(&submissions)?;
+    println!(
+        "validated {} selected package version(s)",
+        submissions.len()
+    );
+    Ok(())
+}
+
+fn check_parents(root: &Path, relative: &str) -> Result<(), String> {
+    let mut path = root.to_owned();
+    for part in Path::new(relative).parent().unwrap() {
+        path.push(part);
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) if metadata.is_dir() => (),
+            Ok(_) => return Err(format!("{} must be a real directory", path.display())),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => break,
+            Err(error) => return Err(format!("{} cannot be inspected: {error}", path.display())),
+        }
+    }
+    Ok(())
+}
+
+// ZIP paths omit the family. Only a namesake at the same version can collide.
+fn check_other_families(root: &Path, manifest: &PackageManifest) -> Result<(), String> {
+    for kind in PackageType::all() {
+        if kind == manifest.package_type {
+            continue;
+        }
+        let other = ReleasePaths::new(kind, manifest.id.name(), &manifest.version);
+        let path = root.join(&other.catalog);
+        if path
+            .try_exists()
+            .map_err(|error| format!("{}: {error}", path.display()))?
+        {
+            check_parents(root, &other.catalog)?;
+            if read_manifest(&path)?.identity() == manifest.identity() {
+                return Err(format!(
+                    "package identity {}@{} is duplicated across package types",
+                    manifest.id, manifest.version
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn validate_release(
+    root: &Path,
+    paths: &ReleasePaths,
+    publishers: &BTreeSet<String>,
+) -> Result<Submission, String> {
+    let manifest = read_manifest(&root.join(&paths.catalog))?;
+    let expected = ReleasePaths::new(manifest.package_type, manifest.id.name(), &manifest.version);
+    if &expected != paths {
+        return Err(format!(
+            "{}: packageType and identity {}@{} require {}",
+            paths.catalog, manifest.id, manifest.version, expected.source
+        ));
+    }
+    let publisher = manifest.id.publisher();
+    if !publishers.contains(publisher) {
+        return Err(format!("publisher namespace '{publisher}' is not allowed"));
+    }
+    let version_root = root.join(&paths.source);
+    let snapshot = load_package(&version_root, &manifest)
+        .map_err(|error| format!("{}: {error}", paths.source))?;
+    println!(
+        "validated {} {}@{} {} ({} files, {} bytes; {} consumer adapter(s))",
+        manifest.package_type,
+        manifest.id,
+        manifest.version,
+        snapshot.digest,
+        snapshot.stats.file_count,
+        snapshot.stats.total_bytes,
+        manifest.consumers.len()
+    );
+    Ok(Submission {
+        root: version_root,
+        revoked: false,
+        manifest,
+        snapshot,
     })
 }
 

@@ -84,6 +84,19 @@ valid.
 
 ## CI release
 
+On pull requests, [the validation workflow](../.github/workflows/validate.yml) selects checks from both
+halves of each release. Package changes run history checks and scoped validation. Language changes
+also need the complete registry to detect conflicts with unchanged language declarations. Site changes
+build the web assets and test catalog rendering. Each affected plugin with tests runs in a separate
+read-only job. The publisher never invokes plugin tests.
+
+Shared changes, merge queue entries and pushes to `main` run the full suite. The PR check uses the
+`trust-root-rotation` label for reviewed root changes. Queue and main runs repeat the package
+history checks under the same rotation policy as publication. New test suites under
+`tests/plugins/<name>/` are discovered automatically. See [local checks](../CONTRIBUTING.md#4-验证).
+Only full repository validation supplies the catalog, language index and revocations used by
+`build` and `verify`.
+
 `.github/workflows/publish.yml` publishes static TUF metadata and targets from `main` when manually dispatched,
 and refreshes metadata weekly before expiration. Ordinary pushes run validation without publishing. Metadata
 versions use repository-wide `GITHUB_RUN_ID`; timestamp expires after 14 days, snapshot after 30 days, and

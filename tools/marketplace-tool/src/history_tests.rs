@@ -1,5 +1,6 @@
 use super::TrustedRootChange;
 use super::check_release_history;
+use super::validate_changed;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -8,6 +9,7 @@ use crate::layout::ReleasePaths;
 use crate::model::PackageManifest;
 use crate::model::PackageType;
 use crate::package::load_package;
+use crate::validate::validate_selected;
 
 #[test]
 fn either_half_of_a_release_resolves_to_the_same_paths_for_every_family() {
@@ -20,6 +22,10 @@ fn either_half_of_a_release_resolves_to_the_same_paths_for_every_family() {
             .unwrap();
         assert_eq!(release.source, source);
         assert_eq!(release.catalog, catalog);
+        assert_eq!(
+            ReleasePaths::from_selector(&format!("{family}/review/1.2.3-beta.1")).unwrap(),
+            release
+        );
         assert_eq!(
             ReleasePaths::from_git_path(&catalog).unwrap(),
             Some(release)
@@ -36,6 +42,17 @@ fn either_half_of_a_release_resolves_to_the_same_paths_for_every_family() {
 
 #[test]
 fn malformed_release_paths_are_rejected() {
+    for selector in [
+        "plugins/review",
+        "unknown/review/1.0.0",
+        "plugins/../1.0.0",
+        "plugins/review/1.0.0/nested",
+        "plugins/review/1.0.0.json",
+        "/plugins/review/1.0.0",
+        "plugins/bad\\name/1.0.0",
+    ] {
+        assert!(ReleasePaths::from_selector(selector).is_err(), "{selector}");
+    }
     for path in [
         "src/plugins/review",
         "src/plugins/../1.0.0/x",
@@ -72,6 +89,11 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
         english[field].as_object_mut().unwrap().remove("zh-CN");
     }
     fs::write(&path, english.to_string()).unwrap();
+    assert!(
+        validate_changed(repo, base.trim())
+            .unwrap_err()
+            .contains("zh-CN")
+    );
     git(repo, &["add", "."]);
     git(repo, &["commit", "-m", "missing translation"]);
     let check = || check_release_history(repo, base.trim(), TrustedRootChange::Reject);
@@ -102,6 +124,11 @@ fn history_rejects_mutating_a_version_present_in_the_base_revision() {
     .unwrap_err();
 
     assert!(error.contains("cannot be overwritten"));
+    assert!(
+        validate_changed(root.path(), base.trim())
+            .unwrap_err()
+            .contains("cannot be overwritten")
+    );
 }
 
 #[test]
@@ -126,27 +153,10 @@ fn moving_a_published_file_still_checks_the_original_release() {
 #[test]
 fn history_allows_deleting_only_after_an_exact_revocation() {
     let root = test_repo();
-    let version = root.path().join("src/skills/review/1.0.0");
-    let catalog = root.path().join("catalog/skills/review/1.0.0.json");
-    fs::create_dir_all(version.join("skill")).unwrap();
-    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
-    fs::write(version.join("README.md"), "published").unwrap();
-    fs::write(version.join("LICENSE"), "MIT").unwrap();
-    fs::write(version.join("skill/SKILL.md"), "# Review\n").unwrap();
-    let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
-        "schemaVersion": 2,
-        "packageType": "skill",
-        "source": "thirdParty",
-        "id": "marketplace/review",
-        "version": "1.0.0",
-        "displayName": "Review",
-        "description": "Reviews changes.",
-        "license": "MIT",
-        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
-    }))
-    .unwrap();
-    manifest.validate().unwrap();
-    fs::write(&catalog, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+    let paths = add_skill(root.path(), "review");
+    let version = root.path().join(paths.source);
+    let catalog = root.path().join(paths.catalog);
+    let manifest = crate::validate::read_manifest(&catalog).unwrap();
     let digest = load_package(&version, &manifest)
         .unwrap()
         .digest
@@ -166,6 +176,11 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
     )
     .unwrap_err();
     assert!(error.contains("must be revoked"));
+    assert!(
+        validate_changed(root.path(), base.trim())
+            .unwrap_err()
+            .contains("must be revoked")
+    );
 
     fs::write(
         root.path().join("revocations/revocations.json"),
@@ -213,6 +228,13 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
         TrustedRootChange::AllowReviewedRotation,
     )
     .unwrap();
+    // Restoring identical bytes must not resurrect a removed release.
+    add_skill(root.path(), "review");
+    assert!(
+        validate_changed(root.path(), "HEAD")
+            .unwrap_err()
+            .contains("cannot be reused")
+    );
 }
 
 fn test_repo() -> tempfile::TempDir {
@@ -224,6 +246,8 @@ fn test_repo() -> tempfile::TempDir {
         repo,
         &["config", "user.email", "marketplace@example.invalid"],
     );
+    fs::create_dir(repo.join("policy")).unwrap();
+    fs::write(repo.join("policy/allowed-publishers.txt"), "marketplace\n").unwrap();
     fs::create_dir(repo.join("revocations")).unwrap();
     fs::write(
         repo.join("revocations/revocations.json"),
@@ -246,4 +270,147 @@ fn git(root: &Path, arguments: &[&str]) -> String {
         String::from_utf8_lossy(&output.stderr)
     );
     String::from_utf8(output.stdout).unwrap()
+}
+
+fn add_skill(repo: &Path, name: &str) -> ReleasePaths {
+    let paths = ReleasePaths::from_selector(&format!("skills/{name}/1.0.0")).unwrap();
+    let version = repo.join(&paths.source);
+    let catalog = repo.join(&paths.catalog);
+    fs::create_dir_all(version.join("skill")).unwrap();
+    fs::create_dir_all(catalog.parent().unwrap()).unwrap();
+    fs::write(version.join("README.md"), "published").unwrap();
+    fs::write(version.join("LICENSE"), "MIT").unwrap();
+    fs::write(version.join("skill/SKILL.md"), "# Review\n").unwrap();
+    let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
+        "schemaVersion": 2,
+        "packageType": "skill",
+        "source": "thirdParty",
+        "id": format!("marketplace/{name}"),
+        "version": "1.0.0",
+        "displayName": "Review",
+        "description": "Reviews changes.",
+        "license": "MIT",
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+    fs::write(&catalog, serde_json::to_vec_pretty(&manifest).unwrap()).unwrap();
+    paths
+}
+
+#[test]
+fn one_release_ignores_unrelated_drafts_but_checks_policy_and_identity() {
+    let root = test_repo();
+    let repo = root.path();
+    let selected = add_skill(repo, "selected");
+    let unfinished = add_skill(repo, "unfinished");
+    fs::remove_file(repo.join(unfinished.catalog)).unwrap();
+    let check = || validate_selected(repo, std::slice::from_ref(&selected));
+    check().unwrap();
+    fs::write(repo.join("policy/allowed-publishers.txt"), "another").unwrap();
+    assert!(check().unwrap_err().contains("not allowed"));
+    fs::write(repo.join("policy/allowed-publishers.txt"), "marketplace").unwrap();
+    let path = repo.join(&selected.catalog);
+    let manifest = fs::read_to_string(&path).unwrap();
+    fs::write(
+        path,
+        manifest.replace("marketplace/selected", "marketplace/other"),
+    )
+    .unwrap();
+    assert!(check().unwrap_err().contains("identity"));
+}
+
+#[test]
+fn scoped_validation_rejects_colliding_targets_and_reused_revocations() {
+    let root = test_repo();
+    let repo = root.path();
+    let selected = add_skill(repo, "review");
+    let check = || validate_selected(repo, std::slice::from_ref(&selected));
+    let other = repo.join("catalog/plugins/review/1.0.0.json");
+    fs::create_dir_all(other.parent().unwrap()).unwrap();
+    let mut manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    manifest["id"] = serde_json::json!("marketplace/review");
+    manifest["version"] = serde_json::json!("1.0.0");
+    fs::write(&other, manifest.to_string()).unwrap();
+    assert!(
+        check()
+            .unwrap_err()
+            .contains("duplicated across package types")
+    );
+    fs::remove_file(other).unwrap();
+    fs::write(
+        repo.join("revocations/revocations.json"),
+        serde_json::json!({
+            "schemaVersion": 1, "revoked": [{
+                "id": "marketplace/review", "version": "1.0.0",
+                "digest": format!("sha256:{}", "0".repeat(64))
+            }]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    assert!(check().unwrap_err().contains("revoked version"));
+}
+
+#[cfg(unix)]
+#[test]
+fn scoped_validation_rejects_symlink_parents_on_either_side() {
+    for directory in ["src/skills", "catalog/skills/review"] {
+        let root = test_repo();
+        let repo = root.path();
+        let selected = add_skill(repo, "review");
+        fs::rename(repo.join(directory), repo.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(repo.join("elsewhere"), repo.join(directory)).unwrap();
+        assert!(
+            validate_selected(repo, &[selected])
+                .unwrap_err()
+                .contains("real directory")
+        );
+    }
+}
+
+#[test]
+fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
+    let root = test_repo();
+    let repo = root.path();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "base"]);
+    validate_changed(repo, "HEAD").unwrap();
+    let check = || validate_changed(repo, "HEAD^");
+    let committed = add_skill(repo, "committed");
+    fs::remove_file(repo.join(&committed.source).join("LICENSE")).unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "incomplete payload"]);
+    let staged = add_skill(repo, "staged");
+    fs::remove_file(repo.join(&staged.source).join("LICENSE")).unwrap();
+    git(repo, &["add", "."]);
+    let untracked = add_skill(repo, "untracked");
+    fs::remove_file(repo.join(&untracked.source).join("LICENSE")).unwrap();
+    let error = check().unwrap_err();
+    for release in [committed, staged, untracked] {
+        assert!(error.contains(&release.source), "{error}");
+        fs::write(repo.join(release.source).join("LICENSE"), "MIT").unwrap();
+    }
+    check().unwrap();
+    let path = repo.join("catalog/skills/committed/1.0.0.json");
+    let manifest = fs::read_to_string(&path).unwrap();
+    fs::write(
+        &path,
+        manifest.replace("\"schemaVersion\": 2", "\"schemaVersion\": 1"),
+    )
+    .unwrap();
+    assert!(check().unwrap_err().contains("schemaVersion 2"));
+    fs::write(path, manifest).unwrap();
+    let orphan = add_skill(repo, "orphan");
+    fs::remove_dir_all(repo.join(orphan.source)).unwrap();
+    assert!(check().unwrap_err().contains("orphan"));
+    fs::remove_file(repo.join(orphan.catalog)).unwrap();
+    fs::write(
+        repo.join("policy/allowed-publishers.txt"),
+        "marketplace\nother",
+    )
+    .unwrap();
+    // This minimal fixture intentionally has no templates. A policy edit must check them.
+    assert!(check().unwrap_err().contains("templates"));
 }

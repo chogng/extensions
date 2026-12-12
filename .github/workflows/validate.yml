@@ -2,6 +2,7 @@ name: Validate Extensions submissions
 
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
 
@@ -9,45 +10,112 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      registry: ${{ steps.scope.outputs.registry }}
+      web: ${{ steps.scope.outputs.web }}
+      plugins: ${{ steps.scope.outputs.plugins }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 tests/plan.py ${PR_BASE:+"$PR_BASE"} >> "$GITHUB_OUTPUT"
+
+  plugins:
+    needs: plan
+    if: needs.plan.outputs.plugins != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        plugin: ${{ fromJSON(needs.plan.outputs.plugins) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run plugin tests outside the publisher
+        env:
+          PLUGIN: ${{ matrix.plugin }}
+        run: python3 tests/run_plugin.py "$PLUGIN"
+
   windows:
+    needs: plan
+    if: needs.plan.outputs.full == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Install Rust stable
         run: rustup toolchain install stable --profile minimal
       - name: Test Marketplace tool on Windows
         run: cargo +stable test --locked --workspace
 
-  validate:
+  registry:
+    needs: plan
+    if: needs.plan.outputs.registry != 'none' || needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Build web assets
+        if: needs.plan.outputs.web == 'true'
         run: |
           npm ci
           npm run build:web
       - name: Install Rust stable
-        run: rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+        run: rustup toolchain install stable --profile minimal
       - name: Preserve published version identity
-        if: github.event_name == 'pull_request'
+        if: needs.plan.outputs.registry != 'none'
         env:
-          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
-          ALLOW_ROOT_ROTATION: ${{ contains(github.event.pull_request.labels.*.name, 'trust-root-rotation') }}
+          BASE_REVISION: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          REVIEWED_ROTATION: ${{ contains(github.event.pull_request.labels.*.name, 'trust-root-rotation') }}
         run: |
           args=(cargo +stable run --locked -p marketplace-tool -- check-history . "$BASE_REVISION")
-          if [[ "$ALLOW_ROOT_ROTATION" == "true" ]]; then
+          # The review label is available only on PRs. Queue and main repeat the
+          # release history checks with the same rotation policy as publish.yml.
+          if [[ "$REVIEWED_ROTATION" == "true" || "$GITHUB_EVENT_NAME" != "pull_request" ]]; then
             args+=(--allow-trust-root-rotation)
           fi
           "${args[@]}"
-      - name: Check formatting
-        run: cargo +stable fmt --all -- --check
-      - name: Run tests
-        run: cargo +stable test --locked --workspace
-      - name: Run Clippy
-        run: cargo +stable clippy --locked --workspace --all-targets -- -D warnings
-      - name: Validate Marketplace source
+      - name: Check shared tools
+        if: needs.plan.outputs.full == 'true'
+        run: |
+          rustup component add --toolchain stable rustfmt clippy
+          cargo +stable fmt --all -- --check
+          cargo +stable test --locked --workspace
+          cargo +stable clippy --locked --workspace --all-targets -- -D warnings
+          python3 -m unittest discover -s tests
+      - name: Test catalog rendering
+        if: needs.plan.outputs.web == 'true' && needs.plan.outputs.full != 'true'
+        run: cargo +stable test --locked --workspace 'homepage::'
+      - name: Validate changed package versions
+        if: needs.plan.outputs.registry == 'changed'
+        env:
+          BASE_REVISION: ${{ github.event.pull_request.base.sha }}
+        run: cargo +stable run --locked -p marketplace-tool -- validate-changed . "$BASE_REVISION"
+      - name: Validate the complete registry
+        if: needs.plan.outputs.registry == 'all'
         run: cargo +stable run --locked -p marketplace-tool -- validate .
+
+  # Keep the original required check name across all combinations of skipped jobs.
+  validate:
+    needs: [plan, registry, windows, plugins]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected check to pass
+        env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$FAILED" = false

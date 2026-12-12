@@ -2,6 +2,7 @@ use crate::model::PackageManifest;
 use crate::model::PackagePath;
 use crate::model::PackageType;
 use crate::model::PackageVersion;
+use crate::model::valid_identifier_segment;
 
 pub(crate) const REVOCATIONS_TARGET: &str = "marketplace/revocations.json";
 pub(crate) const REVOCATIONS_SOURCE: &str = "revocations/revocations.json";
@@ -23,6 +24,12 @@ impl ReleasePaths {
         }
     }
 
+    pub(crate) fn from_selector(selector: &str) -> Result<Self, String> {
+        // The catalog grammar requires exactly three components and no payload suffix.
+        Self::from_git_path(&format!("catalog/{selector}.json"))?
+            .ok_or_else(|| format!("invalid release selector '{selector}'"))
+    }
+
     pub(crate) fn from_git_path(path: &str) -> Result<Option<Self>, String> {
         let mut parts = path.split('/');
         let root = parts.next().unwrap_or_default();
@@ -42,7 +49,7 @@ impl ReleasePaths {
         if root == "src" && name == "README.md" && version.is_none() {
             return Ok(None);
         }
-        if matches!(name, "" | "." | "..") || name.contains('\\') {
+        if !valid_identifier_segment(name) {
             return Err(invalid());
         }
         let version = version.ok_or_else(invalid)?;

@@ -27,13 +27,84 @@ pub(crate) fn check_release_history(
     trusted_root_change: TrustedRootChange,
 ) -> Result<(), String> {
     require_revision(repository_root, base_revision)?;
-    let changed = changed_paths(repository_root, base_revision)?;
+    let range = format!("{base_revision}...HEAD");
+    let changed = git_paths(
+        repository_root,
+        &["diff", "--no-renames", "--name-only", "-z", &range, "--"],
+    )?;
+    check_changes(
+        repository_root,
+        base_revision,
+        &changed,
+        trusted_root_change,
+    )?;
+    println!("release history prevents version replacement and preserves append-only revocations");
+    Ok(())
+}
+
+/// Compare the working tree to the branch point, including files Git has not staged yet.
+pub(crate) fn validate_changed(repository_root: &Path, base_revision: &str) -> Result<(), String> {
+    require_revision(repository_root, base_revision)?;
+    let mut changed = git_paths(
+        repository_root,
+        &[
+            "diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            "--merge-base",
+            base_revision,
+            "--",
+        ],
+    )?;
+    changed.extend(git_paths(
+        repository_root,
+        &[
+            "ls-files",
+            "--others",
+            "--exclude-standard",
+            "-z",
+            "--",
+            "src",
+            "catalog",
+            "policy",
+            "revocations",
+            "templates",
+            "distribution",
+        ],
+    )?);
+    let releases = check_changes(
+        repository_root,
+        base_revision,
+        &changed,
+        TrustedRootChange::Reject,
+    )?;
+    if changed.iter().any(|path| {
+        path.starts_with("policy/")
+            || path.starts_with("revocations/")
+            || path.starts_with("templates/")
+    }) {
+        println!("shared registry inputs changed; validating the full repository");
+        crate::validate::validate_repository(repository_root)?;
+        return Ok(());
+    }
+    crate::validate::validate_selected(repository_root, &releases)
+}
+
+fn check_changes(
+    repository_root: &Path,
+    base_revision: &str,
+    changed: &BTreeSet<String>,
+    trusted_root_change: TrustedRootChange,
+) -> Result<Vec<ReleasePaths>, String> {
     let mut releases = BTreeSet::new();
-    for path in &changed {
+    for path in changed {
         if let Some(release) = ReleasePaths::from_git_path(path)? {
             releases.insert(release);
         }
     }
+    let prior_revocations = require_append_only_revocations(repository_root, base_revision)?;
+    let mut additions = Vec::new();
     for ReleasePaths { source, catalog } in releases {
         if path_exists_at_revision(repository_root, base_revision, &source)?
             || path_exists_at_revision(repository_root, base_revision, &catalog)?
@@ -47,6 +118,17 @@ pub(crate) fn check_release_history(
         } else {
             // Historical official plugins can predate localized copy.
             let manifest = crate::validate::read_manifest(&repository_root.join(&catalog))?;
+            if prior_revocations
+                .iter()
+                .any(|revoked| (&revoked.id, &revoked.version) == manifest.identity())
+            {
+                return Err(format!(
+                    "{catalog}: a removed, revoked version cannot be reused"
+                ));
+            }
+            if manifest.schema_version != 2 {
+                return Err(format!("{catalog}: new releases require schemaVersion 2"));
+            }
             if manifest.package_type == PackageType::Plugin
                 && manifest.source == PackageSource::Official
                 && !manifest
@@ -58,6 +140,7 @@ pub(crate) fn check_release_history(
                     "{catalog}: new official plugins require description and overview in en and zh-CN"
                 ));
             }
+            additions.push(ReleasePaths { source, catalog });
         }
     }
     if changed.contains(TRUSTED_ROOT_PATH)
@@ -67,9 +150,7 @@ pub(crate) fn check_release_history(
             "trusted root changes require the reviewed trust-root-rotation release path".into(),
         );
     }
-    require_append_only_revocations(repository_root, base_revision)?;
-    println!("release history prevents version replacement and preserves append-only revocations");
-    Ok(())
+    Ok(additions)
 }
 
 fn require_revision(repository_root: &Path, revision: &str) -> Result<(), String> {
@@ -87,12 +168,11 @@ fn require_revision(repository_root: &Path, revision: &str) -> Result<(), String
     }
 }
 
-fn changed_paths(repository_root: &Path, base_revision: &str) -> Result<BTreeSet<String>, String> {
-    let range = format!("{base_revision}...HEAD");
+fn git_paths(repository_root: &Path, arguments: &[&str]) -> Result<BTreeSet<String>, String> {
     let output = Command::new("git")
         .arg("-C")
         .arg(repository_root)
-        .args(["diff", "--no-renames", "--name-only", "-z", &range, "--"])
+        .args(arguments)
         .output()
         .map_err(|error| format!("git cannot inspect release changes: {error}"))?;
     if !output.status.success() {
@@ -277,7 +357,7 @@ fn path_exists_at_revision(
 fn require_append_only_revocations(
     repository_root: &Path,
     base_revision: &str,
-) -> Result<(), String> {
+) -> Result<BTreeSet<ExactPackageRef>, String> {
     let object = format!("{base_revision}:{REVOCATIONS_SOURCE}");
     let output = Command::new("git")
         .arg("-C")
@@ -295,7 +375,7 @@ fn require_append_only_revocations(
             "revocations are append-only and an existing exact tombstone was removed".into(),
         );
     }
-    Ok(())
+    Ok(previous)
 }
 
 #[cfg(test)]

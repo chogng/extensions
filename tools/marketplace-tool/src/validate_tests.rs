@@ -28,7 +28,6 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             .or_insert(manifest);
     }
 
-    let mut cards_by_id = BTreeMap::new();
     for card in &cards {
         let id = card["id"].as_str().expect("catalog card must have an ID");
         let manifest = latest_manifests
@@ -57,35 +56,25 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             ))
         });
         assert_eq!(card["iconUrl"], icon.unwrap_or(Value::Null));
-        cards_by_id.insert(id, card);
+        let kinds: Vec<_> = manifest
+            .capabilities
+            .iter()
+            .map(|c| c.kind.to_string())
+            .collect();
+        assert_eq!(
+            card["capabilityCount"],
+            kinds.len(),
+            "{id} capability count"
+        );
+        assert_eq!(
+            card["capabilitySummary"],
+            kinds.join(" · "),
+            "{id} capability summary"
+        );
     }
     assert!(
         latest_manifests.is_empty(),
         "missing catalog cards for {:?}",
         latest_manifests.keys().collect::<Vec<_>>()
     );
-
-    for (id, targets) in [
-        ("marketplace/github", json!(["ide", "agents"])),
-        ("marketplace/chatgpt-web", json!(["agents"])),
-        ("marketplace/docs", json!(["ide", "agents"])),
-        ("marketplace/python", json!(["ide"])),
-        ("marketplace/zig", json!(["ide"])),
-        ("marketplace/syntax-markdown-basics", json!(["ide"])),
-    ] {
-        let card = cards_by_id
-            .get(id)
-            .unwrap_or_else(|| panic!("missing catalog card for {id}"));
-        assert_eq!(card["uiTargets"], targets, "{id} uiTargets");
-    }
-
-    let github_capabilities = cards_by_id["marketplace/github"]["capabilitySummary"]
-        .as_str()
-        .expect("GitHub catalog card must summarize capabilities");
-    for kind in ["connector", "mcp", "skill"] {
-        assert!(
-            github_capabilities.split(" · ").any(|item| item == kind),
-            "GitHub catalog card must list {kind}"
-        );
-    }
 }

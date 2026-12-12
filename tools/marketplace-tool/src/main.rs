@@ -31,6 +31,13 @@ fn run() -> Result<(), String> {
             validate::validate_repository(Path::new(repository_root))?;
             Ok(())
         }
+        [command, repository_root, selector] if command == "validate" => {
+            let release = layout::ReleasePaths::from_selector(selector)?;
+            validate::validate_selected(Path::new(repository_root), &[release])
+        }
+        [command, repository_root, base_revision] if command == "validate-changed" => {
+            history::validate_changed(Path::new(repository_root), base_revision)
+        }
         [command, repository_root, base_revision] if command == "check-history" => {
             history::check_release_history(
                 Path::new(repository_root),
@@ -92,5 +99,5 @@ fn run() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool validate <repository-root>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
+    "usage:\n  marketplace-tool validate <repository-root> [<family>/<name>/<version>]\n  marketplace-tool validate-changed <repository-root> <base-revision>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
 }
