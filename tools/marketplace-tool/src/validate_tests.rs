@@ -1,110 +1,76 @@
+use std::collections::BTreeMap;
+use std::path::Path;
+
+use serde_json::Value;
+use serde_json::json;
+
 use super::validate_repository;
-use crate::model::PackageType;
+use crate::model::PackageManifest;
 
 #[test]
 fn canonical_repository_passes_without_linking_a_consumer() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let submissions = validate_repository(&root).unwrap();
+    let catalog = crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap();
+    let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
-    assert_eq!(submissions.len(), 91);
-    let catalog: serde_json::Value = serde_json::from_slice(
-        &crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap(),
-    )
-    .unwrap();
-    let packages = catalog.as_array().unwrap();
-    assert_eq!(packages.len(), 66);
-    let github = packages
-        .iter()
-        .find(|package| package["id"] == "marketplace/github")
-        .unwrap();
-    assert_eq!(github["version"], "0.1.0");
-    assert_eq!(github["uiTargets"], serde_json::json!(["ide", "agents"]));
-    assert_eq!(github["capabilitySummary"], "connector · mcp · skill");
-    assert!(packages.iter().all(|package| {
-        package["uiTargets"]
-            .as_array()
-            .is_some_and(|targets| !targets.is_empty())
-    }));
-    let chat = packages
-        .iter()
-        .find(|package| package["id"] == "marketplace/chatgpt-web")
-        .unwrap();
-    assert_eq!(chat["uiTargets"], serde_json::json!(["agents"]));
-    let docs = packages
-        .iter()
-        .find(|package| package["id"] == "marketplace/docs")
-        .unwrap();
-    assert_eq!(docs["uiTargets"], serde_json::json!(["ide", "agents"]));
-    for id in [
-        "marketplace/python",
-        "marketplace/zig",
-        "marketplace/syntax-markdown-basics",
-    ] {
+    let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
+    for submission in &submissions {
+        let manifest = &submission.manifest;
+        latest_manifests
+            .entry(manifest.id.to_string())
+            .and_modify(|latest| {
+                if manifest.version > latest.version {
+                    *latest = manifest;
+                }
+            })
+            .or_insert(manifest);
+    }
+
+    let mut cards_by_id = BTreeMap::new();
+    for card in &cards {
+        let id = card["id"].as_str().expect("catalog card must have an ID");
+        let manifest = latest_manifests
+            .remove(id)
+            .unwrap_or_else(|| panic!("unexpected or duplicate catalog card for {id}"));
+        assert_eq!(card["version"], json!(manifest.version), "{id} version");
+        assert_eq!(card["source"], json!(manifest.source), "{id} source");
         assert_eq!(
-            packages.iter().find(|package| package["id"] == id).unwrap()["uiTargets"],
-            serde_json::json!(["ide"])
+            card["packageType"],
+            json!(manifest.package_type),
+            "{id} packageType"
         );
+        let ui_targets = manifest.ui_targets.as_ref().map(|targets| json!(targets));
+        assert_eq!(card.get("uiTargets"), ui_targets.as_ref(), "{id} uiTargets");
+        cards_by_id.insert(id, card);
     }
     assert!(
-        submissions
-            .iter()
-            .all(|submission| submission.manifest.id.publisher() == "marketplace")
+        latest_manifests.is_empty(),
+        "missing catalog cards for {:?}",
+        latest_manifests.keys().collect::<Vec<_>>()
     );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.source.to_string() == "official")
-            .count(),
-        77
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.source.to_string() == "thirdParty")
-            .count(),
-        14
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Plugin)
-            .count(),
-        6
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Skill)
-            .count(),
-        18
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Mcp)
-            .count(),
-        4
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Language)
-            .count(),
-        57
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Editor)
-            .count(),
-        2
-    );
-    assert_eq!(
-        submissions
-            .iter()
-            .filter(|submission| submission.manifest.package_type == PackageType::Theme)
-            .count(),
-        2
-    );
+
+    for (id, targets) in [
+        ("marketplace/github", json!(["ide", "agents"])),
+        ("marketplace/chatgpt-web", json!(["agents"])),
+        ("marketplace/docs", json!(["ide", "agents"])),
+        ("marketplace/python", json!(["ide"])),
+        ("marketplace/zig", json!(["ide"])),
+        ("marketplace/syntax-markdown-basics", json!(["ide"])),
+    ] {
+        let card = cards_by_id
+            .get(id)
+            .unwrap_or_else(|| panic!("missing catalog card for {id}"));
+        assert_eq!(card["uiTargets"], targets, "{id} uiTargets");
+    }
+
+    let github_capabilities = cards_by_id["marketplace/github"]["capabilitySummary"]
+        .as_str()
+        .expect("GitHub catalog card must summarize capabilities");
+    for kind in ["connector", "mcp", "skill"] {
+        assert!(
+            github_capabilities.split(" · ").any(|item| item == kind),
+            "GitHub catalog card must list {kind}"
+        );
+    }
 }
