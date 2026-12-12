@@ -22,7 +22,7 @@ pub(crate) fn revoke_package(
     let submission = source
         .submissions
         .iter()
-        .find(|submission| submission.manifest.id == id && submission.manifest.version == version)
+        .find(|submission| submission.manifest.identity() == (&id, &version))
         .ok_or_else(|| format!("package {id}@{version} is not present in Marketplace source"))?;
     let package = ExactPackageRef {
         id,
@@ -53,13 +53,14 @@ pub(crate) fn validate_revocation_source(
     let path = repository_root.join(REVOCATIONS_SOURCE);
     let bytes =
         fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
-    let revoked: BTreeMap<_, _> = parse_revocations(&bytes)?
-        .into_iter()
-        .map(|package| ((package.id, package.version), package.digest))
+    let revoked = parse_revocations(&bytes)?;
+    let by_version: BTreeMap<_, _> = revoked
+        .iter()
+        .map(|package| ((&package.id, &package.version), &package.digest))
         .collect();
     for submission in submissions {
         let manifest = &submission.manifest;
-        let digest = revoked.get(&(manifest.id.clone(), manifest.version.clone()));
+        let digest = by_version.get(&manifest.identity()).copied();
         if digest.is_some_and(|digest| digest != &submission.snapshot.digest) {
             return Err(format!(
                 "revoked version {}@{} cannot be reused with different bytes",
@@ -78,45 +79,36 @@ pub(crate) fn read_revocations(path: &Path) -> Result<BTreeSet<ExactPackageRef>,
 }
 
 pub(crate) fn parse_revocations(bytes: &[u8]) -> Result<BTreeSet<ExactPackageRef>, String> {
-    let value: serde_json::Value = serde_json::from_slice(bytes)
+    let mut document: serde_json::Map<String, serde_json::Value> = serde_json::from_slice(bytes)
         .map_err(|error| format!("revocations JSON is invalid: {error}"))?;
-    let object = value
-        .as_object()
-        .ok_or_else(|| "revocations document must be an object".to_owned())?;
-    if object.len() != 2
-        || object
+    if document.len() != 2
+        || document
             .get("schemaVersion")
             .and_then(serde_json::Value::as_u64)
             != Some(1)
     {
         return Err("revocations document must contain only schemaVersion 1 and revoked".into());
     }
-    let entries = object
-        .get("revoked")
-        .and_then(serde_json::Value::as_array)
-        .ok_or_else(|| "revocations document must contain a revoked array".to_owned())?;
-    let mut exact_versions = BTreeMap::new();
+    let Some(serde_json::Value::Array(entries)) = document.remove("revoked") else {
+        return Err("revocations document must contain a revoked array".into());
+    };
     let mut revoked = BTreeSet::new();
-    for value in entries {
-        let entry = value
-            .as_object()
-            .ok_or_else(|| "each revocation must be an object".to_owned())?;
-        if entry.len() != 3
-            || !entry.contains_key("id")
-            || !entry.contains_key("version")
-            || !entry.contains_key("digest")
-        {
-            return Err("each revocation must contain only id, version, and digest".into());
+    for entry in entries {
+        if !entry.is_object() {
+            return Err("each revocation must be an object".into());
         }
-        let package: ExactPackageRef = serde_json::from_value(value.clone())
+        // ExactPackageRef already requires all three fields and denies unknown ones.
+        let package: ExactPackageRef = serde_json::from_value(entry)
             .map_err(|error| format!("revocation package reference is invalid: {error}"))?;
-        let key = (package.id.clone(), package.version.clone());
-        if let Some(existing) = exact_versions.insert(key, package.digest.clone())
-            && existing != package.digest
-        {
-            return Err("one package version cannot be revoked with multiple digests".into());
-        }
         revoked.insert(package);
+    }
+    // The set orders by id, version and then digest. Equal triples are already deduplicated.
+    if revoked
+        .iter()
+        .zip(revoked.iter().skip(1))
+        .any(|(a, b)| a.id == b.id && a.version == b.version)
+    {
+        return Err("one package version cannot be revoked with multiple digests".into());
     }
     Ok(revoked)
 }

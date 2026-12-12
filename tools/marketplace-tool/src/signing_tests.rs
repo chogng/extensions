@@ -1,12 +1,7 @@
 use std::collections::BTreeMap;
 use std::fs;
 
-use tough::TargetName;
-
 use super::*;
-use crate::metadata::package_catalog_metadata;
-use crate::metadata::package_identity_metadata;
-use crate::model::ExactPackageRef;
 use crate::model::PackageDigest;
 use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
@@ -19,7 +14,7 @@ fn http_delegation_alias_matches_the_tuf_encoded_metadata() {
     let signed = br#"{"signed":"publisher"}"#;
     fs::write(metadata.join("publishers%2Fexample.json"), signed).unwrap();
 
-    write_http_delegation_aliases(&metadata, &["example".into()]).unwrap();
+    write_http_delegation_aliases(&metadata, ["example"]).unwrap();
 
     assert_eq!(
         fs::read(metadata.join("publishers/example.json")).unwrap(),
@@ -43,35 +38,27 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
         "consumers": {"some-host": {"metadataPath": ".marketplace/consumers/some-host.json"}}
     }))
     .unwrap();
-    let package = ExactPackageRef {
-        id: manifest.id.clone(),
-        version: manifest.version.clone(),
+    let snapshot = crate::model::PackageSnapshot {
         digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
-    };
-    let artifact = PackageArtifact {
-        package,
-        manifest,
-        snapshot: crate::model::PackageSnapshot {
-            digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
-            stats: PackageFileStats {
-                file_count: 4,
-                total_bytes: 512,
-            },
-            consumer_metadata: BTreeMap::from([(
-                "some-host".to_owned(),
-                serde_json::json!({"arbitrary": true}),
-            )]),
+        stats: PackageFileStats {
+            file_count: 4,
+            total_bytes: 512,
         },
-        path: std::path::PathBuf::from("review.zip"),
-        target_name: TargetName::new("packages/example/review/1.0.0.zip").unwrap(),
+        consumer_metadata: BTreeMap::from([(
+            "some-host".to_owned(),
+            serde_json::json!({"arbitrary": true}),
+        )]),
     };
+    let fields = package_metadata(&manifest, &snapshot);
+    let identity = &fields["marketplacePackage"];
+    let catalog = &fields["marketplaceCatalog"];
 
-    let identity = package_identity_metadata(&artifact.package);
-    let catalog = package_catalog_metadata(&artifact.manifest, &artifact.snapshot);
-
+    assert_eq!(identity["packageDigest"], snapshot.digest.to_string());
     assert_eq!(identity["schemaVersion"], 1);
     assert_eq!(identity["id"], "example/review");
     assert!(identity.get("manifest").is_none());
+    assert_eq!(catalog["manifest"], serde_json::json!(manifest));
+    assert!(!fields.contains_key("marketplaceListing"));
     assert_eq!(catalog["manifest"]["displayName"], "Review");
     assert_eq!(
         catalog["manifest"]["uiTargets"],
@@ -80,4 +67,27 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
     assert_eq!(catalog["consumerMetadata"]["some-host"]["arbitrary"], true);
     assert_eq!(catalog["packageFileCount"], 4);
     assert_eq!(catalog["packageSizeBytes"], 512);
+}
+
+#[test]
+fn localized_manifest_generates_a_v1_summary_and_the_signed_translations() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/plugin");
+    let mut manifest = crate::validate::read_manifest(&root.join("catalog.json")).unwrap();
+    manifest.show_download_count = Some(false);
+    let snapshot = crate::package::load_package(&root.join("package"), &manifest).unwrap();
+    let fields = package_metadata(&manifest, &snapshot);
+    let catalog = &fields["marketplaceCatalog"];
+    let listing = &fields["marketplaceListing"];
+    assert_eq!(
+        listing["description"],
+        serde_json::json!(manifest.description)
+    );
+    assert_eq!(listing["overview"], serde_json::json!(manifest.overview));
+    assert_eq!(
+        catalog["manifest"]["description"],
+        listing["description"]["en"]
+    );
+    for field in ["overview", "homepage", "showDownloadCount"] {
+        assert!(catalog["manifest"].get(field).is_none());
+    }
 }

@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/github",
+  "version": "0.1.2",
+  "displayName": "GitHub",
+  "description": {
+    "en": "Manage issues and pull requests, and check CI status.",
+    "zh-CN": "管理议题和拉取请求，查看持续集成状态。"
+  },
+  "overview": {
+    "en": "Share a pull request link in chat to review code changes, read feedback, or find out which checks failed. You can also create issues, add labels, and post comments in repositories your connected GitHub account can access.",
+    "zh-CN": "在聊天中粘贴拉取请求链接，即可查看代码改动、审阅意见和未通过的检查。还可以在已连接的 GitHub 账号有权访问的仓库中创建议题、添加标签和发表评论。"
+  },
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "github",
+      "path": "connectors/github.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "github",
+      "path": "mcp/github.json"
+    },
+    {
+      "kind": "skill",
+      "id": "github-workflow",
+      "path": "skills/github-workflow"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

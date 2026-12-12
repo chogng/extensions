@@ -4,9 +4,6 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use crate::homepage::write_homepage;
-use crate::language_index::LANGUAGE_INDEX_TARGET;
-use crate::layout::REVOCATIONS_TARGET;
-use crate::package::PackageArtifact;
 use crate::package::write_package;
 use crate::signing::require_signing_material;
 use crate::signing::runtime;
@@ -37,31 +34,25 @@ pub(crate) fn build_distribution(
         .tempdir_in(parent)
         .map_err(|error| format!("distribution staging directory cannot be created: {error}"))?;
     let targets_root = staging.path().join("targets");
-    let mut artifacts = Vec::<PackageArtifact>::new();
     for submission in submissions {
-        artifacts.push(write_package(submission, &targets_root)?);
+        write_package(submission, &targets_root)?;
     }
-    write_target(&targets_root, LANGUAGE_INDEX_TARGET, &source.language_index)?;
-    write_target(&targets_root, REVOCATIONS_TARGET, &source.revocations)?;
+    for (name, bytes) in &source.registry_targets {
+        write_target(&targets_root, name, bytes)?;
+    }
     runtime()?.block_on(sign_distribution(
         key_root,
         trusted_root,
         staging.path(),
         version,
-        &artifacts,
-        &source.listings,
+        &source,
     ))?;
-    write_homepage(
-        submissions,
-        repository_root,
-        staging.path(),
-        &source.listings,
-    )?;
+    write_homepage(submissions, staging.path())?;
 
     publish_staging(staging.keep(), output_root, parent)?;
     println!(
         "built metadata version {metadata_version} with {} signed package target(s)",
-        artifacts.len()
+        submissions.len()
     );
     Ok(())
 }

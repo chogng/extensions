@@ -1,17 +1,16 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::Write;
-use std::path::Component;
 use std::path::Path;
 use std::process::Command;
 
 use crate::layout::REVOCATIONS_SOURCE;
-use crate::layout::RepositoryLayout;
+use crate::layout::ReleasePaths;
 use crate::model::ExactPackageRef;
 use crate::model::PackageManifest;
 use crate::model::PackagePath;
+use crate::model::PackageSource;
 use crate::model::PackageType;
-use crate::model::PackageVersion;
 use crate::package::load_package;
 use crate::revocation::parse_revocations;
 
@@ -29,46 +28,36 @@ pub(crate) fn check_release_history(
 ) -> Result<(), String> {
     require_revision(repository_root, base_revision)?;
     let changed = changed_paths(repository_root, base_revision)?;
-    let mut changed_version_roots = BTreeSet::new();
-    let mut changed_catalog_manifests = BTreeSet::new();
+    let mut releases = BTreeSet::new();
     for path in &changed {
-        if let Some(version_root) = package_version_root(path)? {
-            changed_version_roots.insert(version_root);
-        }
-        if let Some(catalog_manifest) = catalog_manifest_path(path)? {
-            changed_catalog_manifests.insert(catalog_manifest);
+        if let Some(release) = ReleasePaths::from_git_path(path)? {
+            releases.insert(release);
         }
     }
-    for version_root in changed_version_roots {
-        if path_exists_at_revision(repository_root, base_revision, &version_root)? {
-            if repository_root.join(&version_root).exists() {
+    for ReleasePaths { source, catalog } in releases {
+        if path_exists_at_revision(repository_root, base_revision, &source)?
+            || path_exists_at_revision(repository_root, base_revision, &catalog)?
+        {
+            if repository_root.join(&source).exists() || repository_root.join(&catalog).exists() {
                 return Err(format!(
-                    "published package version '{version_root}' cannot be overwritten; create a new SemVer directory"
+                    "published release '{source}' and '{catalog}' cannot be overwritten; create a new SemVer release"
                 ));
             }
-            let catalog_manifest = catalog_manifest_for_version_root(&version_root)?;
-            require_revoked_deletion(
-                repository_root,
-                base_revision,
-                &version_root,
-                &catalog_manifest,
-            )?;
-        }
-    }
-    for catalog_manifest in changed_catalog_manifests {
-        if path_exists_at_revision(repository_root, base_revision, &catalog_manifest)? {
-            if repository_root.join(&catalog_manifest).exists() {
+            require_revoked_deletion(repository_root, base_revision, &source, &catalog)?;
+        } else {
+            // Historical official plugins can predate localized copy.
+            let manifest = crate::validate::read_manifest(&repository_root.join(&catalog))?;
+            if manifest.package_type == PackageType::Plugin
+                && manifest.source == PackageSource::Official
+                && !manifest
+                    .overview
+                    .as_ref()
+                    .is_some_and(|copy| copy.contains_key("zh-CN"))
+            {
                 return Err(format!(
-                    "published catalog manifest '{catalog_manifest}' cannot be overwritten; create a new SemVer release"
+                    "{catalog}: new official plugins require description and overview in en and zh-CN"
                 ));
             }
-            let version_root = version_root_for_catalog_manifest(&catalog_manifest)?;
-            require_revoked_deletion(
-                repository_root,
-                base_revision,
-                &version_root,
-                &catalog_manifest,
-            )?;
         }
     }
     if changed.contains(TRUSTED_ROOT_PATH)
@@ -103,7 +92,7 @@ fn changed_paths(repository_root: &Path, base_revision: &str) -> Result<BTreeSet
     let output = Command::new("git")
         .arg("-C")
         .arg(repository_root)
-        .args(["diff", "--name-only", "-z", &range, "--"])
+        .args(["diff", "--no-renames", "--name-only", "-z", &range, "--"])
         .output()
         .map_err(|error| format!("git cannot inspect release changes: {error}"))?;
     if !output.status.success() {
@@ -119,117 +108,6 @@ fn changed_paths(repository_root: &Path, base_revision: &str) -> Result<BTreeSet
                 .map_err(|_| "changed path is not portable UTF-8".to_owned())
         })
         .collect()
-}
-
-fn package_version_root(path: &str) -> Result<Option<String>, String> {
-    let components = Path::new(path).components().collect::<Vec<_>>();
-    if !matches!(components.first(), Some(Component::Normal(value)) if value.to_str() == Some("src"))
-    {
-        return Ok(None);
-    }
-    let family = components.get(1).and_then(|component| match component {
-        Component::Normal(value) => value.to_str(),
-        _ => None,
-    });
-    if !family.is_some_and(|value| PackageType::from_family_directory(value).is_some()) {
-        return Ok(None);
-    }
-    if components.len() == 3
-        && matches!(components.get(2), Some(Component::Normal(value)) if *value == "README.md")
-    {
-        return Ok(None);
-    }
-    if components.len() < 4 {
-        return Err(format!(
-            "package change '{path}' is outside a package version directory"
-        ));
-    }
-    let segments = components[..4]
-        .iter()
-        .map(|component| match component {
-            Component::Normal(value) => value
-                .to_str()
-                .map(str::to_owned)
-                .ok_or_else(|| "package path is not portable UTF-8".to_owned()),
-            _ => Err("package path is not canonical".to_owned()),
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(Some(segments.join("/")))
-}
-
-fn catalog_manifest_path(path: &str) -> Result<Option<String>, String> {
-    let components = Path::new(path).components().collect::<Vec<_>>();
-    if !matches!(components.first(), Some(Component::Normal(value)) if value.to_str() == Some("catalog"))
-    {
-        return Ok(None);
-    }
-    let source_root = components.get(1).and_then(|component| match component {
-        Component::Normal(value) => value.to_str(),
-        _ => None,
-    });
-    if components.len() != 4
-        || !source_root.is_some_and(|value| PackageType::from_family_directory(value).is_some())
-        || !matches!(components.last(), Some(Component::Normal(value)) if value.to_str().is_some_and(|value| value.ends_with(".json")))
-    {
-        return Err(format!(
-            "catalog change '{path}' must be catalog/<plugins|skills|mcp|languages|themes>/<package>/<version>.json"
-        ));
-    }
-    Ok(Some(path.to_owned()))
-}
-
-fn catalog_manifest_for_version_root(version_root: &str) -> Result<String, String> {
-    let components = Path::new(version_root)
-        .components()
-        .map(|component| match component {
-            Component::Normal(value) => value
-                .to_str()
-                .map(str::to_owned)
-                .ok_or_else(|| "package path is not portable UTF-8".to_owned()),
-            _ => Err("package path is not canonical".to_owned()),
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if components.len() != 4 || components[0] != "src" {
-        return Err(format!("package version root '{version_root}' is invalid"));
-    }
-    let package_type = PackageType::from_family_directory(&components[1])
-        .ok_or_else(|| format!("package version root '{version_root}' has an unknown family"))?;
-    let version = PackageVersion::new(&components[3])?;
-    Ok(RepositoryLayout::catalog_relative(
-        package_type,
-        &components[2],
-        &version,
-    ))
-}
-
-fn version_root_for_catalog_manifest(catalog_manifest: &str) -> Result<String, String> {
-    let components = Path::new(catalog_manifest)
-        .components()
-        .map(|component| match component {
-            Component::Normal(value) => value
-                .to_str()
-                .map(str::to_owned)
-                .ok_or_else(|| "package path is not portable UTF-8".to_owned()),
-            _ => Err("package path is not canonical".to_owned()),
-        })
-        .collect::<Result<Vec<_>, _>>()?;
-    if components.len() != 4 || components[0] != "catalog" {
-        return Err(format!(
-            "catalog manifest '{catalog_manifest}' does not identify a package version"
-        ));
-    }
-    let package_type = PackageType::from_family_directory(&components[1])
-        .ok_or_else(|| format!("catalog manifest '{catalog_manifest}' has an unknown family"))?;
-    let version = components[3]
-        .strip_suffix(".json")
-        .ok_or_else(|| format!("catalog manifest '{catalog_manifest}' has no JSON suffix"))?;
-    let version = PackageVersion::new(version)?;
-    Ok(format!(
-        "src/{}/{}/{}",
-        package_type.family_directory(),
-        components[2],
-        version
-    ))
 }
 
 fn require_revoked_deletion(

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/chatgpt-web",
+  "version": "1.0.2",
+  "displayName": "ChatGPT Web",
+  "description": {
+    "en": "Start or continue ChatGPT conversations in the Agent Window.",
+    "zh-CN": "在智能体窗口中新建或继续 ChatGPT 对话。"
+  },
+  "overview": {
+    "en": "Choose a model available to your ChatGPT account, or open a conversation from your history and pick up where you left off. The Web and experimental ChatGPT entries share the account signed in to Ash.\n\nChatGPT Web requires Ash desktop with MCP chat provider support on macOS or Linux and Node.js 22 or later on PATH. Reload the window after installation, then sign in to ChatGPT in Ash.",
+    "zh-CN": "可以选择 ChatGPT 账号可用的模型，也可以从历史记录中打开对话，接着上次的话题聊。网页版和实验版两个入口共用在 Ash 中登录的 ChatGPT 账号。\n\n插件需要在 macOS 或 Linux 上使用支持 MCP 聊天提供程序的 Ash 桌面版，并确保 PATH 中有 Node.js 22 或更高版本。安装后重新加载窗口，再在 Ash 中登录 ChatGPT。"
+  },
+  "license": "LicenseRef-Ash",
+  "capabilities": [
+    {
+      "kind": "mcp",
+      "id": "chat-provider",
+      "path": "mcp/package.json"
+    }
+  ],
+  "uiTargets": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

@@ -3,6 +3,48 @@ use serde_json::json;
 use super::PackageManifest;
 
 #[test]
+fn localized_copy_and_display_options_round_trip_and_are_validated_together() {
+    let mut value = json!({
+        "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
+        "id": "example/review", "version": "1.0.0", "displayName": "Review",
+        "description": {"en": "Review changes.", "zh-CN": "审查改动。"},
+        "overview": {"en": "Ask about a diff.", "zh-CN": "询问改动详情。"},
+        "homepage": "https://example.com/review", "showDownloadCount": false,
+        "license": "MIT", "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+    });
+    let manifest: PackageManifest = serde_json::from_value(value.clone()).unwrap();
+    manifest.validate().unwrap();
+    assert_eq!(serde_json::to_value(manifest).unwrap(), value);
+    for (pointer, replacement) in [
+        ("/schemaVersion", json!(1)),
+        (
+            "/description",
+            json!("Plain text with a localized overview."),
+        ),
+        ("/overview", json!(null)),
+        ("/overview", json!({"en": "Missing translation."})),
+        ("/overview/en", json!(" Review changes. ")),
+        ("/overview/en", json!(" ")),
+        ("/overview/zh-CN", json!("字".repeat(1366))),
+        ("/description/en", json!("Read\nfiles.")),
+        ("/description/zh-CN", json!("字".repeat(121))),
+        ("/homepage", json!("http://example.com")),
+        ("/homepage", json!("https://user@example.com")),
+        ("/homepage", json!("https://example.com/#details")),
+    ] {
+        let mut invalid = value.clone();
+        *invalid.pointer_mut(pointer).unwrap() = replacement;
+        let invalid: PackageManifest = serde_json::from_value(invalid).unwrap();
+        assert!(invalid.validate().is_err(), "{pointer}");
+    }
+    for key in ["description", "overview"] {
+        value[key].as_object_mut().unwrap().remove("en");
+    }
+    let missing_english: PackageManifest = serde_json::from_value(value).unwrap();
+    assert!(missing_english.validate().is_err());
+}
+
+#[test]
 fn schema_two_editor_family_requires_one_editor_asset_and_explicit_executable_runtimes() {
     let value = json!({
         "schemaVersion": 2, "packageType": "editor", "source": "thirdParty",
@@ -362,26 +404,11 @@ fn plugin_rejects_a_skill_without_an_integration() {
 #[test]
 fn publication_and_deployment_cover_every_package_family() {
     let workflow = include_str!("../../../.github/workflows/publish.yml");
-    let loops: Vec<_> = workflow
-        .lines()
-        .filter_map(|line| {
-            line.trim()
-                .strip_prefix("for catalog_root in ")?
-                .strip_suffix("; do")
-        })
-        .collect();
     assert_eq!(
-        loops.len(),
+        workflow
+            .matches("for catalog_path in catalog/*/*/*.json; do")
+            .count(),
         2,
-        "release mirrors and deployed targets must both be checked"
+        "release mirrors and deployed targets must both enumerate all version manifests"
     );
-    let expected: std::collections::BTreeSet<_> = super::PackageType::all()
-        .into_iter()
-        .map(|kind| format!("catalog/{}", kind.family_directory()))
-        .collect();
-    for roots in loops {
-        let actual: std::collections::BTreeSet<_> =
-            roots.split_whitespace().map(str::to_owned).collect();
-        assert_eq!(actual, expected);
-    }
 }

@@ -7,9 +7,7 @@ use std::path::PathBuf;
 use semver::Version;
 use semver::VersionReq;
 use serde::Deserialize;
-use serde::Deserializer;
 use serde::Serialize;
-use serde::Serializer;
 use serde_json::Value;
 
 const MAX_PACKAGE_ID_BYTES: usize = 128;
@@ -20,7 +18,8 @@ const SHA256_PREFIX: &str = "sha256:";
 const SHA256_HEX_BYTES: usize = 64;
 
 /// Stable publisher-qualified identity of one Marketplace package.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(try_from = "String")]
 pub(crate) struct PackageId(String);
 
 impl PackageId {
@@ -60,26 +59,17 @@ impl fmt::Display for PackageId {
     }
 }
 
-impl Serialize for PackageId {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&self.0)
-    }
-}
+impl TryFrom<String> for PackageId {
+    type Error = String;
 
-impl<'de> Deserialize<'de> for PackageId {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Self::new(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    fn try_from(value: String) -> Result<Self, String> {
+        Self::new(value)
     }
 }
 
 /// Exact semantic version of one Marketplace package.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(transparent)]
 pub(crate) struct PackageVersion(Version);
 
 impl PackageVersion {
@@ -96,26 +86,9 @@ impl fmt::Display for PackageVersion {
     }
 }
 
-impl Serialize for PackageVersion {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&self.0.to_string())
-    }
-}
-
-impl<'de> Deserialize<'de> for PackageVersion {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Self::new(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
-    }
-}
-
 /// Lowercase self-describing digest of an exact normalized package payload.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(try_from = "String")]
 pub(crate) struct PackageDigest(String);
 
 impl PackageDigest {
@@ -145,21 +118,11 @@ impl fmt::Display for PackageDigest {
     }
 }
 
-impl Serialize for PackageDigest {
-    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
-    where
-        S: Serializer,
-    {
-        serializer.serialize_str(&self.0)
-    }
-}
+impl TryFrom<String> for PackageDigest {
+    type Error = String;
 
-impl<'de> Deserialize<'de> for PackageDigest {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Self::new(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    fn try_from(value: String) -> Result<Self, String> {
+        Self::new(value)
     }
 }
 
@@ -197,8 +160,8 @@ pub(crate) struct Submission {
 }
 
 /// Portable package-relative path used by a capability or consumer adapter.
-#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd, Serialize)]
-#[serde(transparent)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(try_from = "String")]
 pub(crate) struct PackagePath(String);
 
 impl PackagePath {
@@ -230,12 +193,11 @@ impl fmt::Display for PackagePath {
     }
 }
 
-impl<'de> Deserialize<'de> for PackagePath {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        Self::new(String::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+impl TryFrom<String> for PackagePath {
+    type Error = String;
+
+    fn try_from(value: String) -> Result<Self, String> {
+        Self::new(value)
     }
 }
 
@@ -245,6 +207,23 @@ impl<'de> Deserialize<'de> for PackagePath {
 pub(crate) enum UiTarget {
     Ide,
     Agents,
+}
+
+/// A short English summary or a set of translations including English.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(untagged)]
+pub(crate) enum Description {
+    Plain(String),
+    Localized(BTreeMap<String, String>),
+}
+
+impl Description {
+    pub(crate) fn english(&self) -> &str {
+        match self {
+            Self::Plain(text) => text,
+            Self::Localized(translations) => &translations["en"],
+        }
+    }
 }
 
 /// Product-independent catalog metadata signed by the Marketplace.
@@ -257,7 +236,13 @@ pub(crate) struct PackageManifest {
     pub(crate) id: PackageId,
     pub(crate) version: PackageVersion,
     pub(crate) display_name: String,
-    pub(crate) description: String,
+    pub(crate) description: Description,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) overview: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) homepage: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) show_download_count: Option<bool>,
     pub(crate) license: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) icon: Option<PackagePath>,
@@ -277,6 +262,68 @@ pub(crate) struct PackageManifest {
 }
 
 impl PackageManifest {
+    pub(crate) fn identity(&self) -> (&PackageId, &PackageVersion) {
+        (&self.id, &self.version)
+    }
+
+    fn validate_presentation(&self) -> Result<(), String> {
+        if self.schema_version != 2
+            && (self.homepage.is_some()
+                || self.show_download_count.is_some()
+                || self.overview.is_some()
+                || matches!(self.description, Description::Localized(_)))
+        {
+            return Err(
+                "localized copy, homepage and showDownloadCount require schemaVersion 2".into(),
+            );
+        }
+        if let Some(homepage) = &self.homepage {
+            validate_credential_free_https_url(homepage, "homepage")?;
+        }
+        let (descriptions, overviews) = match (&self.description, &self.overview) {
+            (Description::Plain(text), None) => {
+                if text.trim().is_empty() || text.len() > 4096 {
+                    return Err("catalog manifest description is empty or too large".into());
+                }
+                return Ok(());
+            }
+            (Description::Localized(descriptions), Some(overview)) => (descriptions, overview),
+            _ => return Err("localized description and overview must be supplied together".into()),
+        };
+        if descriptions.len() > 32
+            || !descriptions.contains_key("en")
+            || !descriptions.keys().eq(overviews.keys())
+        {
+            return Err(
+                "description and overview must have matching languages including en, at most 32"
+                    .into(),
+            );
+        }
+        for (locale, description) in descriptions {
+            if !valid_locale(locale) {
+                return Err(format!("invalid language tag {locale}"));
+            }
+            if description.trim().is_empty()
+                || description.contains(['\r', '\n'])
+                || description.chars().count() > 120
+            {
+                return Err(format!(
+                    "description ({locale}) must be a single line of 1–120 characters"
+                ));
+            }
+            let overview = &overviews[locale];
+            if overview.trim().is_empty()
+                || overview.trim() == description.trim()
+                || overview.len() > 4096
+            {
+                return Err(format!(
+                    "overview ({locale}) must be distinct from description and contain 1–4096 bytes"
+                ));
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn validate(&self) -> Result<(), String> {
         if let Some(icon) = &self.icon
             && (self.schema_version != 2
@@ -337,9 +384,9 @@ impl PackageManifest {
             }
             _ => {}
         }
+        self.validate_presentation()?;
         for (label, value) in [
             ("displayName", self.display_name.as_str()),
-            ("description", self.description.as_str()),
             ("license", self.license.as_str()),
         ] {
             if value.trim().is_empty() || value.len() > 4096 {
@@ -362,16 +409,13 @@ impl PackageManifest {
                 ),
                 PackageType::Skill => capability.kind == CapabilityKind::Skill,
                 PackageType::Mcp => capability.kind == CapabilityKind::Mcp,
-                PackageType::Language => matches!(
+                PackageType::Language | PackageType::Editor => matches!(
                     capability.kind,
                     CapabilityKind::Asset | CapabilityKind::Executable
                 ),
-                PackageType::Editor => matches!(
-                    capability.kind,
-                    CapabilityKind::Asset | CapabilityKind::Executable
-                ),
-                PackageType::Theme => capability.kind == CapabilityKind::Asset,
-                PackageType::Localization => capability.kind == CapabilityKind::Asset,
+                PackageType::Theme | PackageType::Localization => {
+                    capability.kind == CapabilityKind::Asset
+                }
             };
             if !allowed {
                 return Err(format!(
@@ -436,16 +480,15 @@ impl PackageManifest {
         {
             return Err("editor packages must use schemaVersion 2 and expose exactly one editor/ asset capability".into());
         }
-        if matches!(self.package_type, PackageType::Skill | PackageType::Mcp)
-            && self.capabilities.len() != 1
+        if matches!(
+            self.package_type,
+            PackageType::Skill | PackageType::Mcp | PackageType::Localization
+        ) && self.capabilities.len() != 1
         {
             return Err(format!(
                 "{} packages must declare exactly one capability",
                 self.package_type
             ));
-        }
-        if self.package_type == PackageType::Localization && self.capabilities.len() != 1 {
-            return Err("localization packages must declare exactly one capability".into());
         }
         let mut language_ids = std::collections::BTreeSet::new();
         for language in &self.languages {
@@ -856,7 +899,7 @@ fn validate_unique_bounded_strings(
     Ok(())
 }
 
-fn is_false(value: &bool) -> bool {
+pub(crate) fn is_false(value: &bool) -> bool {
     !value
 }
 

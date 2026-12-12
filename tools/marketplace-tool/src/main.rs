@@ -28,9 +28,8 @@ fn run() -> Result<(), String> {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
     match arguments.as_slice() {
         [command, repository_root] if command == "validate" => {
-            let repository_root = Path::new(repository_root);
-            let source = validate::validate_repository(repository_root)?;
-            homepage::validate_display_config(&source.submissions, repository_root)
+            validate::validate_repository(Path::new(repository_root))?;
+            Ok(())
         }
         [command, repository_root, base_revision] if command == "check-history" => {
             history::check_release_history(

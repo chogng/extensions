@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/playwright",
+  "version": "1.0.2",
+  "displayName": "Playwright CLI Skill",
+  "description": "Automates real browser workflows from the terminal with Playwright CLI snapshots and stable element references.",
+  "homepage": "https://github.com/microsoft/playwright-cli",
+  "license": "Apache-2.0",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "playwright",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ]
+}

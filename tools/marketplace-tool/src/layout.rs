@@ -1,55 +1,74 @@
-use std::path::Path;
-use std::path::PathBuf;
-
-use tough::TargetName;
-
-use crate::model::PackageId;
+use crate::model::PackageManifest;
+use crate::model::PackagePath;
 use crate::model::PackageType;
 use crate::model::PackageVersion;
 
 pub(crate) const REVOCATIONS_TARGET: &str = "marketplace/revocations.json";
 pub(crate) const REVOCATIONS_SOURCE: &str = "revocations/revocations.json";
 
-pub(crate) struct RepositoryLayout;
+/// A release has two repository paths but only one history and revocation check.
+/// Forward slashes are required by Git on every platform.
+#[derive(Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) struct ReleasePaths {
+    pub(crate) source: String,
+    pub(crate) catalog: String,
+}
 
-impl RepositoryLayout {
-    pub(crate) fn source_root(repository_root: &Path, package_type: PackageType) -> PathBuf {
-        repository_root
-            .join("src")
-            .join(package_type.family_directory())
+impl ReleasePaths {
+    pub(crate) fn new(kind: PackageType, name: &str, version: &PackageVersion) -> Self {
+        let family = kind.family_directory();
+        Self {
+            source: format!("src/{family}/{name}/{version}"),
+            catalog: format!("catalog/{family}/{name}/{version}.json"),
+        }
     }
 
-    pub(crate) fn catalog_path(
-        repository_root: &Path,
-        package_type: PackageType,
-        package_name: &str,
-        version: &PackageVersion,
-    ) -> PathBuf {
-        repository_root.join(Self::catalog_relative(package_type, package_name, version))
-    }
-
-    pub(crate) fn catalog_relative(
-        package_type: PackageType,
-        package_name: &str,
-        version: &PackageVersion,
-    ) -> String {
-        format!(
-            "catalog/{}/{}/{}.json",
-            package_type.family_directory(),
-            package_name,
+    pub(crate) fn from_git_path(path: &str) -> Result<Option<Self>, String> {
+        let mut parts = path.split('/');
+        let root = parts.next().unwrap_or_default();
+        if !matches!(root, "src" | "catalog") {
+            return Ok(None);
+        }
+        let invalid = || format!("invalid package release path '{path}'");
+        let Some(kind) = parts.next().and_then(PackageType::from_family_directory) else {
+            return if root == "src" {
+                Ok(None)
+            } else {
+                Err(invalid())
+            };
+        };
+        let name = parts.next().ok_or_else(invalid)?;
+        let version = parts.next();
+        if root == "src" && name == "README.md" && version.is_none() {
+            return Ok(None);
+        }
+        if matches!(name, "" | "." | "..") || name.contains('\\') {
+            return Err(invalid());
+        }
+        let version = version.ok_or_else(invalid)?;
+        let version = if root == "catalog" {
+            if parts.next().is_some() {
+                return Err(invalid());
+            }
+            version.strip_suffix(".json").ok_or_else(invalid)?
+        } else {
             version
-        )
+        };
+        Ok(Some(Self::new(kind, name, &PackageVersion::new(version)?)))
+    }
+}
+
+impl PackageManifest {
+    pub(crate) fn package_target(&self) -> String {
+        format!("packages/{}/{}.zip", self.id, self.version)
     }
 
-    pub(crate) fn icon_target(package_id: &PackageId, version: &PackageVersion) -> String {
-        format!("packages/{package_id}/{version}/icon.svg")
-    }
-
-    pub(crate) fn package_target(
-        package_id: &PackageId,
-        version: &PackageVersion,
-    ) -> Result<TargetName, String> {
-        TargetName::new(format!("packages/{package_id}/{version}.zip"))
-            .map_err(|error| format!("package target name is invalid: {error}"))
+    pub(crate) fn icon_target(&self) -> Option<(&PackagePath, String)> {
+        self.icon.as_ref().map(|icon| {
+            (
+                icon,
+                format!("packages/{}/{}/icon.svg", self.id, self.version),
+            )
+        })
     }
 }

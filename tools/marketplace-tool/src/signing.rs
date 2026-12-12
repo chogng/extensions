@@ -22,11 +22,9 @@ use tough::schema::RoleType;
 use tough::schema::Root;
 use tough::schema::Target;
 
-use crate::language_index::LANGUAGE_INDEX_TARGET;
-use crate::layout::REVOCATIONS_TARGET;
-use crate::metadata::package_catalog_metadata;
-use crate::metadata::package_identity_metadata;
-use crate::package::PackageArtifact;
+use crate::metadata::package_metadata;
+use crate::model::Submission;
+use crate::validate::ValidatedRepository;
 
 const ROOT_KEY: &str = "root.pk8";
 const TARGETS_KEY: &str = "targets.pk8";
@@ -127,29 +125,13 @@ pub(crate) async fn sign_distribution(
     trusted_root: &Path,
     distribution_root: &Path,
     version: NonZeroU64,
-    artifacts: &[PackageArtifact],
-    listings: &crate::validate::PackageListings,
+    source: &ValidatedRepository,
 ) -> Result<(), String> {
     let targets_keys = key_source(key_root.join(TARGETS_KEY));
     let snapshot_keys = key_source(key_root.join(SNAPSHOT_KEY));
     let timestamp_keys = key_source(key_root.join(TIMESTAMP_KEY));
     let publisher_keys = key_source(key_root.join(PUBLISHER_KEY));
-    let language_index_name = TargetName::new(LANGUAGE_INDEX_TARGET)
-        .map_err(|error| format!("invalid language index target name: {error}"))?;
-    let language_index_path = distribution_root
-        .join("targets")
-        .join(language_index_name.raw());
-    let language_index_target = Target::from_path(&language_index_path)
-        .await
-        .map_err(|error| format!("language index target cannot be described: {error}"))?;
-    let revocations_name = TargetName::new(REVOCATIONS_TARGET)
-        .map_err(|error| format!("invalid revocations target name: {error}"))?;
-    let revocations_path = distribution_root
-        .join("targets")
-        .join(revocations_name.raw());
-    let revocations_target = Target::from_path(&revocations_path)
-        .await
-        .map_err(|error| format!("revocations target cannot be described: {error}"))?;
+    let targets_root = distribution_root.join("targets");
 
     let timestamp_expires = expires_after_days(14)?;
     let snapshot_expires = expires_after_days(30)?;
@@ -161,21 +143,21 @@ pub(crate) async fn sign_distribution(
         .snapshot_version(version)
         .snapshot_expires(snapshot_expires)
         .timestamp_version(version)
-        .timestamp_expires(timestamp_expires)
-        .add_target(language_index_name, language_index_target)
-        .map_err(|error| format!("language index target cannot be added: {error}"))?
-        .add_target(revocations_name, revocations_target)
-        .map_err(|error| format!("revocations target cannot be added: {error}"))?;
-
-    let mut by_publisher = BTreeMap::<String, Vec<&PackageArtifact>>::new();
-    for artifact in artifacts {
-        let publisher = artifact.package.id.publisher();
-        by_publisher
-            .entry(publisher.to_owned())
-            .or_default()
-            .push(artifact);
+        .timestamp_expires(timestamp_expires);
+    for (name, _) in &source.registry_targets {
+        let (name, target) = describe_target(&targets_root, name).await?;
+        editor
+            .add_target(name, target)
+            .map_err(|error| format!("registry target cannot be added: {error}"))?;
     }
-    let publishers = by_publisher.keys().cloned().collect::<Vec<_>>();
+
+    let mut by_publisher = BTreeMap::<&str, Vec<&Submission>>::new();
+    for submission in &source.submissions {
+        by_publisher
+            .entry(submission.manifest.id.publisher())
+            .or_default()
+            .push(submission);
+    }
     for publisher in by_publisher.keys() {
         editor
             .delegate_role(
@@ -202,44 +184,24 @@ pub(crate) async fn sign_distribution(
         .await
         .map_err(|error| format!("top-level targets cannot be signed: {error}"))?;
 
-    for (publisher, publisher_artifacts) in by_publisher {
+    for (publisher, submissions) in &by_publisher {
         editor
             .change_delegated_targets(&format!("publishers/{publisher}"))
             .map_err(|error| format!("publisher delegation cannot be selected: {error}"))?;
-        for artifact in publisher_artifacts {
-            if artifact.manifest.icon.is_some() {
-                let path = crate::layout::RepositoryLayout::icon_target(
-                    &artifact.package.id,
-                    &artifact.package.version,
-                );
-                let icon = Target::from_path(distribution_root.join("targets").join(&path))
-                    .await
-                    .map_err(|error| format!("cannot describe {path}: {error}"))?;
+        for submission in submissions {
+            let manifest = &submission.manifest;
+            if let Some((_, path)) = manifest.icon_target() {
+                let (name, icon) = describe_target(&targets_root, &path).await?;
                 editor
-                    .add_target(TargetName::new(path).map_err(|e| e.to_string())?, icon)
+                    .add_target(name, icon)
                     .map_err(|error| format!("cannot sign icon: {error}"))?;
             }
-            let mut target = Target::from_path(&artifact.path).await.map_err(|error| {
-                format!("{} cannot be described: {error}", artifact.path.display())
-            })?;
-            target.custom.insert(
-                "marketplacePackage".into(),
-                package_identity_metadata(&artifact.package),
-            );
-            target.custom.insert(
-                "marketplaceCatalog".into(),
-                package_catalog_metadata(&artifact.manifest, &artifact.snapshot),
-            );
-            if let Some(listing) = listings.get(&artifact.package.id) {
-                target
-                    .custom
-                    .insert("marketplaceListing".into(), serde_json::json!(listing));
-            }
+            let path = manifest.package_target();
+            let (name, mut target) = describe_target(&targets_root, &path).await?;
+            target.custom = package_metadata(manifest, &submission.snapshot);
             editor
-                .add_target(artifact.target_name.clone(), target)
-                .map_err(|error| {
-                    format!("{} cannot be added: {error}", artifact.target_name.raw())
-                })?;
+                .add_target(name, target)
+                .map_err(|error| format!("{path} cannot be added: {error}"))?;
         }
         editor
             .targets_version(version)
@@ -264,13 +226,21 @@ pub(crate) async fn sign_distribution(
         .write(&metadata_root)
         .await
         .map_err(|error| format!("TUF metadata cannot be written: {error}"))?;
-    write_http_delegation_aliases(&metadata_root, &publishers)?;
+    write_http_delegation_aliases(&metadata_root, by_publisher.keys().copied())?;
     Ok(())
 }
 
-fn write_http_delegation_aliases(
+async fn describe_target(root: &Path, path: &str) -> Result<(TargetName, Target), String> {
+    let name = TargetName::new(path).map_err(|error| format!("invalid target {path}: {error}"))?;
+    let target = Target::from_path(root.join(path))
+        .await
+        .map_err(|error| format!("{path} cannot be described: {error}"))?;
+    Ok((name, target))
+}
+
+fn write_http_delegation_aliases<'a>(
     metadata_root: &Path,
-    publishers: &[String],
+    publishers: impl IntoIterator<Item = &'a str>,
 ) -> Result<(), String> {
     let aliases = metadata_root.join("publishers");
     fs::create_dir_all(&aliases)

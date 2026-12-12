@@ -47,6 +47,9 @@ cargo run --locked -p marketplace-tool -- \
 `marketplace/*` publisher identity，catalog manifest 通过 `source: "official"` 标记来源；publisher
 只保留在 manifest 和签名 delegation 中，不参与目录层级。
 
+每个版本只维护一份 `catalog/<family>/<package>/<version>.json`。多语言简介、概览正文、项目主页和
+下载量开关都写在这份清单里。发布工具从中生成签名元数据和网站目录。参见[清单示例](CONTRIBUTING.md#简介与正文)。
+
 ## 本地 Pages 预览
 
 修改目录页面或卡片交互后，可以先在本地预览与 GitHub Pages 相同的完整分发产物：
@@ -82,7 +85,6 @@ extensions/
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones
-├── site/catalog-display.json                      # 可修改的逐卡展示控制
 ├── site/index.html                                 # 静态目录页面骨架
 ├── site/catalog.css                                # 目录页面样式
 ├── site/catalog.ts                                 # 通用目录卡片与交互

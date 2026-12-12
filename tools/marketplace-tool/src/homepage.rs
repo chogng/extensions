@@ -1,20 +1,15 @@
 use std::collections::BTreeMap;
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-use serde::Deserialize;
 use serde::Serialize;
-use url::Url;
 
-use crate::layout::RepositoryLayout;
+use crate::model::Description;
 use crate::model::PackageType;
 use crate::model::Submission;
 use crate::model::UiTarget;
-use crate::validate::PackageListings;
 
 pub(crate) const CATALOG_DATA_FILE: &str = "catalog-data.json";
-const DISPLAY_CONFIG_PATH: &str = "site/catalog-display.json";
 const HOMEPAGE_TEMPLATE: &str = include_str!("../../../site/index.html");
 const CONTRIBUTION_PAGE_TEMPLATE: &str = include_str!("../../../site/contributeschema/index.html");
 const CATALOG_SCRIPT: &str = include_str!("../../../site/catalog.js");
@@ -25,13 +20,8 @@ pub(crate) const STATIC_FILES: &[(&str, &str)] = &[
     ("catalog.css", include_str!("../../../site/catalog.css")),
 ];
 
-pub(crate) fn write_homepage(
-    submissions: &[Submission],
-    repository_root: &Path,
-    output_root: &Path,
-    listings: &PackageListings,
-) -> Result<(), String> {
-    let data = catalog_data_bytes_from_repository(submissions, repository_root, listings)?;
+pub(crate) fn write_homepage(submissions: &[Submission], output_root: &Path) -> Result<(), String> {
+    let data = catalog_data_bytes(submissions);
     for &(name, contents) in STATIC_FILES {
         let path = output_root.join(name);
         let parent = path.parent().expect("site file has a parent");
@@ -44,45 +34,18 @@ pub(crate) fn write_homepage(
         .map_err(|error| format!("Marketplace catalog data cannot be written: {error}"))
 }
 
-pub(crate) fn catalog_data_bytes_from_repository(
-    submissions: &[Submission],
-    repository_root: &Path,
-    listings: &PackageListings,
-) -> Result<Vec<u8>, String> {
-    let display = read_display_config(repository_root, submissions)?;
-    Ok(catalog_data_bytes(submissions, &display, listings))
-}
-
-pub(crate) fn validate_display_config(
-    submissions: &[Submission],
-    repository_root: &Path,
-) -> Result<(), String> {
-    read_display_config(repository_root, submissions)?;
-    println!(
-        "validated presentation controls for {} package card(s)",
-        latest_submissions(submissions).len()
-    );
-    Ok(())
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct PackageCardDisplay {
-    show_download_count: bool,
-    #[serde(default)]
-    external_url: Option<String>,
-}
-
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct CatalogPackage {
+struct CatalogPackage<'a> {
     package_reference: String,
     id: String,
     version: String,
     package_type: String,
     source: String,
     display_name: String,
-    description: String,
+    description: &'a Description,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    overview: Option<&'a BTreeMap<String, String>>,
     license: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     ui_targets: Option<Vec<UiTarget>>,
@@ -99,75 +62,10 @@ struct CatalogPackage {
     search_text: String,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct HomepageDisplayConfig {
-    schema_version: u32,
-    packages: BTreeMap<String, PackageCardDisplay>,
-}
-
-fn read_display_config(
-    repository_root: &Path,
-    submissions: &[Submission],
-) -> Result<BTreeMap<String, PackageCardDisplay>, String> {
-    let path = repository_root.join(DISPLAY_CONFIG_PATH);
-    let bytes =
-        fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
-    let config: HomepageDisplayConfig = serde_json::from_slice(&bytes)
-        .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
-    if config.schema_version != 1 {
-        return Err(format!("{} schemaVersion must be 1", path.display()));
-    }
-    let known = submissions
-        .iter()
-        .map(|submission| format!("{}@{}", submission.manifest.id, submission.manifest.version))
-        .collect::<BTreeSet<_>>();
-    if let Some(unknown) = config
-        .packages
-        .keys()
-        .find(|package| !known.contains(*package))
-    {
-        return Err(format!(
-            "{} configures unknown package card '{unknown}'",
-            path.display()
-        ));
-    }
-    for (package_reference, card) in &config.packages {
-        if let Some(external_url) = card.external_url.as_deref() {
-            validate_external_url(&path, package_reference, external_url)?;
-        }
-    }
-    Ok(config.packages)
-}
-
-fn validate_external_url(path: &Path, package_reference: &str, value: &str) -> Result<(), String> {
-    let parsed = Url::parse(value).map_err(|error| {
-        format!(
-            "{} externalUrl for '{package_reference}' is invalid: {error}",
-            path.display()
-        )
-    })?;
-    if parsed.scheme() != "https"
-        || parsed.host_str().is_none()
-        || !parsed.username().is_empty()
-        || parsed.password().is_some()
-    {
-        return Err(format!(
-            "{} externalUrl for '{package_reference}' must be an https URL without credentials",
-            path.display()
-        ));
-    }
-    Ok(())
-}
-
-fn catalog_data_bytes(
-    submissions: &[Submission],
-    display: &BTreeMap<String, PackageCardDisplay>,
-    listings: &PackageListings,
-) -> Vec<u8> {
+pub(crate) fn catalog_data_bytes(submissions: &[Submission]) -> Vec<u8> {
     let packages = latest_submissions(submissions)
         .into_iter()
-        .map(|submission| catalog_package(submission, display, listings))
+        .map(catalog_package)
         .collect::<Vec<_>>();
     serde_json::to_vec_pretty(&packages).expect("catalog package data is serializable")
 }
@@ -180,15 +78,16 @@ fn latest_submissions(submissions: &[Submission]) -> Vec<&Submission> {
         .collect()
 }
 
-fn catalog_package(
-    submission: &Submission,
-    display: &BTreeMap<String, PackageCardDisplay>,
-    listings: &PackageListings,
-) -> CatalogPackage {
+fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
     let manifest = &submission.manifest;
-    let description = listings
-        .get(&manifest.id)
-        .map_or(&manifest.description, |listing| &listing.description["en"]);
+    let description = match &manifest.description {
+        Description::Plain(text) => text.clone(),
+        Description::Localized(texts) => texts
+            .values()
+            .map(String::as_str)
+            .collect::<Vec<_>>()
+            .join(" "),
+    };
     let package_type = manifest.package_type.to_string();
     let source = manifest.source.to_string();
     let display_name = card_display_name(manifest);
@@ -234,10 +133,6 @@ fn catalog_package(
     }
     let release_key = release_key(&package_id);
     let release_tag = format!("package-{release_key}-v{}", manifest.version);
-    let card = display.get(&package_reference);
-
-    let package_target = RepositoryLayout::package_target(&manifest.id, &manifest.version)
-        .expect("validated package target");
 
     CatalogPackage {
         package_reference,
@@ -246,24 +141,22 @@ fn catalog_package(
         package_type: package_type.clone(),
         source,
         display_name: display_name.clone(),
-        description: description.clone(),
+        description: &manifest.description,
+        overview: manifest.overview.as_ref(),
         license: manifest.license.clone(),
         ui_targets: manifest.ui_targets.clone(),
         capability_count: manifest.capabilities.len(),
         capability_summary,
         language_count: manifest.languages.len(),
-        icon_url: manifest.icon.as_ref().map(|_| {
-            format!(
-                "targets/{}",
-                RepositoryLayout::icon_target(&manifest.id, &manifest.version)
-            )
-        }),
+        icon_url: manifest
+            .icon_target()
+            .map(|(_, name)| format!("targets/{name}")),
         icon_initials: package_initials(&display_name),
-        download_url: format!("targets/{}", package_target.raw()),
+        download_url: format!("targets/{}", manifest.package_target()),
         release_tag,
         release_asset: format!("{}.zip", manifest.version),
-        show_download_count: card.is_none_or(|card| card.show_download_count),
-        external_url: card.and_then(|card| card.external_url.clone()),
+        show_download_count: manifest.show_download_count.unwrap_or(true),
+        external_url: manifest.homepage.clone(),
         search_text: search_text.to_lowercase(),
     }
 }
@@ -344,7 +237,6 @@ mod tests {
     use std::collections::BTreeMap;
     use std::path::PathBuf;
 
-    use super::PackageCardDisplay;
     use super::card_display_name;
     use super::catalog_data_bytes;
     use crate::model::PackageDigest;
@@ -427,14 +319,12 @@ mod tests {
         };
         let mut submissions = [submission(manifest("1.0.0")), submission(manifest("1.1.0"))];
 
-        let data = String::from_utf8(catalog_data_bytes(
-            &submissions,
-            &BTreeMap::new(),
-            &BTreeMap::new(),
-        ))
-        .unwrap();
-        let packages: Vec<serde_json::Value> = serde_json::from_str(&data).unwrap();
-
+        let packages: Vec<serde_json::Value> =
+            serde_json::from_slice(&catalog_data_bytes(&submissions)).unwrap();
+        assert_eq!(packages[0]["description"], "GitHub integration.");
+        assert_eq!(packages[0]["showDownloadCount"], true);
+        assert!(packages[0]["externalUrl"].is_null());
+        assert!(packages[0].get("overview").is_none());
         assert_eq!(packages.len(), 1);
         assert_eq!(packages[0]["version"], "1.1.0");
 
@@ -444,6 +334,43 @@ mod tests {
         assert_eq!(fallback[0].manifest.version.to_string(), "1.0.0");
         submissions[0].revoked = true;
         assert!(super::latest_submissions(&submissions).is_empty());
+    }
+
+    #[test]
+    fn revocation_restores_the_previous_versions_copy_and_display_options() {
+        let current: PackageManifest =
+            serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+        let legacy = PackageManifest {
+            version: crate::model::PackageVersion::new("0.0.1").unwrap(),
+            description: crate::model::Description::Plain("Original summary.".into()),
+            overview: None,
+            homepage: None,
+            show_download_count: Some(false),
+            ..current.clone()
+        };
+        let mut submissions = [submission(legacy), submission(current)];
+        let cards = |versions: &[Submission]| -> Vec<serde_json::Value> {
+            serde_json::from_slice(&catalog_data_bytes(versions)).unwrap()
+        };
+        let latest = &cards(&submissions)[0];
+        let search = latest["searchText"].as_str().unwrap();
+        for locale in ["en", "zh-CN"] {
+            assert!(
+                search.contains(
+                    &latest["description"][locale]
+                        .as_str()
+                        .unwrap()
+                        .to_lowercase()
+                )
+            );
+            assert!(latest["overview"][locale].is_string());
+        }
+        submissions[1].revoked = true;
+        let fallback = &cards(&submissions)[0];
+        assert_eq!(fallback["description"], "Original summary.");
+        assert!(fallback.get("overview").is_none());
+        assert!(fallback["externalUrl"].is_null());
+        assert_eq!(fallback["showDownloadCount"], false);
     }
 
     #[test]
@@ -460,16 +387,18 @@ mod tests {
             .unwrap(),
         );
         manifest.validate().unwrap();
-        let card =
-            super::catalog_package(&submission(manifest), &BTreeMap::new(), &BTreeMap::new());
+        let submission = submission(manifest);
+        let card = super::catalog_package(&submission);
         assert!(card.search_text.contains("io.example/remotetools"));
     }
 
     #[test]
     fn catalog_data_is_declarative_and_escapes_package_text() {
         let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
-            "schemaVersion": 1,
+            "schemaVersion": 2,
             "packageType": "skill",
+            "showDownloadCount": false,
+            "homepage": "https://example.com/review",
             "source": "thirdParty",
             "id": "marketplace/review",
             "version": "1.2.3",
@@ -479,16 +408,8 @@ mod tests {
             "capabilities": [{ "kind": "skill", "id": "review", "path": "skill" }]
         }))
         .unwrap();
-        let submissions = [submission(manifest)];
-        let display = BTreeMap::from([(
-            "marketplace/review@1.2.3".to_owned(),
-            PackageCardDisplay {
-                show_download_count: false,
-                external_url: Some("https://example.com/review".to_owned()),
-            },
-        )]);
-        let data = String::from_utf8(catalog_data_bytes(&submissions, &display, &BTreeMap::new()))
-            .unwrap();
+        manifest.validate().unwrap();
+        let data = String::from_utf8(catalog_data_bytes(&[submission(manifest)])).unwrap();
 
         assert!(data.contains(r#""displayName": "Review <script>""#));
         assert!(data.contains(r#""description": "Checks changes & tests.""#));

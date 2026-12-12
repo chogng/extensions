@@ -10,8 +10,10 @@ use serde::Serialize;
 use serde_json::Value;
 use url::Url;
 
+use crate::layout::ReleasePaths;
 use crate::model::Capability;
 use crate::model::CapabilityKind;
+use crate::model::Description;
 use crate::model::PackageId;
 use crate::model::PackageManifest;
 use crate::model::PackagePath;
@@ -20,6 +22,8 @@ use crate::model::PackageType;
 use crate::model::PackageVersion;
 use crate::model::UpstreamReference;
 use crate::model::UpstreamRegistry;
+use crate::package::MCP_DEFINITION_PATH;
+use crate::package::McpDefinition;
 
 const REGISTRY_BASE: &str = "https://registry.modelcontextprotocol.io";
 
@@ -108,22 +112,6 @@ struct RegistryInput {
 enum ImportTransport {
     Http { url: String },
     Npm { identifier: String, version: String },
-}
-
-#[derive(Serialize)]
-#[serde(tag = "transport", rename_all = "camelCase")]
-enum McpDefinition<'a> {
-    Http {
-        #[serde(rename = "schemaVersion")]
-        schema_version: u32,
-        url: &'a str,
-    },
-    Stdio {
-        #[serde(rename = "schemaVersion")]
-        schema_version: u32,
-        command: &'a str,
-        args: Vec<String>,
-    },
 }
 
 pub(crate) fn import_official_registry_server(
@@ -274,7 +262,10 @@ fn prepare_import(
             .server
             .title
             .unwrap_or_else(|| humanize(&package_name)),
-        description: response.server.description,
+        description: Description::Plain(response.server.description),
+        overview: None,
+        homepage: None,
+        show_download_count: None,
         license: "MIT".into(),
         icon: None,
         ui_targets: None,
@@ -288,7 +279,7 @@ fn prepare_import(
         capabilities: vec![Capability {
             kind: CapabilityKind::Mcp,
             id: package_name.clone(),
-            path: PackagePath::new("mcp/package.json")?,
+            path: PackagePath::new(MCP_DEFINITION_PATH)?,
             runtime: None,
         }],
         languages: Vec::new(),
@@ -297,9 +288,7 @@ fn prepare_import(
     };
     manifest.validate()?;
 
-    let mut catalog = serde_json::to_vec_pretty(&manifest)
-        .map_err(|error| format!("generated catalog cannot be serialized: {error}"))?;
-    catalog.push(b'\n');
+    let catalog = json_bytes(&manifest)?;
     let mut files = vec![
         (
             PathBuf::from("LICENSE"),
@@ -312,51 +301,42 @@ fn prepare_import(
             false,
         ),
     ];
-    match &transport {
-        ImportTransport::Http { url } => {
-            files.push((
-                PathBuf::from("mcp/package.json"),
-                json_bytes(&McpDefinition::Http {
-                    schema_version: 1,
-                    url,
-                })?,
-                false,
-            ));
-        }
+    let definition = match transport {
+        ImportTransport::Http { url } => McpDefinition::Http {
+            schema_version: 1,
+            url,
+        },
         ImportTransport::Npm {
             identifier,
             version,
         } => {
+            let command = PackagePath::new("server/launch-mcp")?;
             files.push((
-                PathBuf::from("mcp/package.json"),
-                json_bytes(&McpDefinition::Stdio {
-                    schema_version: 1,
-                    command: "server/launch-mcp",
-                    args: Vec::new(),
-                })?,
-                false,
-            ));
-            files.push((
-                PathBuf::from("server/launch-mcp"),
-                npm_launcher(identifier, version).into_bytes(),
+                PathBuf::from(command.as_str()),
+                npm_launcher(&identifier, &version).into_bytes(),
                 true,
             ));
             files.push((
                 PathBuf::from("THIRD_PARTY_NOTICES.md"),
-                third_party_notice(identifier, version, repository_url.as_deref()).into_bytes(),
+                third_party_notice(&identifier, &version, repository_url.as_deref()).into_bytes(),
                 false,
             ));
+            McpDefinition::Stdio {
+                schema_version: 1,
+                command,
+                args: Vec::new(),
+            }
         }
-    }
+    };
+    files.push((
+        PathBuf::from(MCP_DEFINITION_PATH),
+        json_bytes(&definition)?,
+        false,
+    ));
+    let paths = ReleasePaths::new(manifest.package_type, &package_name, &version);
     Ok(PreparedImport {
-        catalog_path: repository_root
-            .join("catalog/mcp")
-            .join(&package_name)
-            .join(format!("{version}.json")),
-        package_root: repository_root
-            .join("src/mcp")
-            .join(&package_name)
-            .join(version.to_string()),
+        catalog_path: repository_root.join(paths.catalog),
+        package_root: repository_root.join(paths.source),
         catalog,
         files,
         package_id,
@@ -462,7 +442,7 @@ fn humanize(value: &str) -> String {
 
 fn json_bytes(value: &impl Serialize) -> Result<Vec<u8>, String> {
     let mut bytes = serde_json::to_vec_pretty(value)
-        .map_err(|error| format!("generated MCP definition cannot be serialized: {error}"))?;
+        .map_err(|error| format!("generated JSON cannot be serialized: {error}"))?;
     bytes.push(b'\n');
     Ok(bytes)
 }
@@ -499,7 +479,7 @@ fn readme(
     format!(
         "# {}\n\n{}\n\n## Installation recipe\n\n{}\n\n## Provenance\n\n- Official MCP Registry name: `{}`\n- Imported upstream version: `{}`\n- Immutable registry record: <{}>\n- Requested registry record: <{}>\n{}\nBeing listed by the official MCP Registry verifies registry publication and namespace/package ownership rules; it is not an endorsement by the Marketplace. Review permissions and configuration before publishing or activating this package.\n\n## License\n\nThe generated Marketplace metadata and launcher are MIT licensed. Upstream software is fetched separately and remains under its upstream license.\n",
         manifest.display_name,
-        manifest.description,
+        manifest.description.english(),
         runtime,
         upstream.name,
         upstream.version,

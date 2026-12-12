@@ -10,19 +10,17 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use serde::Deserialize;
+use serde::Serialize;
 use sha2::Digest;
 use sha2::Sha256;
-use tough::TargetName;
 use zip::CompressionMethod;
 use zip::DateTime;
 use zip::ZipArchive;
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-use crate::layout::RepositoryLayout;
 use crate::model::CapabilityKind;
 use crate::model::ConsumerMetadata;
-use crate::model::ExactPackageRef;
 use crate::model::PackageDigest;
 use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
@@ -31,20 +29,12 @@ use crate::model::PackageSnapshot;
 use crate::model::PackageType;
 use crate::model::Submission;
 
+pub(crate) const MCP_DEFINITION_PATH: &str = "mcp/package.json";
 const MAX_PACKAGE_FILES: u64 = 10_000;
 const MAX_PACKAGE_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const MAX_PACKAGE_TOTAL_BYTES: u64 = 256 * 1024 * 1024;
 const MAX_CONSUMER_METADATA_BYTES: u64 = 1024 * 1024;
 const PACKAGE_DIGEST_DOMAIN: &[u8] = b"marketplace-package-v1\0";
-
-#[derive(Clone, Debug)]
-pub(crate) struct PackageArtifact {
-    pub(crate) package: ExactPackageRef,
-    pub(crate) manifest: PackageManifest,
-    pub(crate) snapshot: PackageSnapshot,
-    pub(crate) path: PathBuf,
-    pub(crate) target_name: TargetName,
-}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum ScannedEntryKind {
@@ -137,9 +127,9 @@ enum ThemeAppearance {
     Light,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "transport", rename_all = "camelCase", deny_unknown_fields)]
-enum McpPackageManifest {
+pub(crate) enum McpDefinition {
     Stdio {
         #[serde(rename = "schemaVersion")]
         schema_version: u32,
@@ -170,18 +160,14 @@ pub(crate) fn load_package(
             "schema 2 packages must not include legacy .marketplace/consumers metadata".into(),
         );
     }
-    require_entry(
-        &scanned.entries,
-        &PackagePath::new("README.md")?,
-        ScannedEntryKind::File,
-        "README.md",
-    )?;
-    require_entry(
-        &scanned.entries,
-        &PackagePath::new("LICENSE")?,
-        ScannedEntryKind::File,
-        "LICENSE",
-    )?;
+    for name in ["README.md", "LICENSE"] {
+        require_entry(
+            &scanned.entries,
+            &PackagePath::new(name)?,
+            ScannedEntryKind::File,
+            name,
+        )?;
+    }
     if let Some(icon) = &manifest.icon {
         require_entry(&scanned.entries, icon, ScannedEntryKind::File, "icon")?;
         let bytes = fs::read(root.join(icon.as_str()))
@@ -216,18 +202,8 @@ pub(crate) fn archive_icon(archive: &[u8], icon: &PackagePath) -> Result<Vec<u8>
     Ok(bytes)
 }
 
-pub(crate) fn write_package(
-    submission: &Submission,
-    targets_root: &Path,
-) -> Result<PackageArtifact, String> {
-    let package = ExactPackageRef {
-        id: submission.manifest.id.clone(),
-        version: submission.manifest.version.clone(),
-        digest: submission.snapshot.digest.clone(),
-    };
-    let target_name =
-        RepositoryLayout::package_target(&submission.manifest.id, &submission.manifest.version)?;
-    let destination = targets_root.join(target_name.raw());
+pub(crate) fn write_package(submission: &Submission, targets_root: &Path) -> Result<(), String> {
+    let destination = targets_root.join(submission.manifest.package_target());
     let parent = destination
         .parent()
         .ok_or_else(|| "package target has no parent directory".to_owned())?;
@@ -243,34 +219,30 @@ pub(crate) fn write_package(
         )
     })?;
 
-    if let Some(icon) = &submission.manifest.icon {
-        let target =
-            targets_root.join(RepositoryLayout::icon_target(&package.id, &package.version));
+    if let Some((icon, name)) = submission.manifest.icon_target() {
+        let target = targets_root.join(name);
         fs::create_dir_all(target.parent().expect("icon target has a parent"))
             .map_err(|error| format!("cannot create icon directory: {error}"))?;
         fs::write(target, archive_icon(&archive, icon)?)
             .map_err(|error| format!("cannot write icon target: {error}"))?;
     }
 
-    Ok(PackageArtifact {
-        package,
-        manifest: submission.manifest.clone(),
-        snapshot: submission.snapshot.clone(),
-        path: destination,
-        target_name,
-    })
+    Ok(())
 }
 
 pub(crate) fn write_deterministic_archive(source: &Path, destination: &Path) -> Result<(), String> {
-    let files = regular_files(source)?;
+    // The ZIP uses filesystem component order. The digest uses portable path string order.
+    let mut files = Vec::new();
+    walk_directory(source, source, &mut BTreeMap::new(), &mut files)?;
+    files.sort_by(|a, b| a.1.cmp(&b.1));
     let output = fs::File::create(destination)
         .map_err(|error| format!("{} cannot be created: {error}", destination.display()))?;
     let mut archive = ZipWriter::new(output);
 
-    for path in files {
+    for (relative, path, expected) in files {
         let metadata = fs::symlink_metadata(&path)
             .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
-        if metadata.file_type().is_symlink() || !metadata.is_file() {
+        if independent_file(&path, &metadata)? != Some(expected) {
             return Err(format!(
                 "{} changed during archive creation",
                 path.display()
@@ -281,15 +253,8 @@ pub(crate) fn write_deterministic_archive(source: &Path, destination: &Path) -> 
             .compression_level(Some(9))
             .last_modified_time(DateTime::default())
             .unix_permissions(archive_file_permissions(&metadata));
-        let relative = path
-            .strip_prefix(source)
-            .map_err(|_| format!("{} is outside the package root", path.display()))?;
-        let archive_name = relative
-            .to_str()
-            .ok_or_else(|| format!("{} has a non-portable path", path.display()))?
-            .replace('\\', "/");
         archive
-            .start_file(archive_name, options)
+            .start_file(relative.as_str(), options)
             .map_err(|error| format!("{} cannot be archived: {error}", path.display()))?;
         archive
             .write_all(
@@ -559,7 +524,10 @@ fn validate_capabilities(
                     ScannedEntryKind::File,
                     "connector definition",
                 )?;
-                require_json_object(&root.join(capability.path.as_str()), "connector definition")?;
+                read_json_object::<serde_json::Value>(
+                    &root.join(capability.path.as_str()),
+                    "connector definition",
+                )?;
             }
             CapabilityKind::Asset => {
                 if !entries.contains_key(&capability.path) {
@@ -600,42 +568,45 @@ fn validate_package_layout(
 ) -> Result<(), String> {
     match manifest.package_type {
         PackageType::Plugin => Ok(()),
-        PackageType::Skill => validate_skill_package_layout(manifest),
-        PackageType::Mcp => validate_mcp_package_layout(manifest),
-        PackageType::Language => validate_language_layout(root, manifest, entries),
-        // Editor manifests are the family's public asset format, with consumer-owned opaque
-        // fields. The registry freezes these bytes without interpreting activation or runtimes.
-        PackageType::Editor => {
-            validate_asset_package_layout(root, manifest, entries, "editor", "editor")
+        PackageType::Skill | PackageType::Mcp => {
+            let expected = if manifest.package_type == PackageType::Skill {
+                "skill"
+            } else {
+                MCP_DEFINITION_PATH
+            };
+            if manifest.capabilities[0].path.as_str() != expected {
+                return Err(format!(
+                    "{} packages must expose {expected}",
+                    manifest.package_type
+                ));
+            }
+            Ok(())
         }
-        PackageType::Theme => validate_theme_layout(root, manifest, entries),
-        PackageType::Localization => validate_localization_layout(root, manifest, entries),
+        PackageType::Language => {
+            if manifest.schema_version == 2 {
+                let asset = read_asset_manifest(root, manifest, entries)?;
+                validate_language_asset_manifest(asset, manifest, entries)?;
+            } else {
+                read_asset_manifest::<serde_json::Value>(root, manifest, entries)?;
+            }
+            validate_language_server(manifest)
+        }
+        // The public editor format stays opaque to the registry.
+        PackageType::Editor => {
+            read_asset_manifest::<serde_json::Value>(root, manifest, entries).map(|_| ())
+        }
+        PackageType::Theme => {
+            let theme = read_asset_manifest(root, manifest, entries)?;
+            validate_theme_manifest(root, theme, entries)
+        }
+        PackageType::Localization => {
+            let catalog = read_asset_manifest(root, manifest, entries)?;
+            validate_localization_layout(catalog, manifest)
+        }
     }
 }
 
-fn validate_skill_package_layout(manifest: &PackageManifest) -> Result<(), String> {
-    if manifest.capabilities[0].path != PackagePath::new("skill")? {
-        return Err("skill packages must expose the skill/ directory".into());
-    }
-    Ok(())
-}
-
-fn validate_mcp_package_layout(manifest: &PackageManifest) -> Result<(), String> {
-    if manifest.capabilities[0].path != PackagePath::new("mcp/package.json")? {
-        return Err("mcp packages must expose mcp/package.json".into());
-    }
-    Ok(())
-}
-
-fn validate_language_layout(
-    root: &Path,
-    manifest: &PackageManifest,
-    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
-) -> Result<(), String> {
-    validate_asset_package_layout(root, manifest, entries, "language", "language")?;
-    if manifest.schema_version == 2 {
-        validate_language_asset_manifest(root, manifest, entries)?;
-    }
+fn validate_language_server(manifest: &PackageManifest) -> Result<(), String> {
     if manifest.languages.iter().any(|language| language.has_lsp())
         && !manifest.capabilities.iter().any(|capability| {
             capability.kind == CapabilityKind::Executable
@@ -650,16 +621,10 @@ fn validate_language_layout(
 }
 
 fn validate_language_asset_manifest(
-    root: &Path,
+    asset_manifest: LanguageAssetManifest,
     manifest: &PackageManifest,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
-    let path = root.join("language/package.json");
-    let asset_manifest: LanguageAssetManifest = serde_json::from_slice(
-        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("language package.json is invalid: {error}"))?;
-
     let LanguageContributions {
         languages,
         grammars,
@@ -739,12 +704,9 @@ fn validate_mcp_manifest(
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
     let path = root.join(manifest_path.as_str());
-    let manifest: McpPackageManifest = serde_json::from_slice(
-        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("MCP definition is invalid: {error}"))?;
+    let manifest: McpDefinition = read_json_object(&path, "MCP definition")?;
     match manifest {
-        McpPackageManifest::Stdio {
+        McpDefinition::Stdio {
             schema_version,
             command,
             args,
@@ -758,7 +720,7 @@ fn validate_mcp_manifest(
             require_entry(entries, &command, ScannedEntryKind::File, "MCP command")?;
             validate_executable_mode(&root.join(command.as_str()), &command)
         }
-        McpPackageManifest::Http {
+        McpDefinition::Http {
             schema_version,
             url,
         } => {
@@ -773,32 +735,10 @@ fn validate_mcp_manifest(
     }
 }
 
-fn validate_theme_layout(
-    root: &Path,
-    manifest: &PackageManifest,
-    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
-) -> Result<(), String> {
-    validate_asset_package_layout(root, manifest, entries, "theme", "theme")?;
-    validate_theme_manifest(root, entries)
-}
-
 fn validate_localization_layout(
-    root: &Path,
+    catalog: LocalizationAssetManifest,
     manifest: &PackageManifest,
-    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
-    validate_asset_package_layout(root, manifest, entries, "localization", "localization")?;
-    let path = root.join("localization/package.json");
-    require_entry(
-        entries,
-        &PackagePath::new("localization/package.json")?,
-        ScannedEntryKind::File,
-        "localization catalog",
-    )?;
-    let catalog: LocalizationAssetManifest = serde_json::from_slice(
-        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("localization catalog is invalid: {error}"))?;
     if catalog.schema_version != 1 {
         return Err("localization catalog schemaVersion must be 1".into());
     }
@@ -849,13 +789,9 @@ fn validate_localization_layout(
 
 fn validate_theme_manifest(
     root: &Path,
+    theme_manifest: ThemePackageManifest,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
-    let path = root.join("theme/package.json");
-    let theme_manifest: ThemePackageManifest = serde_json::from_slice(
-        &fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("theme package.json is invalid: {error}"))?;
     if theme_manifest.schema_version != 1 {
         return Err("theme package.json schemaVersion must be 1".into());
     }
@@ -882,7 +818,7 @@ fn validate_theme_manifest(
         }
         let payload_path = PackagePath::new(format!("theme/{}", theme.path))?;
         require_entry(entries, &payload_path, ScannedEntryKind::File, "theme file")?;
-        require_json_object(&root.join(payload_path.as_str()), "theme file")?;
+        read_json_object::<serde_json::Value>(&root.join(payload_path.as_str()), "theme file")?;
         match theme.appearance {
             ThemeAppearance::Dark | ThemeAppearance::Light => {}
         }
@@ -890,30 +826,18 @@ fn validate_theme_manifest(
     Ok(())
 }
 
-fn validate_asset_package_layout(
+fn read_asset_manifest<T: serde::de::DeserializeOwned>(
     root: &Path,
     manifest: &PackageManifest,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
-    asset_directory: &str,
-    label: &str,
-) -> Result<(), String> {
-    let asset_root = PackagePath::new(asset_directory)?;
+) -> Result<T, String> {
+    let family = manifest.package_type;
+    let asset_root = PackagePath::new(family.to_string())?;
     require_entry(
         entries,
         &asset_root,
         ScannedEntryKind::Directory,
-        &format!("{label} assets"),
-    )?;
-    let asset_manifest = PackagePath::new(format!("{asset_directory}/package.json"))?;
-    require_entry(
-        entries,
-        &asset_manifest,
-        ScannedEntryKind::File,
-        &format!("{label} package.json"),
-    )?;
-    require_json_object(
-        &root.join(asset_manifest.as_str()),
-        &format!("{label} package.json"),
+        &format!("{family} assets"),
     )?;
     if !manifest
         .capabilities
@@ -921,11 +845,13 @@ fn validate_asset_package_layout(
         .any(|capability| capability.kind == CapabilityKind::Asset && capability.path == asset_root)
     {
         return Err(format!(
-            "{} packages must expose the {asset_directory}/ directory as an asset capability",
-            manifest.package_type
+            "{family} packages must expose the {asset_root}/ directory as an asset capability"
         ));
     }
-    Ok(())
+    let asset = PackagePath::new(format!("{asset_root}/package.json"))?;
+    let label = format!("{family} package.json");
+    require_entry(entries, &asset, ScannedEntryKind::File, &label)?;
+    read_json_object(&root.join(asset.as_str()), &label)
 }
 
 fn read_consumer_metadata(
@@ -954,30 +880,20 @@ fn read_consumer_metadata(
         if file_metadata.len() > MAX_CONSUMER_METADATA_BYTES {
             return Err(format!("consumer '{consumer}' metadata exceeds 1 MiB"));
         }
-        let value: serde_json::Value = serde_json::from_slice(
-            &fs::read(&path)
-                .map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-        )
-        .map_err(|error| format!("consumer '{consumer}' metadata is invalid JSON: {error}"))?;
-        if !value.is_object() {
-            return Err(format!(
-                "consumer '{consumer}' metadata must be a JSON object"
-            ));
-        }
+        let value = read_json_object(&path, &format!("consumer '{consumer}' metadata"))?;
         metadata.insert(consumer.clone(), value);
     }
     Ok(metadata)
 }
 
-fn require_json_object(path: &Path, label: &str) -> Result<(), String> {
-    let value: serde_json::Value = serde_json::from_slice(
-        &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("{label} is invalid JSON: {error}"))?;
-    if !value.is_object() {
+fn read_json_object<T: serde::de::DeserializeOwned>(path: &Path, label: &str) -> Result<T, String> {
+    let bytes =
+        fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
+    // Serde can also decode a struct from a positional array. Asset roots must be objects.
+    if !bytes.trim_ascii_start().starts_with(b"{") {
         return Err(format!("{label} must be a JSON object"));
     }
-    Ok(())
+    serde_json::from_slice(&bytes).map_err(|error| format!("{label} is invalid JSON: {error}"))
 }
 
 fn require_entry(
@@ -1036,37 +952,6 @@ fn hash_file(
         ));
     }
     Ok(())
-}
-
-fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
-    let mut pending = vec![root.to_path_buf()];
-    let mut files = Vec::new();
-    while let Some(directory) = pending.pop() {
-        let entries = fs::read_dir(&directory)
-            .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?;
-        for entry in entries {
-            let entry = entry
-                .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?;
-            let path = entry.path();
-            let metadata = fs::symlink_metadata(&path)
-                .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
-            if metadata.file_type().is_symlink() {
-                return Err(format!("{} must not be a symlink", path.display()));
-            }
-            if metadata.is_dir() {
-                pending.push(path);
-            } else if independent_file(&path, &metadata)?.is_some() {
-                files.push(path);
-            } else {
-                return Err(format!(
-                    "{} must be an independent regular file",
-                    path.display()
-                ));
-            }
-        }
-    }
-    files.sort();
-    Ok(files)
 }
 
 fn update_length(hasher: &mut Sha256, length: u64) {

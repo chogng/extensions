@@ -1,94 +1,95 @@
 use super::TrustedRootChange;
-use super::catalog_manifest_path;
 use super::check_release_history;
-use super::package_version_root;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::layout::ReleasePaths;
 use crate::model::PackageManifest;
+use crate::model::PackageType;
 use crate::package::load_package;
 
 #[test]
-fn package_changes_are_grouped_by_version_root() {
-    assert_eq!(
-        package_version_root("src/plugins/review/1.2.3/skills/review/SKILL.md").unwrap(),
-        Some("src/plugins/review/1.2.3".to_owned())
-    );
-    assert_eq!(
-        package_version_root("src/languages/rust/1.2.3/language/package.json").unwrap(),
-        Some("src/languages/rust/1.2.3".to_owned())
-    );
-    assert_eq!(
-        package_version_root("src/skills/review/1.2.3/skill/SKILL.md").unwrap(),
-        Some("src/skills/review/1.2.3".to_owned())
-    );
-    assert_eq!(
-        package_version_root("src/mcp/example/1.2.3/mcp/package.json").unwrap(),
-        Some("src/mcp/example/1.2.3".to_owned())
-    );
-    assert_eq!(
-        package_version_root("src/themes/aurora/1.2.3/theme/package.json").unwrap(),
-        Some("src/themes/aurora/1.2.3".to_owned())
-    );
-    assert_eq!(package_version_root("docs/publishing.md").unwrap(), None);
-    assert_eq!(
-        package_version_root("src/languages/README.md").unwrap(),
-        None
-    );
+fn either_half_of_a_release_resolves_to_the_same_paths_for_every_family() {
+    for kind in PackageType::all() {
+        let family = kind.family_directory();
+        let source = format!("src/{family}/review/1.2.3-beta.1");
+        let catalog = format!("catalog/{family}/review/1.2.3-beta.1.json");
+        let release = ReleasePaths::from_git_path(&format!("{source}/nested/file"))
+            .unwrap()
+            .unwrap();
+        assert_eq!(release.source, source);
+        assert_eq!(release.catalog, catalog);
+        assert_eq!(
+            ReleasePaths::from_git_path(&catalog).unwrap(),
+            Some(release)
+        );
+    }
+    for path in [
+        "docs/publishing.md",
+        "src/README.md",
+        "src/languages/README.md",
+    ] {
+        assert_eq!(ReleasePaths::from_git_path(path).unwrap(), None);
+    }
 }
 
 #[test]
-fn package_changes_must_live_below_a_version_directory() {
-    assert!(package_version_root("src/plugins/review").is_err());
+fn malformed_release_paths_are_rejected() {
+    for path in [
+        "src/plugins/review",
+        "src/plugins/../1.0.0/x",
+        "catalog/plugins/review/notes.txt",
+        "catalog/unknown/review/1.0.0.json",
+        "catalog/plugins/review/1.0.0.json/x",
+        "catalog/plugins/review/invalid.json",
+    ] {
+        assert!(ReleasePaths::from_git_path(path).is_err(), "{path}");
+    }
 }
 
 #[test]
-fn catalog_manifests_are_independently_versioned() {
-    assert_eq!(
-        catalog_manifest_path("catalog/plugins/review/1.2.3.json").unwrap(),
-        Some("catalog/plugins/review/1.2.3.json".to_owned())
-    );
-    assert_eq!(
-        catalog_manifest_path("catalog/languages/rust/1.2.3.json").unwrap(),
-        Some("catalog/languages/rust/1.2.3.json".to_owned())
-    );
-    assert_eq!(
-        catalog_manifest_path("catalog/skills/review/1.2.3.json").unwrap(),
-        Some("catalog/skills/review/1.2.3.json".to_owned())
-    );
-    assert_eq!(
-        catalog_manifest_path("catalog/mcp/example/1.2.3.json").unwrap(),
-        Some("catalog/mcp/example/1.2.3.json".to_owned())
-    );
-    assert_eq!(
-        catalog_manifest_path("catalog/themes/aurora/1.2.3.json").unwrap(),
-        Some("catalog/themes/aurora/1.2.3.json".to_owned())
-    );
-    assert!(catalog_manifest_path("catalog/plugins/review/notes.txt").is_err());
+fn history_requires_bilingual_copy_only_for_new_official_plugins() {
+    let root = test_repo();
+    let repo = root.path();
+    let catalog = repo.join("catalog/plugins/example-integration");
+    fs::create_dir_all(&catalog).unwrap();
+    let mut manifest: serde_json::Value =
+        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    manifest["source"] = serde_json::json!("official");
+    let mut legacy = manifest.clone();
+    legacy["version"] = serde_json::json!("0.0.1");
+    legacy["description"] = legacy["description"]["en"].take();
+    legacy.as_object_mut().unwrap().remove("overview");
+    fs::write(catalog.join("0.0.1.json"), legacy.to_string()).unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "legacy"]);
+    let base = git(repo, &["rev-parse", "HEAD"]);
+
+    let path = catalog.join("0.1.0.json");
+    let mut english = manifest.clone();
+    for field in ["description", "overview"] {
+        english[field].as_object_mut().unwrap().remove("zh-CN");
+    }
+    fs::write(&path, english.to_string()).unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "missing translation"]);
+    let check = || check_release_history(repo, base.trim(), TrustedRootChange::Reject);
+    assert!(check().unwrap_err().contains("zh-CN"));
+    fs::write(path, manifest.to_string()).unwrap();
+    git(repo, &["commit", "-am", "add translation"]);
+    check().unwrap();
 }
 
 #[test]
 fn history_rejects_mutating_a_version_present_in_the_base_revision() {
-    let root = tempfile::TempDir::new().unwrap();
+    let root = test_repo();
     let version = root.path().join("src/plugins/review/1.0.0");
     fs::create_dir_all(&version).unwrap();
-    fs::create_dir_all(root.path().join("revocations")).unwrap();
     fs::write(version.join("README.md"), "published").unwrap();
-    fs::write(
-        root.path().join("revocations/revocations.json"),
-        br#"{"schemaVersion":1,"revoked":[]}"#,
-    )
-    .unwrap();
-    git(root.path(), &["init"]);
-    git(root.path(), &["config", "user.name", "Marketplace Test"]);
-    git(
-        root.path(),
-        &["config", "user.email", "marketplace@example.invalid"],
-    );
     git(root.path(), &["add", "."]);
     git(root.path(), &["commit", "-m", "published"]);
-    let base = git_output(root.path(), &["rev-parse", "HEAD"]);
+    let base = git(root.path(), &["rev-parse", "HEAD"]);
     fs::write(version.join("README.md"), "rewritten").unwrap();
     git(root.path(), &["add", "."]);
     git(root.path(), &["commit", "-m", "rewrite"]);
@@ -104,13 +105,31 @@ fn history_rejects_mutating_a_version_present_in_the_base_revision() {
 }
 
 #[test]
+fn moving_a_published_file_still_checks_the_original_release() {
+    let root = test_repo();
+    let repo = root.path();
+    let version = repo.join("src/skills/review/1.0.0");
+    fs::create_dir_all(&version).unwrap();
+    fs::write(version.join("README.md"), "published").unwrap();
+    fs::write(version.join("LICENSE"), "MIT").unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "publish"]);
+    git(
+        repo,
+        &["mv", "src/skills/review/1.0.0/README.md", "notes.md"],
+    );
+    git(repo, &["commit", "-m", "move published file"]);
+    let error = check_release_history(repo, "HEAD^", TrustedRootChange::Reject).unwrap_err();
+    assert!(error.contains("cannot be overwritten"), "{error}");
+}
+
+#[test]
 fn history_allows_deleting_only_after_an_exact_revocation() {
-    let root = tempfile::TempDir::new().unwrap();
+    let root = test_repo();
     let version = root.path().join("src/skills/review/1.0.0");
     let catalog = root.path().join("catalog/skills/review/1.0.0.json");
     fs::create_dir_all(version.join("skill")).unwrap();
     fs::create_dir_all(catalog.parent().unwrap()).unwrap();
-    fs::create_dir_all(root.path().join("revocations")).unwrap();
     fs::write(version.join("README.md"), "published").unwrap();
     fs::write(version.join("LICENSE"), "MIT").unwrap();
     fs::write(version.join("skill/SKILL.md"), "# Review\n").unwrap();
@@ -132,20 +151,9 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
         .unwrap()
         .digest
         .to_string();
-    fs::write(
-        root.path().join("revocations/revocations.json"),
-        br#"{"schemaVersion":1,"revoked":[]}"#,
-    )
-    .unwrap();
-    git(root.path(), &["init"]);
-    git(root.path(), &["config", "user.name", "Marketplace Test"]);
-    git(
-        root.path(),
-        &["config", "user.email", "marketplace@example.invalid"],
-    );
     git(root.path(), &["add", "."]);
     git(root.path(), &["commit", "-m", "published"]);
-    let base = git_output(root.path(), &["rev-parse", "HEAD"]);
+    let base = git(root.path(), &["rev-parse", "HEAD"]);
 
     fs::remove_dir_all(&version).unwrap();
     fs::remove_file(&catalog).unwrap();
@@ -207,21 +215,25 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
     .unwrap();
 }
 
-fn git(root: &Path, arguments: &[&str]) {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(arguments)
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
+fn test_repo() -> tempfile::TempDir {
+    let root = tempfile::TempDir::new().unwrap();
+    let repo = root.path();
+    git(repo, &["init"]);
+    git(repo, &["config", "user.name", "Marketplace Test"]);
+    git(
+        repo,
+        &["config", "user.email", "marketplace@example.invalid"],
     );
+    fs::create_dir(repo.join("revocations")).unwrap();
+    fs::write(
+        repo.join("revocations/revocations.json"),
+        br#"{"schemaVersion":1,"revoked":[]}"#,
+    )
+    .unwrap();
+    root
 }
 
-fn git_output(root: &Path, arguments: &[&str]) -> String {
+fn git(root: &Path, arguments: &[&str]) -> String {
     let output = Command::new("git")
         .arg("-C")
         .arg(root)

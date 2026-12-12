@@ -53,6 +53,15 @@ unclassified legacy package. Clients must preserve that absence rather than infe
 New declarations are published under a new immutable package version; old targets and manifests
 remain available with their original bytes.
 
+## Package descriptions
+
+`marketplaceCatalog.manifest.description` remains an English string in the signed v1 target.
+When the corresponding source manifest provides localized copy, the same target also carries
+`marketplaceListing.description` and `marketplaceListing.overview` as language-to-text maps.
+Select the requested language or fall back to `en`. Treat both fields as plain text. If the
+listing is absent, use the manifest description alone. Copy belongs to the exact release.
+Website options `homepage` and `showDownloadCount` stay out of the v1 wire manifest.
+
 ## Package artwork
 
 The optional schema 2 manifest field `icon` names an SVG inside the immutable ZIP. For each

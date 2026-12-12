@@ -222,6 +222,19 @@ fn remote_mcp_package_validates_without_a_local_server() {
 }
 
 #[test]
+fn asset_manifests_require_objects_even_if_a_struct_would_accept_an_array() {
+    let root = TempDir::new().unwrap();
+    let path = root.path().join("package.json");
+    fs::write(&path, "  [1, []]").unwrap();
+    let error = super::read_json_object::<super::ThemePackageManifest>(&path, "theme")
+        .err()
+        .expect("a positional array must not pass as a theme");
+    assert!(error.contains("JSON object"));
+    fs::write(&path, r#" {"schemaVersion": 1, "themes": []}"#).unwrap();
+    super::read_json_object::<super::ThemePackageManifest>(&path, "theme").unwrap();
+}
+
+#[test]
 fn theme_requires_a_theme_asset_package() {
     let root = TempDir::new().unwrap();
     fs::create_dir_all(root.path().join("theme/themes")).unwrap();

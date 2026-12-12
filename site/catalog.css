@@ -654,6 +654,12 @@
       color: var(--secondary);
       font-size: 15px;
       line-height: 1.65;
+      overflow-wrap: anywhere;
+    }
+
+    .modal-overview {
+      margin-top: 14px;
+      white-space: pre-line;
     }
 
     .modal-facts {

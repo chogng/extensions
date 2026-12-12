@@ -154,11 +154,17 @@ only Localization packages declare `localizations[]`.
 New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
 Managers normalize the signed capability declarations instead of depending on package-native adapters.
 
-Use one short sentence for `description` in the catalog. For localized list and header text
-(`description`) and the body of the Overview tab (`overview`), follow the
-[listing example](../CONTRIBUTING.md#简介与正文) in `distribution/listings.json`.
-The publisher signs the listing separately from the immutable manifest. The `overview` field belongs
-to the Marketplace listing. The package README contains the complete documentation.
+Each version's catalog is the only source for its Marketplace copy and display options.
+Use a string for a single English `description` without an overview. For localized text, use
+the schema 2 [manifest example](../templates/plugin/catalog.json). Supply `description` and
+`overview` as maps with matching language tags, including `en`, up to 32 languages. For each
+language write a single-line summary of up to 120 characters and a distinct plain-text overview
+of up to 4096 UTF-8 bytes. Keep full instructions in the package README. The release history
+check requires both `en` and `zh-CN` for new official plugin releases.
+
+Schema 2 accepts an optional `homepage` HTTPS URL without credentials or a fragment.
+The site shows download counts by default. Set `showDownloadCount` to `false` to hide them.
+Like other catalog fields, changes to copy and display settings require a new version.
 
 Schema 1 `consumers` and `.marketplace/consumers/<consumer>.json` remain readable only to preserve
 verification of already-published immutable packages. They are legacy transition representation,

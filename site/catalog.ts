@@ -7,7 +7,8 @@ interface CatalogPackage {
   packageType: string;
   source: string;
   displayName: string;
-  description: string;
+  description: string | Record<string, string>;
+  overview?: Record<string, string>;
   license: string;
   uiTargets?: ('ide' | 'agents')[];
   capabilityCount: number;
@@ -73,7 +74,6 @@ const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => 
   element.setAttribute('role', 'article');
   element.setAttribute('data-package', '');
   element.dataset.packageId = packageData.id;
-  element.dataset.packageDescription = packageData.description;
   element.dataset.packageVersion = packageData.version;
   element.dataset.packageCapabilities = packageData.capabilitySummary;
   element.dataset.type = packageData.packageType;
@@ -184,6 +184,8 @@ const bootstrap = async (): Promise<void> => {
   const packageModalHeading = document.querySelector('#package-modal-heading');
   const packageModalVersion = document.querySelector('#package-modal-version');
   const packageModalDescription = document.querySelector('#package-modal-description');
+  const packageModalOverview = document.querySelector('#package-modal-overview');
+  const packageModalHomepage = document.querySelector('#package-modal-homepage');
   const packageModalLicense = document.querySelector('#package-modal-license');
   const packageModalCapabilities = document.querySelector('#package-modal-capabilities');
   const packageModalDownload = document.querySelector('#package-modal-download');
@@ -244,6 +246,7 @@ const bootstrap = async (): Promise<void> => {
       resetCount: 'Reset count ↗',
       openPackage: 'View package details',
       packageDetails: 'Package details',
+      homepage: 'Project homepage ↗',
       licenseLabel: 'License',
       capabilitiesLabel: 'Capabilities',
       closeModalAria: 'Close details'
@@ -304,6 +307,7 @@ const bootstrap = async (): Promise<void> => {
       openPackage: '查看软件包详情',
       packageDetails: '软件包详情',
       licenseLabel: '许可证',
+      homepage: '项目主页 ↗',
       capabilitiesLabel: '能力',
       closeModalAria: '关闭详情'
     }
@@ -348,7 +352,8 @@ const bootstrap = async (): Promise<void> => {
     const sourceBadge = card.querySelector('.source-badge');
     const heading = card.querySelector('.card-heading h2');
     const version = card.dataset.packageVersion || '';
-    const description = card.dataset.packageDescription || '';
+    const { description, overview, externalUrl } = packageByReference.get(card.dataset.packageReference);
+    const locale = language === 'zh' ? 'zh-CN' : 'en';
     const license = card.querySelector('.package-license');
     const capabilities = card.dataset.packageCapabilities;
     const download = card.querySelector('[data-download-link]');
@@ -361,7 +366,12 @@ const bootstrap = async (): Promise<void> => {
     packageModalUiTargets.dataset.i18n = uiTargetsBadge.dataset.i18n;
     packageModalHeading.textContent = heading.textContent;
     packageModalVersion.textContent = version ? `v${version}` : '';
-    packageModalDescription.textContent = description;
+    packageModalDescription.textContent = typeof description === 'string' ? description : description[locale] ?? description.en;
+    packageModalOverview.textContent = overview?.[locale] ?? overview?.en ?? '';
+    packageModalOverview.hidden = !overview;
+    packageModalHomepage.hidden = !externalUrl;
+    if (externalUrl) packageModalHomepage.href = externalUrl;
+    else packageModalHomepage.removeAttribute('href');
     packageModalLicense.textContent = license ? license.textContent : '—';
     packageModalCapabilities.textContent = capabilities || '—';
     packageModalDownload.href = download.href;

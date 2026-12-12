@@ -77,51 +77,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RESET_DOWNLOAD_COUNT: ${{ inputs.reset_download_count }}
         run: |
-          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/editors catalog/themes catalog/localizations; do
-            [[ -d "$catalog_root" ]] || continue
-            find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
-              while IFS= read -r -d '' catalog_path; do
-                package_id="$(jq -r '.id' "$catalog_path")"
-                version="$(jq -r '.version' "$catalog_path")"
-                release_key="${package_id//\//--}"
-                release_tag="package-${release_key}-v${version}"
-                release_asset="${version}.zip"
-                package_path="$RUNNER_TEMP/marketplace-dist/targets/packages/${package_id}/${version}.zip"
-                local_digest="sha256:$(sha256sum "$package_path" | cut -d ' ' -f 1)"
-                package_ref="${package_id}@${version}"
-                reset_requested=false
-                if [[ -n "$RESET_DOWNLOAD_COUNT" && "$RESET_DOWNLOAD_COUNT" == "$package_ref" ]]; then
-                  reset_requested=true
-                  touch "$RUNNER_TEMP/download-reset-matched"
-                fi
+          reset_matched=false
+          for catalog_path in catalog/*/*/*.json; do
+            package_id="$(jq -r '.id' "$catalog_path")"
+            version="$(jq -r '.version' "$catalog_path")"
+            release_key="${package_id//\//--}"
+            release_tag="package-${release_key}-v${version}"
+            release_asset="${version}.zip"
+            package_path="$RUNNER_TEMP/marketplace-dist/targets/packages/${package_id}/${version}.zip"
+            local_digest="sha256:$(sha256sum "$package_path" | cut -d ' ' -f 1)"
+            package_ref="${package_id}@${version}"
+            reset_requested=false
+            if [[ -n "$RESET_DOWNLOAD_COUNT" && "$RESET_DOWNLOAD_COUNT" == "$package_ref" ]]; then
+              reset_requested=true
+              reset_matched=true
+            fi
 
-                if release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}" 2>/dev/null)"; then
-                  if [[ "$reset_requested" == true ]]; then
-                    asset_id="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .id // empty' <<<"$release_json")"
-                    if [[ -n "$asset_id" ]]; then
-                      gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
-                    fi
-                    remote_digest=""
-                  else
-                    remote_digest="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release_json")"
-                  fi
-                  if [[ -z "$remote_digest" ]]; then
-                    gh release upload "$release_tag" "$package_path" --repo "$GITHUB_REPOSITORY"
-                  elif [[ "$remote_digest" != "$local_digest" ]]; then
-                    echo "$package_id@$version already exists with different bytes" >&2
-                    exit 1
-                  fi
-                else
-                  gh release create "$release_tag" "$package_path" \
-                    --repo "$GITHUB_REPOSITORY" \
-                    --target "$GITHUB_SHA" \
-                    --title "$package_id@$version" \
-                    --notes "Signed Extensions package mirror. Published versions are never overwritten with different bytes; administrators may revoke or remove this asset." \
-                    --latest=false
+            if release_json="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${release_tag}" 2>/dev/null)"; then
+              if [[ "$reset_requested" == true ]]; then
+                asset_id="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .id // empty' <<<"$release_json")"
+                if [[ -n "$asset_id" ]]; then
+                  gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${asset_id}"
                 fi
-              done
+                remote_digest=""
+              else
+                remote_digest="$(jq -r --arg name "$release_asset" '.assets[] | select(.name == $name) | .digest // empty' <<<"$release_json")"
+              fi
+              if [[ -z "$remote_digest" ]]; then
+                gh release upload "$release_tag" "$package_path" --repo "$GITHUB_REPOSITORY"
+              elif [[ "$remote_digest" != "$local_digest" ]]; then
+                echo "$package_id@$version already exists with different bytes" >&2
+                exit 1
+              fi
+            else
+              gh release create "$release_tag" "$package_path" \
+                --repo "$GITHUB_REPOSITORY" \
+                --target "$GITHUB_SHA" \
+                --title "$package_id@$version" \
+                --notes "Signed Extensions package mirror. Published versions are never overwritten with different bytes; administrators may revoke or remove this asset." \
+                --latest=false
+            fi
           done
-          if [[ -n "$RESET_DOWNLOAD_COUNT" && ! -f "$RUNNER_TEMP/download-reset-matched" ]]; then
+          if [[ -n "$RESET_DOWNLOAD_COUNT" && "$reset_matched" == false ]]; then
             echo "download count reset target '$RESET_DOWNLOAD_COUNT' is not a published package" >&2
             exit 1
           fi
@@ -146,28 +143,24 @@ jobs:
         env:
           MARKETPLACE_URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/timestamp.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/snapshot.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}metadata/targets.json" >/dev/null
+          check_marketplace_path() {
+            curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
+              "${MARKETPLACE_URL}$1" >/dev/null
+          }
+          check_marketplace_path ""
+          for role in timestamp snapshot targets; do
+            check_marketplace_path "metadata/${role}.json"
+          done
           while IFS= read -r publisher; do
             [[ -z "$publisher" || "$publisher" == \#* ]] && continue
-            curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
-              "${MARKETPLACE_URL}metadata/publishers%2F${publisher}.json" >/dev/null
+            check_marketplace_path "metadata/publishers%2F${publisher}.json"
           done < policy/allowed-publishers.txt
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/revocations.json" >/dev/null
-          curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 "${MARKETPLACE_URL}targets/marketplace/languages/index.json" >/dev/null
-          for catalog_root in catalog/plugins catalog/skills catalog/mcp catalog/languages catalog/editors catalog/themes catalog/localizations; do
-            [[ -d "$catalog_root" ]] || continue
-            find "$catalog_root" -mindepth 2 -maxdepth 2 -type f -name '*.json' -print0 |
-              while IFS= read -r -d '' catalog_path; do
-                package_id="$(jq -r '.id' "$catalog_path")"
-                version="$(jq -r '.version' "$catalog_path")"
-                curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
-                  "${MARKETPLACE_URL}targets/packages/${package_id}/${version}.zip" >/dev/null
-                if jq -e '.icon != null' "$catalog_path" >/dev/null; then
-                  curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
-                    "${MARKETPLACE_URL}targets/packages/${package_id}/${version}/icon.svg" >/dev/null
-                fi
-              done
+          check_marketplace_path "targets/marketplace/revocations.json"
+          check_marketplace_path "targets/marketplace/languages/index.json"
+          for catalog_path in catalog/*/*/*.json; do
+            package_path="$(jq -r '"\(.id)/\(.version)"' "$catalog_path")"
+            check_marketplace_path "targets/packages/${package_path}.zip"
+            if jq -e '.icon != null' "$catalog_path" >/dev/null; then
+              check_marketplace_path "targets/packages/${package_path}/icon.svg"
+            fi
           done

@@ -22,10 +22,7 @@ The distribution root also contains a generated `index.html` catalog for people.
 the same validated package manifests and compared byte-for-byte during distribution verification, while package
 downloads remain protected by the signed TUF metadata. The page can resolve matching GitHub Release mirrors for
 public download counts, but retains each signed Pages target as its network-failure fallback.
-Per-card count visibility comes from `site/catalog-display.json`, a presentation-only source that does not alter
-package identity or signed target bytes.
-
-`listings.json` contains localized descriptions and detail page body text, keyed by publisher-qualified ID.
-The publisher signs each entry as `marketplaceListing` on the corresponding package targets. Clients can
-read this copy before installation. Updating it leaves published manifests and ZIP files unchanged.
-See [package copy](../CONTRIBUTING.md#简介与正文) for the field definitions.
+Each version's catalog manifest supplies the localized descriptions, overview, project homepage
+and count visibility. The publisher generates the v1 English summary and optional signed
+`marketplaceListing` from that manifest. The website reads the same validated version and
+applies its display settings. See [package copy](../CONTRIBUTING.md#简介与正文) for an example.

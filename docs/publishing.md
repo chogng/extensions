@@ -96,9 +96,10 @@ identity fail publication. Repository administrators may remove an asset or rele
 overwrites one. The generated catalog reads public Release download counts in the browser and falls back to the
 Pages ZIP when the GitHub API is unavailable.
 
-`site/catalog-display.json` is mutable presentation policy, separate from signed package identity. Every exact
-package card has an independent `showDownloadCount` switch and may expose a credential-free `externalUrl` for
-an upstream project; external links must use HTTPS and affect only generated HTML. To reset one
+The validated version manifest supplies the website and signed catalog. The publisher derives the
+English summary and optional signed `marketplaceListing` from that exact version. The website
+uses the latest non-revoked manifest for each package, including its optional `homepage` link
+and `showDownloadCount` flag (default `true`). To reset one
 GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input set to an exact reference
 such as `marketplace/github@0.1.0`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.

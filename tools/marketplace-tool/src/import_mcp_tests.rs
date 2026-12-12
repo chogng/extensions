@@ -48,6 +48,8 @@ fn prepares_remote_registry_package_with_fixed_provenance() {
     )
     .unwrap();
     prepared.write().unwrap();
+    let manifest = crate::validate::read_manifest(&prepared.catalog_path).unwrap();
+    crate::package::load_package(&prepared.package_root, &manifest).unwrap();
 
     let catalog =
         fs::read_to_string(repository.path().join("catalog/mcp/docs-mcp/1.2.3.json")).unwrap();
@@ -77,6 +79,8 @@ fn prepares_exact_npm_launcher_and_refuses_overwrite() {
     )
     .unwrap();
     prepared.write().unwrap();
+    let manifest = crate::validate::read_manifest(&prepared.catalog_path).unwrap();
+    crate::package::load_package(&prepared.package_root, &manifest).unwrap();
 
     let launcher = fs::read_to_string(
         repository

@@ -210,8 +210,6 @@ def import_catalogs(repository, configuration):
         staging.mkdir()
         for directory in ("templates", "policy", "revocations"):
             shutil.copytree(repository / directory, staging / directory)
-        (staging / "site").mkdir()
-        (staging / "site/catalog-display.json").write_bytes(json_bytes({"schemaVersion": 1, "packages": {}}))
         git_sources = GitSources(temporary / "git")
         packages = []
         for source in configuration["sources"]:

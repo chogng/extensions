@@ -1,13 +1,13 @@
-use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 use std::path::PathBuf;
 
-use crate::layout::RepositoryLayout;
+use crate::language_index::LANGUAGE_INDEX_TARGET;
+use crate::layout::REVOCATIONS_TARGET;
+use crate::layout::ReleasePaths;
 use crate::model::PackageId;
 use crate::model::PackageManifest;
-use crate::model::PackageSource;
 use crate::model::PackageType;
 use crate::model::PackageVersion;
 use crate::model::Submission;
@@ -16,22 +16,10 @@ use crate::revocation::validate_revocation_source;
 
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
 
-/// Editorial copy is shared across releases, outside immutable package manifests.
-pub(crate) type PackageListings = BTreeMap<PackageId, PackageListing>;
-
-#[derive(serde::Deserialize, serde::Serialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct PackageListing {
-    pub(crate) description: BTreeMap<String, String>,
-    pub(crate) overview: BTreeMap<String, String>,
-}
-
 /// Discovery and signed targets use the same validated revocation snapshot.
 pub(crate) struct ValidatedRepository {
     pub(crate) submissions: Vec<Submission>,
-    pub(crate) listings: PackageListings,
-    pub(crate) revocations: Vec<u8>,
-    pub(crate) language_index: Vec<u8>,
+    pub(crate) registry_targets: [(&'static str, Vec<u8>); 2],
 }
 
 pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRepository, String> {
@@ -39,29 +27,17 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         .canonicalize()
         .map_err(|error| format!("repository root is unavailable: {error}"))?;
     let allowed_publishers = read_allowed_publishers(&repository_root)?;
-    validate_template(
-        &repository_root.join("templates/plugin"),
-        PackageType::Plugin,
-    )?;
-    validate_template(&repository_root.join("templates/skill"), PackageType::Skill)?;
-    validate_template(&repository_root.join("templates/mcp"), PackageType::Mcp)?;
-    validate_template(
-        &repository_root.join("templates/language"),
-        PackageType::Language,
-    )?;
-    validate_template(&repository_root.join("templates/theme"), PackageType::Theme)?;
-    validate_template(
-        &repository_root.join("templates/editor"),
-        PackageType::Editor,
-    )?;
-    validate_template(
-        &repository_root.join("templates/localization"),
-        PackageType::Localization,
-    )?;
-
+    let mut catalogs = BTreeSet::new();
+    collect_catalog_files(&repository_root.join("catalog"), &mut catalogs)?;
     let mut submissions = Vec::new();
     for package_type in PackageType::all() {
-        let source_root = RepositoryLayout::source_root(&repository_root, package_type);
+        let template = repository_root
+            .join("templates")
+            .join(package_type.to_string());
+        validate_template(&template, package_type)?;
+        let source_root = repository_root
+            .join("src")
+            .join(package_type.family_directory());
         if !source_root.exists() {
             continue;
         }
@@ -77,12 +53,15 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             let package_name = filename(&package_root)?;
             for version_root in child_directories(&package_root, false)? {
                 let version = PackageVersion::new(filename(&version_root)?)?;
-                let catalog_path = RepositoryLayout::catalog_path(
-                    &repository_root,
-                    package_type,
-                    package_name,
-                    &version,
-                );
+                let paths = ReleasePaths::new(package_type, package_name, &version);
+                let catalog_path = repository_root.join(paths.catalog);
+                if !catalogs.remove(&catalog_path) {
+                    return Err(format!(
+                        "{} is missing its matching catalog {}",
+                        version_root.display(),
+                        catalog_path.display()
+                    ));
+                }
                 let manifest = read_manifest(&catalog_path)?;
                 if manifest.package_type != package_type {
                     return Err(format!(
@@ -103,8 +82,8 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
                         version
                     ));
                 }
-                let publisher = manifest.id.publisher().to_owned();
-                if !allowed_publishers.contains(&publisher) {
+                let publisher = manifest.id.publisher();
+                if !allowed_publishers.contains(publisher) {
                     return Err(format!("publisher namespace '{publisher}' is not allowed"));
                 }
                 let snapshot = load_package(&version_root, &manifest)?;
@@ -128,23 +107,23 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         }
     }
 
-    submissions.sort_by(|left, right| {
-        (&left.manifest.id, &left.manifest.version)
-            .cmp(&(&right.manifest.id, &right.manifest.version))
-    });
-    let mut package_versions = BTreeSet::new();
-    for submission in &submissions {
-        let identity = (&submission.manifest.id, &submission.manifest.version);
-        if !package_versions.insert(identity) {
-            return Err(format!(
-                "package identity {}@{} is duplicated across package types",
-                submission.manifest.id, submission.manifest.version
-            ));
-        }
+    if let Some(orphan) = catalogs.first() {
+        return Err(format!(
+            "{} has no matching package version",
+            orphan.display()
+        ));
     }
-    reject_orphan_catalogs(&repository_root, &submissions)?;
+    submissions.sort_by(|left, right| left.manifest.identity().cmp(&right.manifest.identity()));
+    if let Some(pair) = submissions
+        .windows(2)
+        .find(|pair| pair[0].manifest.identity() == pair[1].manifest.identity())
+    {
+        let (id, version) = pair[0].manifest.identity();
+        return Err(format!(
+            "package identity {id}@{version} is duplicated across package types"
+        ));
+    }
     let revocations = validate_revocation_source(&repository_root, &mut submissions)?;
-    let listings = read_listings(&repository_root, &submissions)?;
     let language_index = crate::language_index::language_index_bytes(&submissions)?;
     println!(
         "validated product-independent templates and {} published package submission(s)",
@@ -152,9 +131,10 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
     );
     Ok(ValidatedRepository {
         submissions,
-        listings,
-        revocations,
-        language_index,
+        registry_targets: [
+            (LANGUAGE_INDEX_TARGET, language_index),
+            (REVOCATIONS_TARGET, revocations),
+        ],
     })
 }
 
@@ -171,79 +151,7 @@ fn validate_template(template_root: &Path, expected_type: PackageType) -> Result
     Ok(())
 }
 
-fn read_listings(root: &Path, submissions: &[Submission]) -> Result<PackageListings, String> {
-    let listings: PackageListings = read_catalog_json(&root.join("distribution/listings.json"))?;
-    let mut packages = BTreeSet::new();
-    for submission in submissions {
-        let manifest = &submission.manifest;
-        packages.insert(&manifest.id);
-        if !submission.revoked
-            && manifest.package_type == PackageType::Plugin
-            && manifest.source == PackageSource::Official
-            && !listings
-                .get(&manifest.id)
-                .is_some_and(|listing| listing.description.contains_key("zh-CN"))
-        {
-            return Err(format!(
-                "{} needs an official plugin listing in en and zh-CN",
-                manifest.id
-            ));
-        }
-    }
-    for (id, listing) in &listings {
-        if !packages.contains(id) {
-            return Err(format!("listing references unknown package {id}"));
-        }
-        listing
-            .validate()
-            .map_err(|reason| format!("{id}: {reason}"))?;
-    }
-    Ok(listings)
-}
-
-impl PackageListing {
-    fn validate(&self) -> Result<(), String> {
-        if self.description.len() > 32
-            || !self.description.contains_key("en")
-            || !self.description.keys().eq(self.overview.keys())
-        {
-            return Err(
-                "description and overview must have matching languages including en, at most 32"
-                    .into(),
-            );
-        }
-        for (locale, description) in &self.description {
-            let overview = &self.overview[locale];
-            if locale.is_empty()
-                || locale.len() > 35
-                || !locale
-                    .bytes()
-                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
-            {
-                return Err(format!("invalid language tag {locale}"));
-            }
-            if description.trim().is_empty()
-                || description.contains(['\r', '\n'])
-                || description.chars().count() > 120
-            {
-                return Err(format!(
-                    "description ({locale}) must be a single line of 1–120 characters"
-                ));
-            }
-            if overview.trim().is_empty()
-                || overview.trim() == description.trim()
-                || overview.len() > 4096
-            {
-                return Err(format!(
-                    "overview ({locale}) must be distinct from description and contain 1–4096 bytes"
-                ));
-            }
-        }
-        Ok(())
-    }
-}
-
-fn read_catalog_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
+pub(crate) fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{} is required: {error}", path.display()))?;
     if metadata.file_type().is_symlink()
@@ -255,53 +163,17 @@ fn read_catalog_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, S
             path.display()
         ));
     }
-    serde_json::from_slice(
+    let manifest: PackageManifest = serde_json::from_slice(
         &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
     )
-    .map_err(|error| format!("{} is invalid: {error}", path.display()))
-}
-
-fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
-    let manifest: PackageManifest = read_catalog_json(path)?;
+    .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
     manifest
         .validate()
         .map_err(|error| format!("{}: {error}", path.display()))?;
     Ok(manifest)
 }
 
-fn reject_orphan_catalogs(
-    repository_root: &Path,
-    submissions: &[Submission],
-) -> Result<(), String> {
-    let expected = submissions
-        .iter()
-        .map(|submission| {
-            RepositoryLayout::catalog_relative(
-                submission.manifest.package_type,
-                submission.manifest.id.name(),
-                &submission.manifest.version,
-            )
-        })
-        .collect::<BTreeSet<_>>();
-    let mut actual = BTreeSet::new();
-    collect_catalog_files(
-        repository_root,
-        &repository_root.join("catalog"),
-        &mut actual,
-    )?;
-    if actual != expected {
-        return Err(format!(
-            "catalog manifests must map one-to-one to package versions: expected {expected:?}, got {actual:?}"
-        ));
-    }
-    Ok(())
-}
-
-fn collect_catalog_files(
-    repository_root: &Path,
-    directory: &Path,
-    files: &mut BTreeSet<String>,
-) -> Result<(), String> {
+fn collect_catalog_files(directory: &Path, files: &mut BTreeSet<PathBuf>) -> Result<(), String> {
     let mut entries = fs::read_dir(directory)
         .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?
         .collect::<Result<Vec<_>, _>>()
@@ -315,7 +187,7 @@ fn collect_catalog_files(
             return Err(format!("{} must not be a symlink", path.display()));
         }
         if metadata.is_dir() {
-            collect_catalog_files(repository_root, &path, files)?;
+            collect_catalog_files(&path, files)?;
         } else if metadata.is_file() {
             if path.extension().and_then(|extension| extension.to_str()) != Some("json") {
                 return Err(format!(
@@ -323,13 +195,7 @@ fn collect_catalog_files(
                     path.display()
                 ));
             }
-            let relative = path
-                .strip_prefix(repository_root)
-                .map_err(|_| "catalog path escaped repository root".to_owned())?
-                .to_str()
-                .ok_or_else(|| "catalog path is not portable UTF-8".to_owned())?
-                .replace('\\', "/");
-            files.insert(relative);
+            files.insert(path);
         } else {
             return Err(format!("{} must be a regular file", path.display()));
         }
@@ -337,7 +203,7 @@ fn collect_catalog_files(
     Ok(())
 }
 
-pub(crate) fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, String> {
+fn read_allowed_publishers(repository_root: &Path) -> Result<BTreeSet<String>, String> {
     let path = repository_root.join("policy/allowed-publishers.txt");
     let contents = fs::read_to_string(&path)
         .map_err(|error| format!("{} is unavailable: {error}", path.display()))?;

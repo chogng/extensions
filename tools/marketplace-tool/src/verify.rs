@@ -11,16 +11,12 @@ use url::Url;
 
 use crate::homepage::CATALOG_DATA_FILE;
 use crate::homepage::STATIC_FILES;
-use crate::homepage::catalog_data_bytes_from_repository;
-use crate::language_index::LANGUAGE_INDEX_TARGET;
-use crate::layout::REVOCATIONS_TARGET;
-use crate::layout::RepositoryLayout;
-use crate::metadata::package_catalog_metadata;
-use crate::metadata::package_identity_metadata;
-use crate::model::ExactPackageRef;
+use crate::homepage::catalog_data_bytes;
+use crate::metadata::package_metadata;
 use crate::model::Submission;
 use crate::package::verify_archive_bytes;
 use crate::signing::runtime;
+use crate::validate::ValidatedRepository;
 use crate::validate::validate_repository;
 
 pub(crate) fn verify_distribution(
@@ -33,7 +29,7 @@ pub(crate) fn verify_distribution(
     for &(name, contents) in STATIC_FILES {
         verify_site_file(distribution_root, name, contents.as_bytes())?;
     }
-    let data = catalog_data_bytes_from_repository(submissions, repository_root, &source.listings)?;
+    let data = catalog_data_bytes(submissions);
     verify_site_file(distribution_root, CATALOG_DATA_FILE, &data)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
@@ -46,11 +42,12 @@ pub(crate) fn verify_distribution(
             .load()
             .await
             .map_err(|error| format!("signed distribution is invalid: {error}"))?;
-        verify_target_set(&repository, submissions)?;
-        verify_target(&repository, REVOCATIONS_TARGET, &source.revocations).await?;
-        verify_target(&repository, LANGUAGE_INDEX_TARGET, &source.language_index).await?;
+        verify_target_set(&repository, &source)?;
+        for (name, bytes) in &source.registry_targets {
+            verify_target(&repository, name, bytes).await?;
+        }
         for submission in submissions {
-            verify_submission(&repository, submission, &source.listings).await?;
+            verify_submission(&repository, submission).await?;
         }
         println!(
             "Marketplace independently accepted metadata version {} and {} package(s)",
@@ -76,21 +73,17 @@ fn verify_site_file(root: &Path, name: &str, expected: &[u8]) -> Result<(), Stri
 
 fn verify_target_set(
     repository: &tough::Repository,
-    submissions: &[Submission],
+    source: &ValidatedRepository,
 ) -> Result<(), String> {
-    let mut expected = BTreeSet::from([
-        REVOCATIONS_TARGET.to_owned(),
-        LANGUAGE_INDEX_TARGET.to_owned(),
-    ]);
-    for submission in submissions {
+    let mut expected = BTreeSet::new();
+    for (name, _) in &source.registry_targets {
+        expected.insert((*name).to_owned());
+    }
+    for submission in &source.submissions {
         let manifest = &submission.manifest;
-        let package = RepositoryLayout::package_target(&manifest.id, &manifest.version)?;
-        expected.insert(package.raw().to_owned());
-        if manifest.icon.is_some() {
-            expected.insert(RepositoryLayout::icon_target(
-                &manifest.id,
-                &manifest.version,
-            ));
+        expected.insert(manifest.package_target());
+        if let Some((_, name)) = manifest.icon_target() {
+            expected.insert(name);
         }
     }
     let actual = repository
@@ -123,15 +116,11 @@ async fn verify_target(
 async fn verify_submission(
     repository: &tough::Repository,
     submission: &Submission,
-    listings: &crate::validate::PackageListings,
 ) -> Result<(), String> {
-    let package = ExactPackageRef {
-        id: submission.manifest.id.clone(),
-        version: submission.manifest.version.clone(),
-        digest: submission.snapshot.digest.clone(),
-    };
-    let target_name = RepositoryLayout::package_target(&package.id, &package.version)?;
-    let role_name = format!("publishers/{}", package.id.publisher());
+    let manifest = &submission.manifest;
+    let target_name =
+        TargetName::new(manifest.package_target()).map_err(|error| error.to_string())?;
+    let role_name = format!("publishers/{}", manifest.id.publisher());
     let role = repository
         .delegated_role(&role_name)
         .ok_or_else(|| format!("publisher role '{role_name}' is missing"))?;
@@ -140,43 +129,37 @@ async fn verify_submission(
         .as_ref()
         .and_then(|targets| targets.signed.targets.get(&target_name))
         .ok_or_else(|| format!("signed package target '{}' is missing", target_name.raw()))?;
-    let expected_identity = package_identity_metadata(&package);
-    let expected_catalog = package_catalog_metadata(&submission.manifest, &submission.snapshot);
-    let listing = listings
-        .get(&package.id)
-        .map(|text| serde_json::json!(text));
-    if target.custom.get("marketplaceListing") != listing.as_ref()
-        || target.custom.get("marketplacePackage") != Some(&expected_identity)
-        || target.custom.get("marketplaceCatalog") != Some(&expected_catalog)
-    {
+    if target.custom != package_metadata(manifest, &submission.snapshot) {
         return Err(format!(
             "signed catalog metadata for {}@{} does not match source",
-            submission.manifest.id, submission.manifest.version
+            manifest.id, manifest.version
         ));
     }
     let bytes = read_target(repository, &target_name).await?;
-    if let Some(icon) = &submission.manifest.icon {
-        let name = TargetName::new(RepositoryLayout::icon_target(&package.id, &package.version))
-            .map_err(|error| error.to_string())?;
+    if let Some((icon, path)) = manifest.icon_target() {
+        let name = TargetName::new(path).map_err(|error| error.to_string())?;
         if !role
             .targets
             .as_ref()
             .is_some_and(|targets| targets.signed.targets.contains_key(&name))
             || read_target(repository, &name).await? != crate::package::archive_icon(&bytes, icon)?
         {
-            return Err(format!("signed icon does not match package {}", package.id));
+            return Err(format!(
+                "signed icon does not match package {}",
+                manifest.id
+            ));
         }
     }
     if bytes.len() as u64 != target.length {
         return Err(format!(
             "signed package {}@{} has an inconsistent length",
-            submission.manifest.id, submission.manifest.version
+            manifest.id, manifest.version
         ));
     }
     verify_archive_bytes(&bytes, &submission.snapshot).map_err(|error| {
         format!(
             "signed package {}@{} does not match the validated package snapshot: {error}",
-            submission.manifest.id, submission.manifest.version
+            manifest.id, manifest.version
         )
     })?;
     Ok(())
