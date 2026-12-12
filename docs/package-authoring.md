@@ -1,20 +1,22 @@
 # Package authoring contract
 
 Marketplace packages are product-independent, versioned payloads paired with signed catalog
-metadata. Choose the package family before authoring:
+metadata. Start with the template for your package type.
 
-| Family | Source root | Purpose |
+| Template | Family directory | Purpose |
 | --- | --- | --- |
-| Plugin | `src/plugins/` | Complete product integration such as GitHub or Linear |
-| Skill | `src/skills/` | One independently installable workflow |
-| MCP | `src/mcp/` | One local or remote MCP integration |
-| Language | `src/languages/` | Grammar, snippets, metadata, and optional LSP |
-| Editor | `src/editors/` | Standard editor extension directory and optional executable runtimes |
-| Theme | `src/themes/` | Static color theme assets |
-| Localization | `src/localizations/` | Static locale catalogs for a consuming product's UI |
+| [Plugin](../templates/plugin/) | `plugins` | Complete product integration such as GitHub or Linear |
+| [Skill](../templates/skill/) | `skills` | One independently installable workflow |
+| [MCP](../templates/mcp/) | `mcp` | One local or remote MCP integration |
+| [Language](../templates/language/) | `languages` | Grammar, snippets, metadata, and optional LSP |
+| [Editor](../templates/editor/) | `editors` | Standard editor extension directory and optional executable runtimes |
+| [Theme](../templates/theme/) | `themes` | Static color theme assets |
+| [Localization](../templates/localization/) | `localizations` | Static locale catalogs for a consuming product's UI |
 
-Each payload at `src/<family>/<package>/<version>/` has one matching catalog record at
-`catalog/<family>/<package>/<version>.json`. Start from the matching directory below `templates/`.
+Copy the contents of `package/` to `src/<family>/<name>/<version>/` and `catalog.json` to
+`catalog/<family>/<name>/<version>.json`. Replace the template's `example` publisher with an
+[allowed namespace](../policy/allowed-publishers.txt). The manifest ID is `<publisher>/<name>`.
+Keep both the publisher and the `source` value out of the directory hierarchy.
 
 ## Package icons
 
@@ -34,6 +36,9 @@ Skill frontmatter. Changes to the artwork or declaration require a new package v
 
 ## Family rules
 
+Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
+contain absolute paths, `..`, backslashes, symlinks, or hard links.
+
 Every new package should explicitly declare its intended product windows in the signed catalog:
 `"uiTargets": ["ide"]`, `["agents"]`, or `["ide", "agents"]`. The last form declares shared use.
 The field is independent of package family, operating system, runtime and execution permissions;
@@ -43,8 +48,15 @@ not shared support. Add metadata through a new version rather than editing a pub
 The generated web catalog, package details and product recommendation clients consume this same
 signed declaration. See the [audited package classifications](ui-targets-audit.md).
 
+### Plugin
+
 Plugin catalogs use `"packageType": "plugin"`. A Plugin must declare a `connector` or `mcp`
-capability and may bundle Skills. A Skill-only workflow is not a Plugin.
+capability and may bundle Skills. For guided scaffolding use
+[Plugin Starter](../src/skills/plugin-starter/1.1.1/skill/SKILL.md). The bundled template
+is a snapshot of `templates/plugin/`. When updating the starter, copy the current template
+into `skill/assets/plugin-template/` in the new Skill version and keep published snapshots intact.
+
+### Skill
 
 Skill catalogs use `"packageType": "skill"` and declare exactly one `skill` capability at `skill/`:
 
@@ -53,9 +65,12 @@ skill/SKILL.md
 ```
 
 Marketplace verifies that the declared directory and `SKILL.md` exist, but does not parse or
-constrain Skill frontmatter. Frontmatter and instruction semantics belong to the consuming host.
+constrain Skill frontmatter. The host interprets instructions and trigger descriptions.
+The Marketplace displays the [catalog fields](#catalog-fields) independently.
 Authors should follow the target host's conventions without turning them into registry integrity
 requirements.
+
+### MCP
 
 MCP catalogs use `"packageType": "mcp"` and declare exactly one `mcp` capability at
 `mcp/package.json`. The definition may use an HTTP endpoint:
@@ -75,6 +90,8 @@ packaged command may be a thin launcher that obtains an exact pinned upstream ve
 moving tag such as `latest`. Document the required runtime, package manager, first-run network
 access, and cache behavior in the package README. Vendor the complete upstream dependency tree only
 when the package explicitly promises offline or fully self-contained execution.
+
+### Language
 
 Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
 expose `language/` as an `asset`. An LSP-enabled schema 2 language references an executable
@@ -106,6 +123,14 @@ runtime. `runtime: "direct"` means it executes the package path itself. Language
 use LSP over stdio with no required arguments. Schema 1 `lsp` flags remain valid only for existing
 published packages; new packages use the explicit schema 2 mapping.
 
+For Language packages, catalog `languages[]` is authoritative for discovery and LSP launch. The
+payload's `language/package.json` is authoritative for editor assets such as grammar, snippet, and
+configuration paths. Schema 2 validation requires both surfaces to declare the same language IDs
+and file extensions, every referenced editor asset to be a real package file, and every grammar or
+snippet language ID to be declared by the package.
+
+### Editor
+
 Editor catalogs use `"packageType": "editor"` with `schemaVersion: 2`. They expose exactly one
 `asset` capability at `editor/` and may declare executable capabilities with explicit runtimes.
 The directory contains the extension's public `editor/package.json` JSON object and its resources.
@@ -119,8 +144,12 @@ introduce a catalog consumer adapter; catalog `consumers` and `.marketplace/cons
 forbidden in new schema 2 packages. Registry code must not interpret product-specific fields or
 sidecars in the editor assets.
 
+### Theme
+
 Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.
+
+### Localization
 
 Localization catalogs use `"packageType": "localization"` and declare exactly one
 `localizations[]` entry. They expose `localization/` as an `asset`; the payload must contain
@@ -155,7 +184,8 @@ New schema 2 catalogs must not declare consumer-specific metadata. Product-local
 Managers normalize the signed capability declarations instead of depending on package-native adapters.
 
 Each version's catalog is the only source for its Marketplace copy and display options.
-Use a string for a single English `description` without an overview. For localized text, use
+For an English summary alone, supply a nonblank `description` string of up to 4096 UTF-8 bytes
+and omit `overview`. For an overview or translations, use
 the schema 2 [manifest example](../templates/plugin/catalog.json). Supply `description` and
 `overview` as maps with matching language tags, including `en`, up to 32 languages. For each
 language write a single-line summary of up to 120 characters and a distinct plain-text overview
@@ -199,15 +229,6 @@ license, runtime and network requirements, permissions, README, and default argu
 validation and signing. Entries needing credentials or required configuration stay out of the
 one-click path until the product has a corresponding setup flow.
 
-Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
-contain absolute paths, `..`, backslashes, symlinks, or hard links.
-
-For Language packages, catalog `languages[]` is authoritative for discovery and LSP launch. The
-payload's `language/package.json` is authoritative for editor assets such as grammar, snippet, and
-configuration paths. Schema 2 validation requires both surfaces to declare the same language IDs
-and file extensions, every referenced editor asset to be a real package file, and every grammar or
-snippet language ID to be declared by the package.
-
 ## Publishing behavior
 
 The publisher validates and signs package bytes but does not install packages or execute MCP or LSP
@@ -219,7 +240,7 @@ or activates capabilities. The remote boundary is canonical in
 Language discovery is generated from signed `language` catalog records at
 `marketplace/languages/index.json`.
 
-Run:
+Run the workspace checks from the repository root.
 
 ```bash
 cargo fmt --all -- --check
@@ -227,3 +248,6 @@ cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo run --locked -p marketplace-tool -- validate .
 ```
+
+For a pull request, [check the committed changes](publishing.md#published-version-identity)
+against the target branch. This also checks the bilingual copy required for official plugins.

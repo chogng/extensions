@@ -13,21 +13,17 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 
 ## 快速开始
 
-1. 从 `templates/plugin`、`templates/skill`、`templates/mcp`、`templates/language`、
-   `templates/editor`、`templates/theme` 或 `templates/localization` 选择匹配的模板。
-2. 将 `package/` 和 `catalog.json` 放入对应的 source root 与 catalog root：
+每个版本只维护一份市场清单和一个包目录。发布工具从清单生成签名元数据和网站目录。
+多语言简介、概览正文、项目主页和下载量开关都写在[同一份清单](CONTRIBUTING.md#简介与正文)里。
 
-   ```text
-   src/plugins/<package>/<version>/        catalog/plugins/<package>/<version>.json
-   src/skills/<package>/<version>/         catalog/skills/<package>/<version>.json
-   src/mcp/<package>/<version>/            catalog/mcp/<package>/<version>.json
-   src/languages/<package>/<version>/      catalog/languages/<package>/<version>.json
-   src/editors/<package>/<version>/        catalog/editors/<package>/<version>.json
-   src/themes/<package>/<version>/         catalog/themes/<package>/<version>.json
-   src/localizations/<package>/<version>/  catalog/localizations/<package>/<version>.json
-   ```
-
-3. 将 publisher 加入 [`policy/allowed-publishers.txt`](policy/allowed-publishers.txt)，然后运行：
+1. 按[包类型与目录对照表](docs/package-authoring.md)选择模板。创建或更新插件时也可使用
+   [Plugin Starter](docs/package-authoring.md#plugin)。
+2. 将模板的 `package/` 内容复制到版本目录，将 `catalog.json` 放到对应的清单路径。
+   以 [Skill 模板](templates/skill/)为例，两条路径分别是
+   `src/skills/example-workflow/0.1.0/` 和 `catalog/skills/example-workflow/0.1.0.json`。
+3. 替换示例内容和 `example/*` 身份。使用[已获准的 publisher](policy/allowed-publishers.txt)，
+   按实际来源填写 `source`。二者都不参与目录层级。更新已发布内容时创建新的 SemVer。
+4. 在仓库根目录校验，再按[投稿指南](CONTRIBUTING.md#4-验证)完成其余检查。
 
    ```bash
    cargo run --locked -p marketplace-tool -- validate .
@@ -42,13 +38,6 @@ cargo run --locked -p marketplace-tool -- \
 
 导入只生成待审核源码，不会发布或签名；`latest` 会在导入时解析成精确版本。支持范围与安全限制见
 [`docs/package-authoring.md`](docs/package-authoring.md#importing-from-the-official-mcp-registry)。
-
-模板使用中性的 `example/*` identity，不包含产品专属目录或 manifest。首批仓库自带 package 位于
-`marketplace/*` publisher identity，catalog manifest 通过 `source: "official"` 标记来源；publisher
-只保留在 manifest 和签名 delegation 中，不参与目录层级。
-
-每个版本只维护一份 `catalog/<family>/<package>/<version>.json`。多语言简介、概览正文、项目主页和
-下载量开关都写在这份清单里。发布工具从中生成签名元数据和网站目录。参见[清单示例](CONTRIBUTING.md#简介与正文)。
 
 ## 本地 Pages 预览
 
@@ -67,21 +56,8 @@ cargo run --locked -p marketplace-tool -- \
 
 ```text
 extensions/
-├── catalog/plugins/<package>/<version>.json                     # Plugin 发现信息
-├── catalog/skills/<package>/<version>.json                      # Skill 发现信息
-├── catalog/mcp/<package>/<version>.json                         # MCP 发现信息
-├── catalog/languages/<package>/<version>.json                   # Language 发现信息
-├── catalog/editors/<package>/<version>.json                     # Editor 发现信息
-├── catalog/themes/<package>/<version>.json                      # Theme 发现信息
-├── catalog/localizations/<package>/<version>.json                # Localization 发现信息
-├── src/
-│   ├── plugins/<package>/<version>/                             # Plugin payload
-│   ├── skills/<package>/<version>/                              # Skill payload
-│   ├── mcp/<package>/<version>/                                 # MCP payload
-│   ├── languages/<package>/<version>/                           # Language payload
-│   ├── editors/<package>/<version>/                             # Editor payload
-│   ├── themes/<package>/<version>/                              # Theme payload
-│   └── localizations/<package>/<version>/                        # Localization payload
+├── catalog/<family>/<name>/<version>.json         # 版本清单
+├── src/<family>/<name>/<version>/                 # 包内容
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
 ├── revocations/revocations.json                   # exact package tombstones

@@ -41,6 +41,10 @@
 - Author new catalog manifests with `schemaVersion: 2`; schema 1 remains supported for
   already-published packages.
 - Every catalog manifest declares `source` as `official` or `thirdParty`. This is provenance, not publisher identity or a directory level.
+- Keep Marketplace copy and website options in the version manifest at
+  `catalog/<family>/<name>/<version>.json`. The publisher generates the signed metadata and web catalog.
+- New official Plugin versions require matching `description` and `overview` maps with `en` and `zh-CN`.
+  Use `check-history` against the base revision to check committed releases.
 - Published payload directories and catalog manifests cannot be overwritten. A published version may be
   removed only after adding its exact append-only revocation tombstone; removed identities cannot be reused.
 - Derive the ZIP target path from the manifest identity as

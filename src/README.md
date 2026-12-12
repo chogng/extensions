@@ -1,11 +1,8 @@
 # Package sources
 
-This directory contains the immutable payloads that the Marketplace validates, archives, and
-publishes. Keep each package under its family root:
+Each version pairs an immutable payload at `src/<family>/<name>/<version>/` with one
+manifest at `catalog/<family>/<name>/<version>.json`. Use the
+[template and family table](../docs/package-authoring.md) to choose the directory.
 
-```text
-src/<plugins|skills|mcp|languages|themes|localizations>/<package>/<version>/
-```
-
-Each version has one matching manifest at
-`catalog/<plugins|skills|mcp|languages|themes|localizations>/<package>/<version>.json`.
+Keep Marketplace copy and display settings in the manifest. To update either the payload
+or the manifest, create a new SemVer pair and preserve the published version.

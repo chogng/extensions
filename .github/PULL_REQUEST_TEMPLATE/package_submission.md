@@ -1,11 +1,10 @@
 ## Marketplace package release
 
-- Package type: <!-- plugin / skill / mcp / language / theme -->
+- Package type: <!-- plugin / skill / mcp / language / editor / theme / localization -->
 - Source: <!-- official / thirdParty -->
-- Package ID:
+- Package ID: <!-- publisher/name -->
 - Version:
-- Publisher:
-- Contributions: <!-- Skills / MCP / Connector / Assets / Language / LSP / Theme -->
+- Capabilities:
 
 ## What it does
 
@@ -13,29 +12,26 @@
 
 ## Permission review
 
-<!-- List every workspace, network, and process permission. Write "None" when permissions is empty. -->
+<!-- List required workspace, network and process access and side effects. Write "None" if none are needed. -->
 
 ## Supply-chain checklist
 
-- [ ] I started from the matching template or reconciled every difference with the current contract.
-- [ ] Plugin packages use `src/plugins/<name>/<version>` and
-      `catalog/plugins/<name>/<version>.json`.
-- [ ] Skills use `src/skills/<name>/<version>` and `catalog/skills/<name>/<version>.json`.
-- [ ] MCPs use `src/mcp/<name>/<version>` and `catalog/mcp/<name>/<version>.json`.
-- [ ] Languages use `src/languages/<name>/<version>` and `catalog/languages/<name>/<version>.json`.
-- [ ] Themes use `src/themes/<name>/<version>` and `catalog/themes/<name>/<version>.json`.
-- [ ] `packageType` matches the selected package family; only Languages declare `languages[]`.
-- [ ] A Plugin declares a `connector` or `mcp`; a Skill-only package uses the Skill family.
-- [ ] `source` is exactly `official` or `thirdParty`; it is not used as the publisher namespace.
-- [ ] This exact version has never been published with different content.
+- [ ] I used the matching template and family directory in `docs/package-authoring.md`.
+- [ ] The payload at `src/<family>/<name>/<version>/` matches the schema 2 manifest at
+      `catalog/<family>/<name>/<version>.json`.
+- [ ] I checked `packageType`, publisher, `source`, `uiTargets` and capabilities against the actual package.
+- [ ] A Plugin declares a `connector` or `mcp`. Standalone workflows use the Skill family.
+- [ ] The version manifest contains all Marketplace copy and display settings. For official Plugins
+      both `description` and `overview` include `en` and `zh-CN`.
+- [ ] I preserved published versions and used a fresh version that has never been revoked.
 - [ ] The package contains no token, cookie, private key, credential, or user data.
-- [ ] Every contribution path is package-relative and every permission is necessary.
+- [ ] Every capability path is package-relative and every permission is necessary.
 - [ ] README, license, compatibility, inputs, side effects, and limitations are documented.
 - [ ] `cargo fmt --all -- --check` passes.
 - [ ] `cargo test --locked --workspace` passes.
 - [ ] `cargo clippy --locked --workspace --all-targets -- -D warnings` passes.
 - [ ] `cargo run --locked -p marketplace-tool -- validate .` passes.
-- [ ] `cargo run --locked -p marketplace-tool -- check-history . origin/main` passes.
+- [ ] `cargo run --locked -p marketplace-tool -- check-history . origin/main` passes for the committed changes against the PR base.
 
 ## Verification output
 

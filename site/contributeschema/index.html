@@ -259,7 +259,7 @@
     }
     .template-grid, .principle-grid {
       display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 12px;
       margin: 30px 0;
     }
@@ -523,7 +523,7 @@
       <div class="section-heading">
         <p class="section-number">01 / SCHEMA 2</p>
         <h2>先从匹配的模板开始。</h2>
-        <p>新 package 使用 <strong>schemaVersion: 2</strong>。选择一个 family 模板，保留中性的起始结构，再替换 identity、说明和 capability。不要为新 package 添加 consumer-specific metadata。</p>
+        <p>每个新版本使用一份 <strong>schemaVersion: 2</strong> 清单。选择对应的模板，用获准的发布者名称替换 <code>example</code>，并填写来源、适用窗口和实际能力。</p>
       </div>
       <div class="template-grid">
         <article class="template-card"><h3>Plugin</h3><p>完整产品集成，至少包含 Connector 或 MCP。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
@@ -532,9 +532,10 @@
         <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/extensions/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Editor</h3><p>标准 editor/ 扩展资产与可选 executable；运行和授权由消费产品管理。</p><a href="https://github.com/chogng/extensions/tree/main/templates/editor" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Theme</h3><p>可移植的静态主题，暴露 theme/ asset。</p><a href="https://github.com/chogng/extensions/tree/main/templates/theme" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Localization</h3><p>为产品界面提供一种语言的静态翻译资源。</p><a href="https://github.com/chogng/extensions/tree/main/templates/localization" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
       </div>
       <div class="code-panel">
-        <div class="code-label">最小 Schema 2 catalog 示例</div>
+        <div class="code-label">Skill 清单示例 · 英文简介</div>
         <pre><code>{
   "schemaVersion": 2,
   "packageType": "skill",
@@ -542,25 +543,27 @@
   "id": "example/example-workflow",
   "version": "0.1.0",
   "displayName": "Example Workflow",
-  "description": "A reusable workflow.",
+  "description": "A minimal independently installable Skill package.",
+  "uiTargets": ["ide", "agents"],
   "license": "MIT",
   "capabilities": [
     { "kind": "skill", "id": "example-workflow", "path": "skill" }
   ]
 }</code></pre>
       </div>
+      <div class="callout"><strong>需要详情正文或翻译时</strong>，把 <code>description</code> 和 <code>overview</code> 都写成语言标签相同的对象，至少包含 <code>en</code>。新发布的官方插件还必须提供 <code>zh-CN</code>。项目主页 <code>homepage</code> 和下载量开关 <code>showDownloadCount</code> 也写在这份清单里。<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#简介与正文">查看双语示例 ↗</a></div>
     </section>
 
     <section class="guide-section" id="layout">
       <div class="section-heading">
         <p class="section-number">02 / TEMPLATE &amp; LAYOUT</p>
-        <h2>Payload 和 catalog 成对出现。</h2>
-        <p>版本目录是不可变的。每个 payload 都必须有一个匹配的 catalog 记录；publisher ID 用于身份和签名，但不参与物理目录层级。</p>
+        <h2>每个版本提交包目录和一份清单。</h2>
+        <p>发布者名称只出现在包 ID 中。目录使用包类型、名称和版本号，来源由清单的 <code>source</code> 字段标记。</p>
       </div>
       <div class="split">
         <div class="info-card">
           <h3>对应关系</h3>
-          <p>把模板中的 <code>package/</code> 和 <code>catalog.json</code> 分别放到对应 family 的 source root 与 catalog root。</p>
+          <p>将 <code>package/</code> 里的内容复制到版本目录，将同级的 <code>catalog.json</code> 复制到清单路径并以版本号命名。</p>
           <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
         </div>
         <div class="code-panel">
@@ -573,14 +576,14 @@ src/skills/example-workflow/0.1.0/
 catalog/skills/example-workflow/0.1.0.json</code></pre>
         </div>
       </div>
-      <div class="callout"><strong>不可变性：</strong>已经发布的版本不得修改。内容变化请创建新的 SemVer；不要用改写旧版本来修复 package。</div>
+      <div class="callout"><strong>保留已发布版本。</strong>即使只修改简介或展示选项，也要为清单和包目录使用同一个新版本号。已撤销的版本号不能复用。</div>
     </section>
 
     <section class="guide-section" id="permissions">
       <div class="section-heading">
         <p class="section-number">03 / PERMISSION REVIEW</p>
-        <h2>权限声明是 capability ceiling，不是自动授权。</h2>
-        <p>所有 Plugin 从 <code>permissions: []</code> 开始。新增权限必须由实际 contribution 使用，并在 PR 中写清楚数据流、认证方式和副作用。</p>
+        <h2>在 README 和 PR 中说明所需权限。</h2>
+        <p>按实际工作流说明数据流、认证方式和副作用。Schema 2 清单没有 <code>permissions</code> 字段，具体授权由消费产品负责。</p>
       </div>
       <div class="principle-grid">
         <article class="principle-card"><span class="principle-index">01</span><h3>Workspace</h3><p>优先 read。只有明确、可复核的写入工作流才能申请 write，并说明读取或修改的文件类型。</p></article>
@@ -593,8 +596,8 @@ catalog/skills/example-workflow/0.1.0.json</code></pre>
     <section class="guide-section" id="verify">
       <div class="section-heading">
         <p class="section-number">04 / VERIFY</p>
-        <h2>在提交前跑完同一组命令。</h2>
-        <p>维护者和外部投稿都应先完成格式、测试、Clippy 与 Extensions validator。外部投稿再检查 release history，确保没有覆盖已发布版本。</p>
+        <h2>先验证文件，再检查提交历史。</h2>
+        <p>先在仓库根目录执行前四条命令。外部投稿在分支提交后再运行 <code>check-history</code>，核对版本不可变性和官方插件的双语文案。未提交的新路径不会进入历史比较。</p>
       </div>
       <div class="verify-grid">
         <ul class="check-list">
@@ -611,7 +614,7 @@ cargo test --locked --workspace
 cargo clippy --locked --workspace --all-targets -- -D warnings
 cargo run --locked -p marketplace-tool -- validate .
 
-# 外部投稿
+# 提交后执行，按实际目标分支替换 origin/main
 cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pre>
         </div>
       </div>
@@ -626,7 +629,7 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pr
       <div class="pr-card">
         <div>
           <h3>准备好后，打开 GitHub Compare</h3>
-          <p>PR 描述请列出 capabilities、任何 executable 或 network side effect、consumer adapters、验证结果，以及版本不可变性声明。推荐标题：<code>package(example/code-review): publish 1.0.0</code></p>
+          <p>请列出能力、所需权限、可执行文件、网络访问和其他副作用，附上验证结果并说明如何保留旧版本。标题示例为 <code>package(example/code-review): publish 1.0.0</code></p>
           <div class="pr-links">
             <a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">查看投稿规范 ↗</a>
             <a class="inline-link" href="https://github.com/chogng/extensions/blob/main/policy/permissions.md" target="_blank" rel="noopener noreferrer">查看权限政策 ↗</a>

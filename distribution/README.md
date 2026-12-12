@@ -7,9 +7,10 @@ Root private material never belongs in this repository or CI. Online targets, sn
 keys are ephemeral runner inputs. Publisher delegations are generated from `policy/allowed-publishers.txt` and may
 sign only `packages/<publisher>/*`.
 
-The source tree has separate roots for Plugin, Skill, MCP, Language, and Theme payloads. Discovery
-records use matching roots below `catalog/`. All families keep the same published ZIP target shape,
-while `packageType` distinguishes their semantics.
+Each [package family](../docs/package-authoring.md) pairs a payload at
+`src/<family>/<name>/<version>/` with one manifest at `catalog/<family>/<name>/<version>.json`.
+The publisher derives the ZIP target path `packages/<manifest-id>/<version>.zip` from that
+manifest. The ID includes the publisher namespace.
 
 Static hosts receive both TUF's percent-encoded delegated metadata filename and an identical nested path alias.
 The alias is transport compatibility only; the signed role remains `publishers/<publisher>`.
@@ -18,11 +19,11 @@ The top-level signed target `marketplace/languages/index.json` is the browseable
 from `language` catalog `languages[]` declarations, so it lists only languages actually provided by
 published Language packages and cannot drift from the signed package metadata.
 
-The distribution root also contains a generated `index.html` catalog for people. It is rendered directly from
-the same validated package manifests and compared byte-for-byte during distribution verification, while package
-downloads remain protected by the signed TUF metadata. The page can resolve matching GitHub Release mirrors for
-public download counts, but retains each signed Pages target as its network-failure fallback.
-Each version's catalog manifest supplies the localized descriptions, overview, project homepage
-and count visibility. The publisher generates the v1 English summary and optional signed
-`marketplaceListing` from that manifest. The website reads the same validated version and
-applies its display settings. See [package copy](../CONTRIBUTING.md#简介与正文) for an example.
+The static `index.html` loads `catalog-data.json`, generated from each package's latest
+non-revoked version. The verifier checks both against repository sources. The website can
+resolve GitHub Release mirrors for public download counts and falls back to the Pages ZIP.
+The [version manifest](../CONTRIBUTING.md#简介与正文) supplies all copy and display options.
+
+For each signed ZIP target, the publisher derives the English summary and optional localized
+`marketplaceListing` from that exact version. Consumers use the
+[signed v1 catalog](../docs/marketplace-distribution-api-v1.md#package-descriptions) for discovery.

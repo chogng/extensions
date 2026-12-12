@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plugin Starter"
+  short_description: "Create or review a versioned Marketplace plugin"
+  default_prompt: "Use $plugin-starter to prepare a Marketplace plugin with its version manifest and package files."

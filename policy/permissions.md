@@ -1,7 +1,7 @@
 # Permission review policy
 
-所有 Plugin 默认从 `permissions: []` 开始。新增权限必须由实际 contribution 使用，并在 PR 中说明
-数据流和副作用。
+默认不请求额外权限。只申请实际工作流需要的权限，并在包内 README 和 PR 中说明数据流和副作用。
+Schema 2 清单没有 `permissions` 字段。消费产品负责授权、沙箱隔离和运行时审批。
 
 ## Workspace
 
@@ -18,10 +18,9 @@
 
 - executable 必须位于 package 内，并与需要它的 contribution 精确对应。
 - 说明输入、输出、子进程、网络行为和平台兼容性。
-- 声明 permission 只形成 capability ceiling；实际调用仍受 sandbox 和 approval 约束。
 
-LSP package 的 language server 属于 executable。它可以通过 consumer adapter 声明启动方式和适用
-语言，但安装 package 不会自动启动 server，也不会隐含授予 workspace 或 network 权限。Host 必须在
-每次启用前审核 server 的输入、输出、子进程和平台行为。
+Schema 2 语言包通过 `languages[].languageServer` 引用 `server/` 下的 executable 能力，
+并在该能力上声明 `runtime` 为 `direct` 或 `node`。安装不会自动启动语言服务器或授予工作区、
+网络权限。宿主必须在每次启用前审核服务器的输入、输出、子进程和平台行为。
 
 签名只能证明来源和完整性，不能替代 prompt-injection review、代码审计或 runtime isolation。

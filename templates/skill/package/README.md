@@ -1,11 +1,12 @@
-# Example Skill
+# Example Workflow
 
-Copy the sibling `catalog.json` to `catalog/skills/<name>/<version>.json` and this `package/`
-directory to `src/skills/<name>/<version>/`. The `skill/` directory contains the independently
-installable Skill.
+Copy the sibling `catalog.json` to `catalog/skills/<name>/<version>.json` and the contents of
+`package/` to `src/skills/<name>/<version>/`.
 
-Products consume the installed Skill through their local Marketplace Manager. Do not add
-product-specific manifests, package paths, or consumer adapters to a new package.
+Write the Marketplace summary in the catalog's `description`. For localized copy or a detailed
+overview, supply `description` and `overview` as maps with matching language tags including `en`.
+The consuming host interprets the instructions and frontmatter in `skill/SKILL.md` independently.
+Keep supporting files such as `skill/assets/` inside the Skill's single capability.
 
-Supporting files inside `skill/`, including its `assets/` directory, are part of the Skill and are
-not separate catalog capabilities.
+Replace this README with usage instructions and prerequisites. Omit product-specific manifests
+and consumer adapters.

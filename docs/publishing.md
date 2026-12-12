@@ -4,31 +4,29 @@
 
 | Surface | Source of truth | Published result |
 | --- | --- | --- |
-| Plugin discovery | `catalog/plugins/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| Skill discovery | `catalog/skills/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| MCP discovery | `catalog/mcp/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| Language discovery | `catalog/languages/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| Editor discovery | `catalog/editors/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| Localization discovery | `catalog/localizations/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
-| Theme discovery | `catalog/themes/<name>/<version>.json` | signed `marketplaceCatalog` custom metadata |
+| Package discovery | `catalog/<family>/<name>/<version>.json` | signed `marketplaceCatalog` and optional `marketplaceListing` |
+| Package payload | `src/<family>/<name>/<version>/` | `targets/packages/<manifest-id>/<version>.zip` |
+| Web catalog | latest non-revoked manifest per ID | `catalog-data.json` |
 | Language index | `language` `languages[]` declarations | signed `targets/marketplace/languages/index.json` |
-| Plugin payload | `src/plugins/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| Skill payload | `src/skills/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| MCP payload | `src/mcp/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| Language payload | `src/languages/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| Editor payload | `src/editors/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| Localization payload | `src/localizations/<name>/<version>/` | `targets/packages/.../<version>.zip` |
-| Theme payload | `src/themes/<name>/<version>/` | `targets/packages/.../<version>.zip` |
 | Revocations | `revocations/revocations.json` | `targets/marketplace/revocations.json` |
 | Publisher policy | `policy/allowed-publishers.txt` | `publishers/<publisher>` delegations |
 | Trust anchor | `distribution/trusted-root.json` | versioned TUF root metadata |
 | Online keys | GitHub secrets | targets, delegated targets, snapshot, timestamp signatures |
 
+See [package authoring](package-authoring.md) for family directories. The manifest ID includes
+the publisher, so `marketplace/plugin-starter` yields a ZIP under `targets/packages/marketplace/plugin-starter/`.
 Marketplace validation and publication require no consumer source tree, dependency, release status or pinned root.
 
 ## Local release rehearsal
 
-Keep test or production keys outside the repository:
+Compile the web assets before building the Rust publisher, which embeds the static pages and script.
+
+```bash
+npm ci
+npm run build:web
+```
+
+Keep test or production keys outside the repository.
 
 ```bash
 cargo run --locked -p marketplace-tool -- init-keys \
@@ -39,23 +37,19 @@ cargo run --locked -p marketplace-tool -- verify \
   . dist /absolute/path/to/trusted-root.json
 ```
 
-网页资源在 Rust 构建前由 TypeScript 编译：
+`build` validates the sources and creates deterministic ZIPs, normalized package digests,
+publisher delegations, the language index and the revocation target. Each version's manifest
+supplies the English summary in `marketplaceCatalog.manifest.description`. When the source
+contains localized copy, the same signed ZIP target carries both maps in `marketplaceListing`.
+See the [v1 distribution contract](marketplace-distribution-api-v1.md#package-descriptions).
 
-```bash
-npm ci
-npm run build:web
-```
+The publisher writes `catalog-data.json` from the latest non-revoked version of each ID. The site
+uses its optional `homepage` and `showDownloadCount` settings. These fields stay out of the v1
+wire manifest. The static `site/index.html` loads the generated data through `site/catalog.js`.
 
-`build` validates source, writes deterministic ZIPs, calculates `marketplace-package-v1` digests,
-creates every configured publisher delegation, signs generic `marketplacePackage` and
-`marketplaceCatalog` metadata, writes the aggregated signed language index, writes the exact revocation target,
-and generates the static web catalog. `site/index.html` and `site/catalog.css` are static presentation assets;
-the generated `catalog-data.json` contains normalized manifest data, and `site/catalog.ts` compiles to the shared
-`site/catalog.js` card component. Adding a validated package therefore only changes package source and its
-manifest; the publisher fills the data file automatically. `verify::verify_distribution` checks the generated
-data, component, stylesheet, and static pages against the repository sources.
-It then loads the result through `tough`, checks signatures, roles, target paths, custom metadata, target bytes,
-revocations and one-to-one source identity without invoking a product client.
+`verify` compares the generated data, script, stylesheet and static pages with the repository
+sources. It then loads the result through `tough`, checks signatures, roles, target paths,
+custom metadata, target bytes, revocations and one-to-one source identity.
 
 ## Local web preview
 
@@ -74,8 +68,13 @@ involved.
 ## Published version identity
 
 ```bash
-cargo run --locked -p marketplace-tool -- check-history . <base-revision>
+cargo run --locked -p marketplace-tool -- check-history . origin/main
 ```
+
+Run this after committing on the PR branch. Replace `origin/main` with the actual base revision. The gate selects
+changed paths using `<base-revision>...HEAD`, so a new uncommitted release is outside the comparison.
+For new official plugins it checks that the localized summary and overview include `en` and
+`zh-CN`. Run `validate .` as well to check all source files, including uncommitted work.
 
 The gate rejects replacement of any payload version root or catalog version manifest already present in the base,
 removal of revocation tombstones, reuse of a revoked identity with different bytes, and ordinary trusted-root
@@ -96,12 +95,8 @@ identity fail publication. Repository administrators may remove an asset or rele
 overwrites one. The generated catalog reads public Release download counts in the browser and falls back to the
 Pages ZIP when the GitHub API is unavailable.
 
-The validated version manifest supplies the website and signed catalog. The publisher derives the
-English summary and optional signed `marketplaceListing` from that exact version. The website
-uses the latest non-revoked manifest for each package, including its optional `homepage` link
-and `showDownloadCount` flag (default `true`). To reset one
-GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input set to an exact reference
-such as `marketplace/github@0.1.0`. The write-authorized workflow deletes and reuploads the same verified asset;
+To reset one GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input
+set to an exact reference such as `marketplace/github@0.1.0`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.
 
 The workflow expects these neutral secrets:
