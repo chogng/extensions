@@ -49,6 +49,9 @@ Marketplace 只保证它是 bounded JSON object、纳入 package digest 并签�
 
 ## 3. 编写 capability
 
+新包可在 schema 2 清单声明 `"icon": "assets/icon.svg"`，路径相对包根。品牌图标优先使用获准使用的原版矢量图，保留路径和比例并注明来源。使用透明背景、正方形
+`viewBox` 的[静态 SVG](docs/package-authoring.md#package-icons)，最多 64 KiB。图标无需声明能力，更新时递增包版本。
+
 Skill 路径必须是包含 `SKILL.md` 的目录；`SKILL.md` 内容和 frontmatter 由 consumer 解释，Marketplace
 不解析其语义。建议遵循目标 host 的 `name`、`description` 等 authoring 约定，但不把这些约定当作
 package 完整性规则。Skill 内的 `assets/` 是配套文件，不是独立 capability。Language 必须提供

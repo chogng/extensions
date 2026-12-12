@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/chatgpt-web",
+  "version": "1.0.1",
+  "displayName": "ChatGPT Web",
+  "description": "Use ChatGPT conversations and models in Agent Window Chat. Requires Ash desktop with MCP chat provider support and Node.js 22 or later on PATH. Reload the window after installing.",
+  "license": "LicenseRef-Ash",
+  "capabilities": [
+    {
+      "kind": "mcp",
+      "id": "chat-provider",
+      "path": "mcp/package.json"
+    }
+  ],
+  "uiTargets": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

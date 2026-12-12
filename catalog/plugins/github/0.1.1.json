@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/github",
+  "version": "0.1.1",
+  "displayName": "GitHub",
+  "description": "Inspect GitHub repositories, manage issues and pull requests, and check CI with native GitHub tools or the GitHub MCP server.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "github",
+      "path": "connectors/github.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "github",
+      "path": "mcp/github.json"
+    },
+    {
+      "kind": "skill",
+      "id": "github-workflow",
+      "path": "skills/github-workflow"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

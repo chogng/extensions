@@ -258,6 +258,8 @@ pub(crate) struct PackageManifest {
     pub(crate) display_name: String,
     pub(crate) description: String,
     pub(crate) license: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) icon: Option<PackagePath>,
     /// Omission must preserve legacy serialized bytes and package identity.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) ui_targets: Option<Vec<UiTarget>>,
@@ -275,6 +277,17 @@ pub(crate) struct PackageManifest {
 
 impl PackageManifest {
     pub(crate) fn validate(&self) -> Result<(), String> {
+        if let Some(icon) = &self.icon
+            && (self.schema_version != 2
+                || !icon.as_str().ends_with(".svg")
+                || icon.as_str().contains(':')
+                || icon
+                    .as_str()
+                    .split('/')
+                    .any(|part| matches!(part, "" | ".")))
+        {
+            return Err("icon must be a schema 2 package-relative .svg path".into());
+        }
         if self.ui_targets.as_ref().is_some_and(|targets| {
             targets.is_empty()
                 || targets.len() > 2

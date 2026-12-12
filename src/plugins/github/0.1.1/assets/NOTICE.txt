@@ -1,0 +1,3 @@
+icon.svg uses the GitHub Invertocat to identify the integrated service.
+Source: https://brand.github.com/foundations/logo
+The mark belongs to its respective owner and is excluded from the package license.

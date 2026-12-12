@@ -120,7 +120,7 @@ struct CatalogPackage {
     capability_count: usize,
     capability_summary: String,
     language_count: usize,
-    icon_slug: Option<String>,
+    icon_url: Option<String>,
     icon_initials: String,
     download_url: String,
     release_tag: String,
@@ -286,7 +286,12 @@ fn catalog_package(
         capability_count: manifest.capabilities.len(),
         capability_summary,
         language_count: manifest.languages.len(),
-        icon_slug: brand_icon_slug(&package_id).map(str::to_owned),
+        icon_url: manifest.icon.as_ref().map(|_| {
+            format!(
+                "targets/{}",
+                RepositoryLayout::icon_target(&manifest.id, &manifest.version)
+            )
+        }),
         icon_initials: package_initials(&display_name),
         download_url: format!("targets/{}", package_target.raw()),
         release_tag,
@@ -366,23 +371,6 @@ fn package_initials(display_name: &str) -> String {
 
 fn release_key(package_id: &str) -> String {
     package_id.replace('/', "--")
-}
-
-fn brand_icon_slug(package_id: &str) -> Option<&'static str> {
-    match package_id {
-        "marketplace/github" => Some("github"),
-        "marketplace/linear" => Some("linear"),
-        "marketplace/chrome-devtools-mcp" => Some("googlechrome"),
-        "marketplace/css" => Some("css"),
-        "marketplace/go" => Some("go"),
-        "marketplace/json" => Some("json"),
-        "marketplace/markdown" => Some("markdown"),
-        "marketplace/python" => Some("python"),
-        "marketplace/toml" => Some("toml"),
-        "marketplace/typescript" => Some("typescript"),
-        "marketplace/yaml" => Some("yaml"),
-        _ => None,
-    }
 }
 
 #[cfg(test)]
@@ -506,7 +494,7 @@ mod tests {
 
         assert!(data.contains(r#""displayName": "Review <script>""#));
         assert!(data.contains(r#""description": "Checks changes & tests.""#));
-        assert!(data.contains(r#""iconSlug": null"#));
+        assert!(data.contains(r#""iconUrl": null"#));
         assert!(data.contains(r#""iconInitials": "RS""#));
         assert!(data.contains(r#""showDownloadCount": false"#));
         assert!(data.contains(r#""externalUrl": "https://example.com/review""#));

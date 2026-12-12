@@ -673,3 +673,46 @@ fn archive_verification_rejects_bytes_from_a_different_package() {
     let error = verify_archive_bytes(&bytes, &snapshot).unwrap_err();
     assert!(error.contains("digest"), "{error}");
 }
+
+#[test]
+fn declared_skill_icon_must_be_present_and_is_extracted_from_the_verified_zip() {
+    let root = TempDir::new().unwrap();
+    let targets = TempDir::new().unwrap();
+    fs::create_dir_all(root.path().join("skill/assets")).unwrap();
+    for path in ["README.md", "LICENSE", "skill/SKILL.md"] {
+        fs::write(root.path().join(path), "sample").unwrap();
+    }
+    let mut manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
+        "id": "example/sample", "version": "1.0.0", "displayName": "Sample",
+        "license": "MIT", "description": "Sample skill", "icon": "skill/assets/logo.svg",
+        "capabilities": [{"kind":"skill","id":"sample","path":"skill"}]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+    assert!(load_package(root.path(), &manifest).is_err());
+    let path = root.path().join("skill/assets/logo.svg");
+    fs::write(&path, "not an SVG").unwrap();
+    assert!(load_package(root.path(), &manifest).is_err());
+    let image = include_bytes!("../../../templates/plugin/package/assets/icon.svg");
+    fs::write(path, image).unwrap();
+    let submission = super::Submission {
+        root: root.path().to_owned(),
+        snapshot: load_package(root.path(), &manifest).unwrap(),
+        manifest: manifest.clone(),
+    };
+    super::write_package(&submission, targets.path()).unwrap();
+    assert_eq!(
+        fs::read(
+            targets
+                .path()
+                .join("packages/example/sample/1.0.0/icon.svg")
+        )
+        .unwrap(),
+        image
+    );
+    for path in ["https://example.org/x.svg", "icon.png", "icon//logo.svg"] {
+        manifest.icon = Some(super::PackagePath::new(path).unwrap());
+        assert!(manifest.validate().is_err());
+    }
+}

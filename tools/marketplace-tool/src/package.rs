@@ -182,6 +182,12 @@ pub(crate) fn load_package(
         ScannedEntryKind::File,
         "LICENSE",
     )?;
+    if let Some(icon) = &manifest.icon {
+        require_entry(&scanned.entries, icon, ScannedEntryKind::File, "icon")?;
+        let bytes = fs::read(root.join(icon.as_str()))
+            .map_err(|error| format!("cannot read icon: {error}"))?;
+        validate_icon(&bytes)?;
+    }
     validate_capabilities(&root, manifest, &scanned.entries)?;
     validate_package_layout(&root, manifest, &scanned.entries)?;
     let consumer_metadata = read_consumer_metadata(&root, manifest, &scanned.entries)?;
@@ -190,6 +196,24 @@ pub(crate) fn load_package(
         stats: scanned.stats,
         consumer_metadata,
     })
+}
+
+fn validate_icon(bytes: &[u8]) -> Result<(), String> {
+    if !crate::icon::valid_icon(bytes) {
+        return Err("icon must be a static SVG with a square viewBox, at most 64 KiB, using the supported geometry and colors".into());
+    }
+    Ok(())
+}
+
+pub(crate) fn archive_icon(archive: &[u8], icon: &PackagePath) -> Result<Vec<u8>, String> {
+    let mut zip = ZipArchive::new(Cursor::new(archive)).map_err(|error| error.to_string())?;
+    let mut bytes = Vec::new();
+    zip.by_name(icon.as_str())
+        .map_err(|error| format!("missing archive icon: {error}"))?
+        .read_to_end(&mut bytes)
+        .map_err(|error| format!("cannot read archive icon: {error}"))?;
+    validate_icon(&bytes)?;
+    Ok(bytes)
 }
 
 pub(crate) fn write_package(
@@ -218,6 +242,15 @@ pub(crate) fn write_package(
             destination.display()
         )
     })?;
+
+    if let Some(icon) = &submission.manifest.icon {
+        let target =
+            targets_root.join(RepositoryLayout::icon_target(&package.id, &package.version));
+        fs::create_dir_all(target.parent().expect("icon target has a parent"))
+            .map_err(|error| format!("cannot create icon directory: {error}"))?;
+        fs::write(target, archive_icon(&archive, icon)?)
+            .map_err(|error| format!("cannot write icon target: {error}"))?;
+    }
 
     Ok(PackageArtifact {
         package,

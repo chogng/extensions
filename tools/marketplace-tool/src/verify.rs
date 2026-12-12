@@ -155,6 +155,15 @@ fn verify_target_set(
             .raw()
             .to_owned()
     }));
+    for submission in submissions {
+        let manifest = &submission.manifest;
+        if manifest.icon.is_some() {
+            expected.insert(RepositoryLayout::icon_target(
+                &manifest.id,
+                &manifest.version,
+            ));
+        }
+    }
     let actual = repository
         .all_targets()
         .map(|(name, _)| name.raw().to_owned())
@@ -226,6 +235,18 @@ async fn verify_submission(
         ));
     }
     let bytes = read_target(repository, &target_name).await?;
+    if let Some(icon) = &submission.manifest.icon {
+        let name = TargetName::new(RepositoryLayout::icon_target(&package.id, &package.version))
+            .map_err(|error| error.to_string())?;
+        if !role
+            .targets
+            .as_ref()
+            .is_some_and(|targets| targets.signed.targets.contains_key(&name))
+            || read_target(repository, &name).await? != crate::package::archive_icon(&bytes, icon)?
+        {
+            return Err(format!("signed icon does not match package {}", package.id));
+        }
+    }
     if bytes.len() as u64 != target.length {
         return Err(format!(
             "signed package {}@{} has an inconsistent length",

@@ -5,6 +5,7 @@ use std::process;
 mod build;
 mod history;
 mod homepage;
+mod icon;
 mod import_mcp;
 mod language_index;
 mod layout;

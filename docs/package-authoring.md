@@ -16,6 +16,22 @@ metadata. Choose the package family before authoring:
 Each payload at `src/<family>/<package>/<version>/` has one matching catalog record at
 `catalog/<family>/<package>/<version>.json`. Start from the matching directory below `templates/`.
 
+## Package icons
+
+Any schema 2 catalog may declare `"icon": "assets/icon.svg"` relative to the payload root.
+Use a transparent background with a square `viewBox` and check both light and dark themes.
+For brand marks, start with an approved SVG and preserve its paths and proportions.
+Replace the sample attribution in `assets/NOTICE.txt` with the source and applicable notices.
+The static UTF-8 SVG profile allows up to 64 KiB, one SVG root, groups, paths, circles
+and rectangles. Use literal hex colors or `none`, numeric geometry, stroke width, line caps,
+line joins, fill rule and opacity. Flatten transforms. Omit styles, scripts, event handlers,
+references, animation, comments, DTDs and XML declarations. Include any required attribution.
+Remove the sample files and icon declaration if unused.
+
+The image is package metadata and needs no capability. A standalone Skill may reuse an SVG
+under `skill/assets/` by naming that exact path. The publisher never infers artwork from
+Skill frontmatter. Changes to the artwork or declaration require a new package version.
+
 ## Family rules
 
 Every new package should explicitly declare its intended product windows in the signed catalog:

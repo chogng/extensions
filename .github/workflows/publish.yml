@@ -165,5 +165,9 @@ jobs:
                 version="$(jq -r '.version' "$catalog_path")"
                 curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
                   "${MARKETPLACE_URL}targets/packages/${package_id}/${version}.zip" >/dev/null
+                if jq -e '.icon != null' "$catalog_path" >/dev/null; then
+                  curl --fail --silent --show-error --retry 6 --retry-all-errors --retry-delay 5 \
+                    "${MARKETPLACE_URL}targets/packages/${package_id}/${version}/icon.svg" >/dev/null
+                fi
               done
           done

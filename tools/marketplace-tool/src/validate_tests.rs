@@ -42,6 +42,13 @@ fn canonical_repository_passes_without_linking_a_consumer() {
         );
         let ui_targets = manifest.ui_targets.as_ref().map(|targets| json!(targets));
         assert_eq!(card.get("uiTargets"), ui_targets.as_ref(), "{id} uiTargets");
+        let icon = manifest.icon.as_ref().map(|_| {
+            json!(format!(
+                "targets/packages/{id}/{}/icon.svg",
+                manifest.version
+            ))
+        });
+        assert_eq!(card["iconUrl"], icon.unwrap_or(Value::Null));
         cards_by_id.insert(id, card);
     }
     assert!(

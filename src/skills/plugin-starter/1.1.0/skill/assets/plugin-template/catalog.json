@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "thirdParty",
+  "id": "example/example-integration",
+  "version": "0.1.0",
+  "displayName": "Example Integration",
+  "description": "A product integration Plugin with a Connector and an optional Skill.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "example-service",
+      "path": "connectors/example-service.json"
+    },
+    {
+      "kind": "skill",
+      "id": "example-workflow",
+      "path": "skills/example-workflow"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

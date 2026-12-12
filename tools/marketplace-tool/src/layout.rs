@@ -41,6 +41,10 @@ impl RepositoryLayout {
         )
     }
 
+    pub(crate) fn icon_target(package_id: &PackageId, version: &PackageVersion) -> String {
+        format!("packages/{package_id}/{version}/icon.svg")
+    }
+
     pub(crate) fn package_target(
         package_id: &PackageId,
         version: &PackageVersion,

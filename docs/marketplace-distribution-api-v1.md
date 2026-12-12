@@ -53,6 +53,18 @@ unclassified legacy package. Clients must preserve that absence rather than infe
 New declarations are published under a new immutable package version; old targets and manifests
 remain available with their original bytes.
 
+## Package artwork
+
+The optional schema 2 manifest field `icon` names an SVG inside the immutable ZIP. For each
+declaration the publisher also signs `packages/<manifest-id>/<version>/icon.svg` under the
+same publisher delegation. The detached target contains exactly the archived image bytes.
+It carries no package identity metadata and is never a separate catalog result.
+
+Resolve an exact non-revoked release first. Read the detached target through TUF on demand
+or reuse a local copy after checking its signed length and SHA-256. Use a default glyph
+for missing or invalid artwork. Never resolve the manifest path against a web origin.
+Consumers with strict manifest decoders must accept the optional field before rollout.
+
 ## Consumer obligations
 
 A product remote client:

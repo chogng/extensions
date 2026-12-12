@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "marketplace/plugin-starter",
+  "version": "1.1.0",
+  "displayName": "Plugin Starter",
+  "description": "Create or update a Marketplace plugin with a connector or MCP server, package artwork and optional workflows.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "plugin-starter",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

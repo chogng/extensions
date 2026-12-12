@@ -22,5 +22,6 @@
   "uiTargets": [
     "ide",
     "agents"
-  ]
+  ],
+  "icon": "assets/icon.svg"
 }

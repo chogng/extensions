@@ -24,10 +24,10 @@ const renderSourceBadge = (packageData) => {
     return `<span class="source-badge" data-i18n="source-${escapeHtml(packageData.source)}">${sourceLabel}</span>`;
 };
 const renderIcon = (packageData) => {
-    const brand = packageData.iconSlug
-        ? `<img class="brand-logo" src="https://cdn.jsdelivr.net/npm/simple-icons@16.21.0/icons/${escapeHtml(packageData.iconSlug)}.svg" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove('has-brand');this.remove()">`
+    const brand = packageData.iconUrl
+        ? `<img class="brand-logo" src="${escapeHtml(packageData.iconUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove('has-brand');this.remove()">`
         : '';
-    const brandClass = packageData.iconSlug ? ' has-brand' : '';
+    const brandClass = packageData.iconUrl ? ' has-brand' : '';
     return `<span class="package-icon${brandClass} icon-${escapeHtml(packageData.packageType)}" aria-hidden="true"><span class="icon-fallback">${escapeHtml(packageData.iconInitials)}</span>${brand}<i></i></span>`;
 };
 const renderCard = (element, packageData) => {

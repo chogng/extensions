@@ -206,6 +206,18 @@ pub(crate) async fn sign_distribution(
             .change_delegated_targets(&format!("publishers/{publisher}"))
             .map_err(|error| format!("publisher delegation cannot be selected: {error}"))?;
         for artifact in publisher_artifacts {
+            if artifact.manifest.icon.is_some() {
+                let path = crate::layout::RepositoryLayout::icon_target(
+                    &artifact.package.id,
+                    &artifact.package.version,
+                );
+                let icon = Target::from_path(distribution_root.join("targets").join(&path))
+                    .await
+                    .map_err(|error| format!("cannot describe {path}: {error}"))?;
+                editor
+                    .add_target(TargetName::new(path).map_err(|e| e.to_string())?, icon)
+                    .map_err(|error| format!("cannot sign icon: {error}"))?;
+            }
             let mut target = Target::from_path(&artifact.path).await.map_err(|error| {
                 format!("{} cannot be described: {error}", artifact.path.display())
             })?;
