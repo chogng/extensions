@@ -58,6 +58,15 @@ struct ScannedPackage {
     stats: PackageFileStats,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct FileSnapshot {
+    size: u64,
+    #[cfg(any(unix, windows))]
+    volume: u64,
+    #[cfg(any(unix, windows))]
+    index: u64,
+}
+
 #[derive(Deserialize)]
 struct LanguageAssetManifest {
     contributes: LanguageContributions,
@@ -404,17 +413,17 @@ fn scan_and_digest(root: &Path) -> Result<ScannedPackage, String> {
     let mut hasher = Sha256::new();
     hasher.update(PACKAGE_DIGEST_DOMAIN);
     let mut total_bytes = 0_u64;
-    for (relative, absolute, expected_metadata) in &files {
+    for (relative, absolute, expected) in &files {
         total_bytes = total_bytes
-            .checked_add(expected_metadata.len())
+            .checked_add(expected.size)
             .ok_or_else(|| "package total size overflowed".to_owned())?;
         if total_bytes > MAX_PACKAGE_TOTAL_BYTES {
             return Err("package exceeds the 256 MiB total size limit".into());
         }
         update_length(&mut hasher, relative.as_str().len() as u64);
         hasher.update(relative.as_str().as_bytes());
-        update_length(&mut hasher, expected_metadata.len());
-        hash_file(&mut hasher, absolute, relative, expected_metadata)?;
+        update_length(&mut hasher, expected.size);
+        hash_file(&mut hasher, absolute, relative, *expected)?;
     }
     Ok(ScannedPackage {
         digest: PackageDigest::from_hex(hasher.finalize()),
@@ -430,7 +439,7 @@ fn walk_directory(
     root: &Path,
     directory: &Path,
     entries: &mut BTreeMap<PackagePath, ScannedEntryKind>,
-    files: &mut Vec<(PackagePath, PathBuf, Metadata)>,
+    files: &mut Vec<(PackagePath, PathBuf, FileSnapshot)>,
 ) -> Result<(), String> {
     let mut children = fs::read_dir(directory)
         .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?
@@ -458,19 +467,19 @@ fn walk_directory(
             walk_directory(root, &absolute, entries, files)?;
             continue;
         }
-        if !metadata.is_file() || regular_file_has_multiple_links(&metadata) {
+        let Some(snapshot) = independent_file(&absolute, &metadata)? else {
             return Err(format!(
                 "package path '{relative}' is not an independent regular file"
             ));
-        }
-        if metadata.len() > MAX_PACKAGE_FILE_BYTES {
+        };
+        if snapshot.size > MAX_PACKAGE_FILE_BYTES {
             return Err(format!("package path '{relative}' exceeds 16 MiB"));
         }
         if files.len() as u64 >= MAX_PACKAGE_FILES {
             return Err("package exceeds the 10000-file limit".into());
         }
         entries.insert(relative.clone(), ScannedEntryKind::File);
-        files.push((relative, absolute, metadata));
+        files.push((relative, absolute, snapshot));
     }
     Ok(())
 }
@@ -956,10 +965,19 @@ fn hash_file(
     hasher: &mut Sha256,
     absolute: &Path,
     relative: &PackagePath,
-    expected_metadata: &Metadata,
+    expected: FileSnapshot,
 ) -> Result<(), String> {
     let mut file = File::open(absolute)
         .map_err(|error| format!("package path '{relative}' cannot be read: {error}"))?;
+    #[cfg(windows)]
+    if windows_file_snapshot(&file)
+        .map_err(|error| format!("package path '{relative}' cannot be inspected: {error}"))?
+        != Some(expected)
+    {
+        return Err(format!(
+            "package path '{relative}' changed during validation"
+        ));
+    }
     let mut bytes_read = 0_u64;
     let mut buffer = [0_u8; 64 * 1024];
     loop {
@@ -979,12 +997,7 @@ fn hash_file(
     }
     let observed = fs::symlink_metadata(absolute)
         .map_err(|error| format!("package path '{relative}' changed: {error}"))?;
-    if observed.file_type().is_symlink()
-        || !observed.is_file()
-        || observed.len() != expected_metadata.len()
-        || bytes_read != expected_metadata.len()
-        || !same_file(expected_metadata, &observed)
-    {
+    if bytes_read != expected.size || independent_file(absolute, &observed)? != Some(expected) {
         return Err(format!(
             "package path '{relative}' changed during validation"
         ));
@@ -1009,7 +1022,7 @@ fn regular_files(root: &Path) -> Result<Vec<PathBuf>, String> {
             }
             if metadata.is_dir() {
                 pending.push(path);
-            } else if metadata.is_file() && !regular_file_has_multiple_links(&metadata) {
+            } else if independent_file(&path, &metadata)?.is_some() {
                 files.push(path);
             } else {
                 return Err(format!(
@@ -1027,48 +1040,47 @@ fn update_length(hasher: &mut Sha256, length: u64) {
     hasher.update(length.to_be_bytes());
 }
 
-#[cfg(unix)]
-fn regular_file_has_multiple_links(metadata: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    metadata.nlink() > 1
-}
-
-#[cfg(windows)]
-fn regular_file_has_multiple_links(metadata: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    metadata.number_of_links().is_some_and(|links| links > 1)
-}
-
-#[cfg(not(any(unix, windows)))]
-fn regular_file_has_multiple_links(_: &Metadata) -> bool {
-    false
-}
-
-#[cfg(unix)]
-fn same_file(before: &Metadata, after: &Metadata) -> bool {
-    use std::os::unix::fs::MetadataExt;
-    before.dev() == after.dev() && before.ino() == after.ino()
-}
-
-#[cfg(windows)]
-fn same_file(before: &Metadata, after: &Metadata) -> bool {
-    use std::os::windows::fs::MetadataExt;
-    match (
-        before.volume_serial_number(),
-        before.file_index(),
-        after.volume_serial_number(),
-        after.file_index(),
-    ) {
-        (Some(before_volume), Some(before_file), Some(after_volume), Some(after_file)) => {
-            before_volume == after_volume && before_file == after_file
-        }
-        _ => true,
+fn independent_file(_path: &Path, metadata: &Metadata) -> Result<Option<FileSnapshot>, String> {
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Ok(None);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Ok((metadata.nlink() == 1).then_some(FileSnapshot {
+            size: metadata.len(),
+            volume: metadata.dev(),
+            index: metadata.ino(),
+        }))
+    }
+    #[cfg(windows)]
+    {
+        File::open(_path)
+            .and_then(|file| windows_file_snapshot(&file))
+            .map_err(|error| format!("{} cannot be inspected: {error}", _path.display()))
+    }
+    #[cfg(not(any(unix, windows)))]
+    {
+        Ok(Some(FileSnapshot {
+            size: metadata.len(),
+        }))
     }
 }
 
-#[cfg(not(any(unix, windows)))]
-fn same_file(_: &Metadata, _: &Metadata) -> bool {
-    true
+#[cfg(windows)]
+fn windows_file_snapshot(file: &File) -> std::io::Result<Option<FileSnapshot>> {
+    // Read all fields from one handle without requiring Rust's unstable windows_by_handle.
+    let info = winapi_util::file::information(file)?;
+    if info.file_index() == 0 {
+        return Err(std::io::Error::other(
+            "filesystem did not provide a file ID",
+        ));
+    }
+    Ok((info.number_of_links() == 1).then_some(FileSnapshot {
+        size: info.file_size(),
+        volume: info.volume_serial_number(),
+        index: info.file_index(),
+    }))
 }
 
 #[cfg(test)]

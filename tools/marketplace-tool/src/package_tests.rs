@@ -1,5 +1,4 @@
 use std::fs;
-use std::fs::File;
 
 use serde_json::json;
 use tempfile::TempDir;
@@ -9,6 +8,46 @@ use super::load_package;
 use super::verify_archive_bytes;
 use super::write_deterministic_archive;
 use crate::model::PackageManifest;
+
+#[cfg(any(unix, windows))]
+#[test]
+fn scanning_and_archiving_reject_hard_links() {
+    let root = TempDir::new().unwrap();
+    let source = root.path().join("source");
+    fs::create_dir(&source).unwrap();
+    let original = root.path().join("original");
+    fs::write(&original, "content").unwrap();
+    fs::hard_link(original, source.join("linked")).unwrap();
+
+    assert!(matches!(
+        super::scan_and_digest(&source),
+        Err(error) if error.contains("independent regular file")
+    ));
+    let error = write_deterministic_archive(&source, &root.path().join("package.zip")).unwrap_err();
+    assert!(error.contains("independent regular file"), "{error}");
+}
+
+#[cfg(any(unix, windows))]
+#[test]
+fn hashing_rejects_same_size_file_replacement_after_scan() {
+    let root = TempDir::new().unwrap();
+    let path = root.path().join("payload");
+    fs::write(&path, "old").unwrap();
+    let original = super::independent_file(&path, &fs::symlink_metadata(&path).unwrap())
+        .unwrap()
+        .unwrap();
+    fs::rename(&path, root.path().join("original")).unwrap();
+    fs::write(&path, "new").unwrap();
+
+    let error = super::hash_file(
+        &mut sha2::Sha256::default(),
+        &path,
+        &crate::model::PackagePath::new("payload").unwrap(),
+        original,
+    )
+    .unwrap_err();
+    assert!(error.contains("changed during validation"), "{error}");
+}
 
 #[test]
 fn editor_assets_are_archived_unchanged_without_interpreting_host_owned_fields() {
@@ -592,7 +631,7 @@ fn deterministic_archive_preserves_executable_server_mode() {
 
     write_deterministic_archive(root.path(), &archive).unwrap();
 
-    let mut zip = ZipArchive::new(File::open(archive).unwrap()).unwrap();
+    let mut zip = ZipArchive::new(fs::File::open(archive).unwrap()).unwrap();
     let entry = zip.by_name("server").unwrap();
     assert_eq!(entry.unix_mode().unwrap() & 0o111, 0o111);
 }
