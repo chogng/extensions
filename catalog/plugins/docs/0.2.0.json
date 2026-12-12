@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "marketplace/docs",
+  "version": "0.2.0",
+  "displayName": "Docs",
+  "description": {
+    "en": "Connect Microsoft Word on Windows to read and edit the open document in Chat.",
+    "zh-CN": "连接 Windows 上的 Microsoft Word，在聊天中阅读和修改打开的文档。"
+  },
+  "overview": {
+    "en": "Open the document in the Microsoft Word desktop app. In Ash Chat, choose Connect Microsoft Word and confirm the document name. Chat can read unsaved text and make edits directly in Word. Switching documents in Word keeps Chat connected to the document you confirmed.\n\nWord controls saving and undo. Disconnect from the Docs plugin before connecting another document. Requires a Windows desktop host with Word integration. The separate offline DOCX reader requires Python 3.11 or later.",
+    "zh-CN": "在 Windows 桌面版 Microsoft Word 中打开文档，然后在 Ash 聊天的 Docs 插件中点击“连接 Microsoft Word”，确认文档名。聊天可以读取尚未保存的正文，修改会直接显示在 Word 中。切换 Word 窗口不会改变已连接的文档。\n\n保存和撤销由 Word 负责。要切换文档，请先在 Docs 插件中断开连接。需要支持 Word 应用连接的 Windows 桌面客户端。独立的离线 DOCX 只读工具需要 Python 3.11 或更高版本。"
+  },
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "word-app",
+      "path": "connectors/word-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "docs",
+      "path": "mcp/docs.json"
+    },
+    {
+      "kind": "skill",
+      "id": "docs",
+      "path": "skills/docs"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

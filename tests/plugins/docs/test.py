@@ -72,11 +72,12 @@ class DocsPluginTests(unittest.TestCase):
         self.assertEqual(CATALOG["version"], VERSION)
         entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "connector")
         connector = json.loads((PACKAGE / entry["path"]).read_bytes())
-        self.assertEqual(entry["id"], "local-docx")
+        legacy = VERSION == "0.1.0"
+        self.assertEqual(entry["id"], "local-docx" if legacy else "word-app")
         self.assertEqual(connector, {
             "schemaVersion": 1,
             "id": entry["id"],
-            "displayName": "Local Word document",
+            "displayName": "Local Word document" if legacy else "Microsoft Word",
             "authentication": "none",
         })
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")

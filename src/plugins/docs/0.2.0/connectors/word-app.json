@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "word-app",
+  "displayName": "Microsoft Word",
+  "authentication": "none"
+}
