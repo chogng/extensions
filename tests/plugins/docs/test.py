@@ -1,6 +1,7 @@
 """Exercise the versioned Docs payload as a stdio client without importing it."""
 
 import hashlib
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -14,6 +15,9 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/docs/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/docs" / VERSION
+# The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
+SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
+ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
 def document(path, body):
@@ -32,11 +36,13 @@ def call(**arguments):
 
 
 def run_server(*requests):
-    entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == "docs")
+    entry = next(
+        c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == "docs"
+    )
     server = json.loads((PACKAGE / entry["path"]).read_bytes())
     command = [str(PACKAGE / server["command"]), *server["args"]]
-    if sys.platform == "win32":
-        command.insert(0, sys.executable)
+    if sys.platform == "win32" or ADVANCED:
+        command[:0] = [sys.executable, "-I", "-B", "-X", "utf8"]
     lines = []
     for index, (method, params) in enumerate(requests):
         request = {"jsonrpc": "2.0", "method": method, "params": params}
@@ -69,29 +75,47 @@ class DocsPluginTests(unittest.TestCase):
         self.path = str(self.file)
 
     def test_docs_identity_and_editor_connector(self):
+        if VERSION == "0.4.0":
+            for filename in ("docs.py", "provider.cjs", "word.ps1"):
+                self.assertEqual(
+                    (PACKAGE / "server" / filename).read_text(encoding="utf8"),
+                    (PACKAGE.parent / "0.3.0" / "server" / filename).read_text(
+                        encoding="utf8"
+                    ),
+                )
         self.assertEqual(CATALOG["id"], "marketplace/docs")
         self.assertEqual(CATALOG["version"], VERSION)
         entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "connector")
         connector = json.loads((PACKAGE / entry["path"]).read_bytes())
         legacy = VERSION == "0.1.0"
         provider = VERSION not in {"0.1.0", "0.2.0"}
-        expected = "document-provider" if provider else ("local-docx" if legacy else "word-app")
+        expected = (
+            "document-provider"
+            if provider
+            else ("local-docx" if legacy else "word-app")
+        )
         self.assertEqual(entry["id"], expected)
-        self.assertEqual(connector, {
-            "schemaVersion": 1,
-            "id": entry["id"],
-            "displayName": "Local Word document" if legacy else "Microsoft Word",
-            "authentication": "none",
-            **({"mcpServer": expected} if provider else {}),
-        })
+        self.assertEqual(
+            connector,
+            {
+                "schemaVersion": 1,
+                "id": entry["id"],
+                "displayName": "Local Word document" if legacy else "Microsoft Word",
+                "authentication": "none",
+                **({"mcpServer": expected} if provider else {}),
+            },
+        )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
         self.assertEqual(skill["id"], "docs")
         self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
 
     @unittest.skipIf(VERSION in {"0.1.0", "0.2.0"}, "Before the packaged provider")
     def test_local_provider_is_app_only_and_never_reads_an_unknown_binding(self):
-        capability = next(c for c in CATALOG["capabilities"]
-                          if c["kind"] == "mcp" and c["id"] == "document-provider")
+        capability = next(
+            c
+            for c in CATALOG["capabilities"]
+            if c["kind"] == "mcp" and c["id"] == "document-provider"
+        )
         server = json.loads((PACKAGE / capability["path"]).read_bytes())
         self.assertEqual(server["transport"], "stdio")
         self.assertTrue((PACKAGE / "server/word.ps1").is_file())
@@ -100,26 +124,52 @@ class DocsPluginTests(unittest.TestCase):
         requests = [
             ("initialize", {"protocolVersion": "2025-06-18"}),
             ("tools/list", {}),
-            ("tools/call", {"name": "document_provider", "arguments": {"action": "describe"}}),
-            ("tools/call", {"name": "document_provider", "arguments": {
-                "action": "read", "id": "d" * 64, "offset": 0}}),
+            (
+                "tools/call",
+                {"name": "document_provider", "arguments": {"action": "describe"}},
+            ),
+            (
+                "tools/call",
+                {
+                    "name": "document_provider",
+                    "arguments": {"action": "read", "id": "d" * 64, "offset": 0},
+                },
+            ),
             ("tools/call", {"name": "docs_read", "arguments": {}}),
         ]
-        data = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": method,
-                                  "params": params}) + "\n"
-                       for i, (method, params) in enumerate(requests))
-        result = subprocess.run([node, str(PACKAGE / server["command"]), *server["args"]],
-                                cwd=PACKAGE, input=data.encode(), capture_output=True, timeout=10, check=True)
-        replies = {obj["id"]: obj for obj in map(json.loads, result.stdout.splitlines())}
-        self.assertEqual(replies[0]["result"]["serverInfo"]["version"], VERSION)
-        tool, = replies[1]["result"]["tools"]
+        data = "".join(
+            json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
+            + "\n"
+            for i, (method, params) in enumerate(requests)
+        )
+        result = subprocess.run(
+            [node, str(PACKAGE / server["command"]), *server["args"]],
+            cwd=PACKAGE,
+            input=data.encode(),
+            capture_output=True,
+            timeout=10,
+            check=True,
+        )
+        replies = {
+            obj["id"]: obj for obj in map(json.loads, result.stdout.splitlines())
+        }
+        self.assertEqual(replies[0]["result"]["serverInfo"]["version"], SERVER_VERSION)
+        (tool,) = replies[1]["result"]["tools"]
         self.assertEqual(tool["name"], "document_provider")
         self.assertEqual(tool["_meta"]["ui"]["visibility"], ["app"])
+        if ADVANCED:
+            properties = tool["inputSchema"]["properties"]
+            self.assertIn("apply", properties["action"]["enum"])
+            self.assertIn("acceptRevision", properties["name"]["enum"])
+            self.assertNotIn("path", properties)
         info = json.loads(replies[2]["result"]["content"][0]["text"])
         self.assertEqual(info["name"], "Microsoft Word")
         self.assertEqual(info["version"], 1)
         self.assertIsInstance(info["available"], bool)
-        self.assertEqual(json.loads(replies[3]["result"]["content"][0]["text"])["kind"], "unavailable")
+        self.assertEqual(
+            json.loads(replies[3]["result"]["content"][0]["text"])["kind"],
+            "unavailable",
+        )
         self.assertIn("error", replies[4])
 
     def test_supported_windows(self):
@@ -153,7 +203,9 @@ class DocsPluginTests(unittest.TestCase):
             call(path=self.path, start=3, expected_sha256=digest),
         )
         self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
-        self.assertEqual(init["result"]["serverInfo"], {"name": "docs", "version": CATALOG["version"]})
+        self.assertEqual(
+            init["result"]["serverInfo"], {"name": "docs", "version": SERVER_VERSION}
+        )
         self.assertEqual(tools["result"]["tools"][0]["name"], "docs_read")
         self.assertEqual(first["id"], 3)
         head = content(first)
@@ -209,6 +261,119 @@ class DocsPluginTests(unittest.TestCase):
                 archive.writestr("word/document.xml", data)
             (reply,) = run_server(call(path=self.path))
             self.assertTrue(reply["result"]["isError"])
+
+    @unittest.skipUnless(ADVANCED, "Before independent DOCX writing")
+    def test_isolated_reader_without_python_packages(self):
+        entry = json.loads((PACKAGE / "mcp/docs.json").read_bytes())["command"]
+        document(self.file, "<w:p/>")
+        requests = [
+            {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
+            for i, (method, params) in enumerate(
+                [("tools/list", {}), call(path=self.path)]
+            )
+        ]
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", "-B", str(PACKAGE / entry)],
+            input="".join(json.dumps(req) + "\n" for req in requests).encode(),
+            capture_output=True,
+            check=True,
+            timeout=10,
+        )
+        tools, read = map(json.loads, result.stdout.splitlines())
+        self.assertEqual([t["name"] for t in tools["result"]["tools"]], ["docs_read"])
+        self.assertEqual(content(read)["blocks"][0]["paragraph"], 1)
+
+    @unittest.skipUnless(
+        ADVANCED and importlib.util.find_spec("docx"),
+        "Requires the DOCX writer runtime",
+    )
+    def test_create_edit_copy_and_preserve_original(self):
+        from docx import Document
+
+        def write(name, **args):
+            return "tools/call", {"name": name, "arguments": args}
+
+        tools, created = run_server(
+            ("tools/list", {}),
+            write(
+                "docs_create",
+                output=self.path,
+                operations=[
+                    {"type": "append", "text": "项目周报", "level": 1},
+                    {"type": "append", "text": "Before review after"},
+                    {
+                        "type": "format",
+                        "target": "review",
+                        "bold": True,
+                        "size": 14,
+                        "color": "#336699",
+                    },
+                    {"type": "insertTable", "rows": [["名称", "数量"], ["任务", "42"]]},
+                    {"type": "header", "section": 1, "text": "Internal"},
+                ],
+            ),
+        )
+        self.assertEqual(
+            [t["name"] for t in tools["result"]["tools"]],
+            ["docs_read", "docs_create", "docs_edit_copy"],
+        )
+        digest = content(created)["sha256"]
+        source = self.file.read_bytes()
+        self.assertEqual(hashlib.sha256(source).hexdigest(), digest)
+        output = self.file.with_name("修改副本.docx")
+
+        def revise(ops, sha=digest):
+            return write(
+                "docs_edit_copy",
+                path=self.path,
+                output=str(output),
+                expected_sha256=sha,
+                operations=ops,
+            )
+
+        replace = {"type": "replace", "target": "review", "text": "approved"}
+        for request in [
+            revise([replace], "0" * 64),
+            revise(
+                [
+                    replace,
+                    {
+                        "type": "setCell",
+                        "table": 1,
+                        "row": 1,
+                        "column": 9,
+                        "text": "bad",
+                    },
+                ]
+            ),
+            revise([{"type": "format", "target": "review", "bold": 1}]),
+            revise([{"type": "insertTable", "rows": [["A"], ["B", "C"]]}]),
+            revise([{"type": "replace", "target": "e", "text": "ambiguous"}]),
+        ]:
+            self.assertTrue(run_server(request)[0]["result"]["isError"])
+            self.assertFalse(output.exists())
+        change = revise(
+            [
+                replace,
+                {"type": "setCell", "table": 1, "row": 2, "column": 2, "text": "43"},
+                {"type": "footer", "section": 1, "text": "Draft"},
+                {"type": "comment", "target": "approved", "text": "确认"},
+            ]
+        )
+        done, duplicate, reread = run_server(change, change, call(path=str(output)))
+        self.assertTrue(duplicate["result"]["isError"])
+        self.assertEqual(content(done)["sha256"], content(reread)["sha256"])
+        self.assertEqual(self.file.read_bytes(), source)
+        doc = Document(output)
+        self.assertEqual(doc.paragraphs[0].style.name, "Heading 1")
+        self.assertEqual(doc.paragraphs[1].text, "Before approved after")
+        marked = next(r for r in doc.paragraphs[1].runs if r.text == "approved")
+        self.assertTrue(marked.bold)
+        self.assertEqual(str(marked.font.color.rgb), "336699")
+        self.assertEqual(doc.tables[0].cell(1, 1).text, "43")
+        self.assertEqual(doc.sections[0].header.paragraphs[0].text, "Internal")
+        self.assertEqual(doc.sections[0].footer.paragraphs[0].text, "Draft")
+        self.assertEqual(list(doc.comments)[0].text, "确认")
 
 
 if __name__ == "__main__":

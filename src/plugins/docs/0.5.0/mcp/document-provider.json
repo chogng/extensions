@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/provider.cjs",
+  "args": []
+}
