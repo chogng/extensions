@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "thirdParty",
+  "id": "marketplace/claude-frontend-design",
+  "version": "1.0.2",
+  "displayName": "Claude official · frontend-design · frontend-design",
+  "description": "Claude official / frontend-design: frontend-design. Imported from an exact upstream commit; includes only this skill and its supporting files.",
+  "license": "Apache-2.0",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "frontend-design",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

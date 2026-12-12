@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+
+const { spawn } = require("node:child_process");
+
+const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+const child = spawn(
+  npx,
+  [
+    "--yes",
+    "--package",
+    "chrome-devtools-mcp@1.7.0",
+    "chrome-devtools-mcp",
+    ...process.argv.slice(2),
+  ],
+  { stdio: "inherit" },
+);
+
+child.once("error", (error) => {
+  console.error(`Unable to start the official Chrome DevTools MCP package: ${error.message}`);
+  process.exitCode = 1;
+});
+
+child.once("exit", (code, signal) => {
+  if (signal) {
+    process.kill(process.pid, signal);
+    return;
+  }
+  process.exitCode = code ?? 1;
+});

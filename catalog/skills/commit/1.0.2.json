@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "marketplace/commit",
+  "version": "1.0.2",
+  "displayName": "Commit",
+  "description": "Drafts concise, release-friendly Conventional Commit messages from staged or working-tree changes.",
+  "license": "MIT",
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "commit",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

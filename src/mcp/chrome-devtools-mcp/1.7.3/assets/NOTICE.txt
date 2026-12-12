@@ -1,0 +1,9 @@
+Chrome DevTools logo by Google, from the Chrome DevTools team.
+https://github.com/ChromeDevTools/devtools-logo/blob/6dd4391f4855e11c4b959fac0b5bed71cbef6f30/logos/svg/chrome-devtools-circle-48.svg
+
+For the static SVG profile, the empty bottom row and redundant circular mask
+were removed and the white stroke was expressed in hexadecimal. Paths are unchanged.
+
+The artwork is distributed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The package license does not cover the logo. The mark belongs to its respective owner.

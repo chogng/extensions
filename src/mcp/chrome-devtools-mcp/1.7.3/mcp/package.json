@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/chrome-devtools-mcp",
+  "args": ["--no-usage-statistics", "--no-performance-crux"]
+}

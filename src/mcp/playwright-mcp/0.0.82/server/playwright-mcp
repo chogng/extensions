@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+
+const { spawn } = require("node:child_process");
+
+const npx = process.platform === "win32" ? "npx.cmd" : "npx";
+const child = spawn(
+  npx,
+  [
+    "--yes",
+    "--package",
+    "@playwright/mcp@0.0.79",
+    "playwright-mcp",
+    ...process.argv.slice(2),
+  ],
+  { stdio: "inherit" },
+);
+
+child.once("error", (error) => {
+  console.error(`Unable to start the official Playwright MCP package: ${error.message}`);
+  process.exitCode = 1;
+});
+
+child.once("exit", (code, signal) => {
+  if (signal) {
+    process.kill(process.pid, signal);
+    return;
+  }
+  process.exitCode = code ?? 1;
+});

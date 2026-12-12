@@ -1,0 +1,6 @@
+Playwright logo by Microsoft Corporation, reproduced unchanged.
+https://github.com/microsoft/playwright.dev/blob/88685424ac5bb9aa63a471a8ece1506bc73e7d5c/static/img/playwright-logo.svg
+
+The artwork is distributed under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+The package license does not cover the logo. The mark belongs to its respective owner.
