@@ -5,7 +5,7 @@
   "id": "example/example-integration",
   "version": "0.1.0",
   "displayName": "Example Integration",
-  "description": "A product integration Plugin with a Connector and an optional Skill.",
+  "description": "Track tasks in Example.",
   "license": "MIT",
   "capabilities": [
     {

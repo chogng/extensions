@@ -10,8 +10,14 @@ use crate::model::PackageManifest;
 #[test]
 fn canonical_repository_passes_without_linking_a_consumer() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let submissions = validate_repository(&root).unwrap().submissions;
-    let catalog = crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap();
+    let repository = validate_repository(&root).unwrap();
+    let submissions = repository.submissions;
+    let catalog = crate::homepage::catalog_data_bytes_from_repository(
+        &submissions,
+        &root,
+        &repository.listings,
+    )
+    .unwrap();
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
@@ -33,6 +39,10 @@ fn canonical_repository_passes_without_linking_a_consumer() {
         let manifest = latest_manifests
             .remove(id)
             .unwrap_or_else(|| panic!("unexpected or duplicate catalog card for {id}"));
+        if let Some(listing) = repository.listings.get(&manifest.id) {
+            assert_eq!(card["description"], listing.description["en"]);
+            assert_ne!(listing.description["en"], listing.overview["en"]);
+        }
         assert_eq!(card["version"], json!(manifest.version), "{id} version");
         assert_eq!(card["source"], json!(manifest.source), "{id} source");
         assert_eq!(
@@ -80,4 +90,28 @@ fn canonical_repository_passes_without_linking_a_consumer() {
             "GitHub catalog card must list {kind}"
         );
     }
+}
+
+#[test]
+fn listings_reject_repeated_copy_and_incomplete_translations() {
+    let mut listing: super::PackageListing = serde_json::from_value(json!({
+        "description": {"en": "Read files."}, "overview": {"en": "Read files."}
+    }))
+    .unwrap();
+    assert!(listing.validate().is_err());
+    listing
+        .overview
+        .insert("en".into(), "Ask about a table.".into());
+    listing.validate().unwrap();
+    listing
+        .description
+        .insert("en".into(), "Read\nfiles.".into());
+    assert!(listing.validate().is_err());
+    listing
+        .description
+        .insert("en".into(), "Read files.".into());
+    listing
+        .overview
+        .insert("zh-CN".into(), "询问表格内容。".into());
+    assert!(listing.validate().is_err());
 }

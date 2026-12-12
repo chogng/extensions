@@ -8,6 +8,10 @@ Copy the sibling catalog to `catalog/plugins/<name>/<version>.json` and this pay
 metadata. Products consume installed capabilities through their local Marketplace Manager;
 do not add product-specific manifests or consumer adapters.
 
+Add a matching entry to `distribution/listings.json` using the example in CONTRIBUTING.md.
+Write a one-sentence description (`description`) for the list and header.
+Start the body (`overview`) with a concrete example. Keep the full instructions in this README.
+
 Replace the sample SVG and its notice in `assets/` with your artwork and attribution.
 For brand icons, use an approved vector and preserve its paths and proportions.
 Keep `icon.svg` transparent with a square `viewBox`. Use simple paths,

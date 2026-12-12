@@ -49,8 +49,14 @@ pub(crate) fn build_distribution(
         staging.path(),
         version,
         &artifacts,
+        &source.listings,
     ))?;
-    write_homepage(submissions, repository_root, staging.path())?;
+    write_homepage(
+        submissions,
+        repository_root,
+        staging.path(),
+        &source.listings,
+    )?;
 
     publish_staging(staging.keep(), output_root, parent)?;
     println!(

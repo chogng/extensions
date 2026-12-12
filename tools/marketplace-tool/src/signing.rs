@@ -128,6 +128,7 @@ pub(crate) async fn sign_distribution(
     distribution_root: &Path,
     version: NonZeroU64,
     artifacts: &[PackageArtifact],
+    listings: &crate::validate::PackageListings,
 ) -> Result<(), String> {
     let targets_keys = key_source(key_root.join(TARGETS_KEY));
     let snapshot_keys = key_source(key_root.join(SNAPSHOT_KEY));
@@ -229,6 +230,11 @@ pub(crate) async fn sign_distribution(
                 "marketplaceCatalog".into(),
                 package_catalog_metadata(&artifact.manifest, &artifact.snapshot),
             );
+            if let Some(listing) = listings.get(&artifact.package.id) {
+                target
+                    .custom
+                    .insert("marketplaceListing".into(), serde_json::json!(listing));
+            }
             editor
                 .add_target(artifact.target_name.clone(), target)
                 .map_err(|error| {

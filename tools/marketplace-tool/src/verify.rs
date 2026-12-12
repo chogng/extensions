@@ -33,7 +33,7 @@ pub(crate) fn verify_distribution(
     for &(name, contents) in STATIC_FILES {
         verify_site_file(distribution_root, name, contents.as_bytes())?;
     }
-    let data = catalog_data_bytes_from_repository(submissions, repository_root)?;
+    let data = catalog_data_bytes_from_repository(submissions, repository_root, &source.listings)?;
     verify_site_file(distribution_root, CATALOG_DATA_FILE, &data)?;
     let trusted_root =
         fs::read(trusted_root).map_err(|error| format!("trusted root cannot be read: {error}"))?;
@@ -50,7 +50,7 @@ pub(crate) fn verify_distribution(
         verify_target(&repository, REVOCATIONS_TARGET, &source.revocations).await?;
         verify_target(&repository, LANGUAGE_INDEX_TARGET, &source.language_index).await?;
         for submission in submissions {
-            verify_submission(&repository, submission).await?;
+            verify_submission(&repository, submission, &source.listings).await?;
         }
         println!(
             "Marketplace independently accepted metadata version {} and {} package(s)",
@@ -123,6 +123,7 @@ async fn verify_target(
 async fn verify_submission(
     repository: &tough::Repository,
     submission: &Submission,
+    listings: &crate::validate::PackageListings,
 ) -> Result<(), String> {
     let package = ExactPackageRef {
         id: submission.manifest.id.clone(),
@@ -141,7 +142,11 @@ async fn verify_submission(
         .ok_or_else(|| format!("signed package target '{}' is missing", target_name.raw()))?;
     let expected_identity = package_identity_metadata(&package);
     let expected_catalog = package_catalog_metadata(&submission.manifest, &submission.snapshot);
-    if target.custom.get("marketplacePackage") != Some(&expected_identity)
+    let listing = listings
+        .get(&package.id)
+        .map(|text| serde_json::json!(text));
+    if target.custom.get("marketplaceListing") != listing.as_ref()
+        || target.custom.get("marketplacePackage") != Some(&expected_identity)
         || target.custom.get("marketplaceCatalog") != Some(&expected_catalog)
     {
         return Err(format!(

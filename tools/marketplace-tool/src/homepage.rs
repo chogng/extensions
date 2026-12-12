@@ -11,6 +11,7 @@ use crate::layout::RepositoryLayout;
 use crate::model::PackageType;
 use crate::model::Submission;
 use crate::model::UiTarget;
+use crate::validate::PackageListings;
 
 pub(crate) const CATALOG_DATA_FILE: &str = "catalog-data.json";
 const DISPLAY_CONFIG_PATH: &str = "site/catalog-display.json";
@@ -28,8 +29,9 @@ pub(crate) fn write_homepage(
     submissions: &[Submission],
     repository_root: &Path,
     output_root: &Path,
+    listings: &PackageListings,
 ) -> Result<(), String> {
-    let data = catalog_data_bytes_from_repository(submissions, repository_root)?;
+    let data = catalog_data_bytes_from_repository(submissions, repository_root, listings)?;
     for &(name, contents) in STATIC_FILES {
         let path = output_root.join(name);
         let parent = path.parent().expect("site file has a parent");
@@ -45,9 +47,10 @@ pub(crate) fn write_homepage(
 pub(crate) fn catalog_data_bytes_from_repository(
     submissions: &[Submission],
     repository_root: &Path,
+    listings: &PackageListings,
 ) -> Result<Vec<u8>, String> {
     let display = read_display_config(repository_root, submissions)?;
-    Ok(catalog_data_bytes(submissions, &display))
+    Ok(catalog_data_bytes(submissions, &display, listings))
 }
 
 pub(crate) fn validate_display_config(
@@ -160,10 +163,11 @@ fn validate_external_url(path: &Path, package_reference: &str, value: &str) -> R
 fn catalog_data_bytes(
     submissions: &[Submission],
     display: &BTreeMap<String, PackageCardDisplay>,
+    listings: &PackageListings,
 ) -> Vec<u8> {
     let packages = latest_submissions(submissions)
         .into_iter()
-        .map(|submission| catalog_package(submission, display))
+        .map(|submission| catalog_package(submission, display, listings))
         .collect::<Vec<_>>();
     serde_json::to_vec_pretty(&packages).expect("catalog package data is serializable")
 }
@@ -179,8 +183,12 @@ fn latest_submissions(submissions: &[Submission]) -> Vec<&Submission> {
 fn catalog_package(
     submission: &Submission,
     display: &BTreeMap<String, PackageCardDisplay>,
+    listings: &PackageListings,
 ) -> CatalogPackage {
     let manifest = &submission.manifest;
+    let description = listings
+        .get(&manifest.id)
+        .map_or(&manifest.description, |listing| &listing.description["en"]);
     let package_type = manifest.package_type.to_string();
     let source = manifest.source.to_string();
     let display_name = card_display_name(manifest);
@@ -212,7 +220,7 @@ fn catalog_package(
     let mut search_text = format!(
         "{} {} {} {} {} {} {} {}",
         manifest.display_name,
-        manifest.description,
+        description,
         package_id,
         package_type,
         source,
@@ -238,7 +246,7 @@ fn catalog_package(
         package_type: package_type.clone(),
         source,
         display_name: display_name.clone(),
-        description: manifest.description.clone(),
+        description: description.clone(),
         license: manifest.license.clone(),
         ui_targets: manifest.ui_targets.clone(),
         capability_count: manifest.capabilities.len(),
@@ -419,7 +427,12 @@ mod tests {
         };
         let mut submissions = [submission(manifest("1.0.0")), submission(manifest("1.1.0"))];
 
-        let data = String::from_utf8(catalog_data_bytes(&submissions, &BTreeMap::new())).unwrap();
+        let data = String::from_utf8(catalog_data_bytes(
+            &submissions,
+            &BTreeMap::new(),
+            &BTreeMap::new(),
+        ))
+        .unwrap();
         let packages: Vec<serde_json::Value> = serde_json::from_str(&data).unwrap();
 
         assert_eq!(packages.len(), 1);
@@ -447,7 +460,8 @@ mod tests {
             .unwrap(),
         );
         manifest.validate().unwrap();
-        let card = super::catalog_package(&submission(manifest), &BTreeMap::new());
+        let card =
+            super::catalog_package(&submission(manifest), &BTreeMap::new(), &BTreeMap::new());
         assert!(card.search_text.contains("io.example/remotetools"));
     }
 
@@ -473,7 +487,8 @@ mod tests {
                 external_url: Some("https://example.com/review".to_owned()),
             },
         )]);
-        let data = String::from_utf8(catalog_data_bytes(&submissions, &display)).unwrap();
+        let data = String::from_utf8(catalog_data_bytes(&submissions, &display, &BTreeMap::new()))
+            .unwrap();
 
         assert!(data.contains(r#""displayName": "Review <script>""#));
         assert!(data.contains(r#""description": "Checks changes & tests.""#));

@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
@@ -6,6 +7,7 @@ use std::path::PathBuf;
 use crate::layout::RepositoryLayout;
 use crate::model::PackageId;
 use crate::model::PackageManifest;
+use crate::model::PackageSource;
 use crate::model::PackageType;
 use crate::model::PackageVersion;
 use crate::model::Submission;
@@ -14,9 +16,20 @@ use crate::revocation::validate_revocation_source;
 
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
 
+/// Editorial copy is shared across releases, outside immutable package manifests.
+pub(crate) type PackageListings = BTreeMap<PackageId, PackageListing>;
+
+#[derive(serde::Deserialize, serde::Serialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PackageListing {
+    pub(crate) description: BTreeMap<String, String>,
+    pub(crate) overview: BTreeMap<String, String>,
+}
+
 /// Discovery and signed targets use the same validated revocation snapshot.
 pub(crate) struct ValidatedRepository {
     pub(crate) submissions: Vec<Submission>,
+    pub(crate) listings: PackageListings,
     pub(crate) revocations: Vec<u8>,
     pub(crate) language_index: Vec<u8>,
 }
@@ -131,6 +144,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
     }
     reject_orphan_catalogs(&repository_root, &submissions)?;
     let revocations = validate_revocation_source(&repository_root, &mut submissions)?;
+    let listings = read_listings(&repository_root, &submissions)?;
     let language_index = crate::language_index::language_index_bytes(&submissions)?;
     println!(
         "validated product-independent templates and {} published package submission(s)",
@@ -138,6 +152,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
     );
     Ok(ValidatedRepository {
         submissions,
+        listings,
         revocations,
         language_index,
     })
@@ -156,7 +171,79 @@ fn validate_template(template_root: &Path, expected_type: PackageType) -> Result
     Ok(())
 }
 
-fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
+fn read_listings(root: &Path, submissions: &[Submission]) -> Result<PackageListings, String> {
+    let listings: PackageListings = read_catalog_json(&root.join("distribution/listings.json"))?;
+    let mut packages = BTreeSet::new();
+    for submission in submissions {
+        let manifest = &submission.manifest;
+        packages.insert(&manifest.id);
+        if !submission.revoked
+            && manifest.package_type == PackageType::Plugin
+            && manifest.source == PackageSource::Official
+            && !listings
+                .get(&manifest.id)
+                .is_some_and(|listing| listing.description.contains_key("zh-CN"))
+        {
+            return Err(format!(
+                "{} needs an official plugin listing in en and zh-CN",
+                manifest.id
+            ));
+        }
+    }
+    for (id, listing) in &listings {
+        if !packages.contains(id) {
+            return Err(format!("listing references unknown package {id}"));
+        }
+        listing
+            .validate()
+            .map_err(|reason| format!("{id}: {reason}"))?;
+    }
+    Ok(listings)
+}
+
+impl PackageListing {
+    fn validate(&self) -> Result<(), String> {
+        if self.description.len() > 32
+            || !self.description.contains_key("en")
+            || !self.description.keys().eq(self.overview.keys())
+        {
+            return Err(
+                "description and overview must have matching languages including en, at most 32"
+                    .into(),
+            );
+        }
+        for (locale, description) in &self.description {
+            let overview = &self.overview[locale];
+            if locale.is_empty()
+                || locale.len() > 35
+                || !locale
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+            {
+                return Err(format!("invalid language tag {locale}"));
+            }
+            if description.trim().is_empty()
+                || description.contains(['\r', '\n'])
+                || description.chars().count() > 120
+            {
+                return Err(format!(
+                    "description ({locale}) must be a single line of 1–120 characters"
+                ));
+            }
+            if overview.trim().is_empty()
+                || overview.trim() == description.trim()
+                || overview.len() > 4096
+            {
+                return Err(format!(
+                    "overview ({locale}) must be distinct from description and contain 1–4096 bytes"
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn read_catalog_json<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{} is required: {error}", path.display()))?;
     if metadata.file_type().is_symlink()
@@ -168,10 +255,14 @@ fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
             path.display()
         ));
     }
-    let manifest: PackageManifest = serde_json::from_slice(
+    serde_json::from_slice(
         &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
     )
-    .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
+    .map_err(|error| format!("{} is invalid: {error}", path.display()))
+}
+
+fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
+    let manifest: PackageManifest = read_catalog_json(path)?;
     manifest
         .validate()
         .map_err(|error| format!("{}: {error}", path.display()))?;

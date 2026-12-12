@@ -154,6 +154,12 @@ only Localization packages declare `localizations[]`.
 New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
 Managers normalize the signed capability declarations instead of depending on package-native adapters.
 
+Use one short sentence for `description` in the catalog. For localized list and header text
+(`description`) and the body of the Overview tab (`overview`), follow the
+[listing example](../CONTRIBUTING.md#简介与正文) in `distribution/listings.json`.
+The publisher signs the listing separately from the immutable manifest. The `overview` field belongs
+to the Marketplace listing. The package README contains the complete documentation.
+
 Schema 1 `consumers` and `.marketplace/consumers/<consumer>.json` remain readable only to preserve
 verification of already-published immutable packages. They are legacy transition representation,
 not a public Manager API or a valid starting point for new packages.

@@ -47,6 +47,32 @@ manifest 中的 publisher ID 仍用于签名和撤销，但不参与目录层级
 `metadataPath` 和可选 compatibility。Adapter 必须位于 `.marketplace/consumers/<consumer>.json`；
 Marketplace 只保证它是 bounded JSON object、纳入 package digest 并签名其内容，不解释产品语义。
 
+### 简介与正文
+
+在 [distribution/listings.json](distribution/listings.json) 中按完整包 ID 维护市场文案。同一包的所有版本共用这份文案。新版本的清单 `description` 使用英文简介，不修改已发布的清单。
+
+| 字段 | 显示位置 | 写法 |
+| --- | --- | --- |
+| 简介 `description` | 发现列表、详情页标题下方 | 用一句话说明主要用途，单行，最多 120 个字符。 |
+| 正文 `overview` | 「概览」页签的主内容区 | 从具体任务或使用示例写起，按需补充账号、运行环境和安装后操作。使用纯文本，段落间空一行，每种语言最多 4096 字节。 |
+
+两个字段使用相同的语言标签，默认语言为 `en`。官方插件同时提供 `zh-CN`。正文应补充简介，避免逐字重复。版本特有的操作和完整技术说明放在包内 README。未提供市场文案的包使用清单简介。
+
+```json
+{
+  "example/example-integration": {
+    "description": {
+      "en": "Track tasks in Example.",
+      "zh-CN": "跟踪 Example 中的任务。"
+    },
+    "overview": {
+      "en": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
+      "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
+    }
+  }
+}
+```
+
 ## 3. 编写 capability
 
 新包可在 schema 2 清单声明 `"icon": "assets/icon.svg"`，路径相对包根。品牌图标优先使用获准使用的原版矢量图，保留路径和比例并注明来源。使用透明背景、正方形
