@@ -85,6 +85,12 @@ Or a packaged stdio executable:
 {"schemaVersion": 1, "transport": "stdio", "command": "server/example", "args": []}
 ```
 
+Commit the command with Git mode `100755`. On Windows, use
+`git update-index --chmod=+x -- <path>` after staging the command.
+If the Linux publisher rejected an unpublished submission because its declared stdio command
+was stored as `100644`, history checks accept a correction to `100755` for that command alone.
+Its Git blob, the catalog, and every other file in the release must remain unchanged.
+
 When an authoritative upstream MCP is already available from a public runtime registry, the
 packaged command may be a thin launcher that obtains an exact pinned upstream version. Do not use a
 moving tag such as `latest`. Document the required runtime, package manager, first-run network

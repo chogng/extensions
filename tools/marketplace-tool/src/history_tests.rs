@@ -131,6 +131,82 @@ fn history_rejects_mutating_a_version_present_in_the_base_revision() {
     );
 }
 
+const ENTRY: &str = "src/plugins/review/1.0.0/server/review.py";
+const MANIFEST: &str = "catalog/plugins/review/1.0.0.json";
+const README: &str = "src/plugins/review/1.0.0/README.md";
+
+fn stdio_submission() -> tempfile::TempDir {
+    let root = test_repo();
+    let repo = root.path();
+    // Exercise index-only mode changes on both Windows and Unix.
+    git(repo, &["config", "core.filemode", "false"]);
+    let source = repo.join("src/plugins/review/1.0.0");
+    fs::create_dir_all(source.join("server")).unwrap();
+    fs::create_dir_all(source.join("mcp")).unwrap();
+    fs::create_dir_all(repo.join(MANIFEST).parent().unwrap()).unwrap();
+    fs::write(source.join("LICENSE"), "MIT").unwrap();
+    fs::write(repo.join(README), "Review").unwrap();
+    fs::write(repo.join(ENTRY), "#!/usr/bin/env python3\n").unwrap();
+    fs::write(
+        source.join("mcp/review.json"),
+        r#"{"schemaVersion":1,"transport":"stdio","command":"server/review.py"}"#,
+    )
+    .unwrap();
+    fs::write(
+        repo.join(MANIFEST),
+        serde_json::json!({
+            "schemaVersion":2,"packageType":"plugin","source":"thirdParty",
+            "id":"marketplace/review","version":"1.0.0","displayName":"Review",
+            "description":"Review a change.","license":"MIT",
+            "capabilities":[{"kind":"mcp","id":"review","path":"mcp/review.json"}]
+        })
+        .to_string(),
+    )
+    .unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "unpublishable command"]);
+    root
+}
+
+#[test]
+fn only_the_declared_stdio_command_can_gain_execute_permission() {
+    let root = stdio_submission();
+    let repo = root.path();
+    let check = || check_release_history(repo, "HEAD^", TrustedRootChange::Reject);
+    git(repo, &["update-index", "--chmod=+x", ENTRY]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(repo.join(ENTRY), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    validate_changed(repo, "HEAD").unwrap();
+    git(repo, &["commit", "-m", "fix mode"]);
+    check().unwrap();
+    validate_changed(repo, "HEAD^").unwrap();
+    git(repo, &["update-index", "--chmod=+x", README]);
+    git(repo, &["commit", "-m", "unrelated mode"]);
+    assert!(check().unwrap_err().contains("cannot be overwritten"));
+    git(repo, &["update-index", "--chmod=-x", ENTRY]);
+    git(repo, &["commit", "-m", "remove executable mode"]);
+    assert!(check().unwrap_err().contains("cannot be overwritten"));
+}
+
+#[test]
+fn stdio_mode_repair_rejects_any_other_release_change() {
+    for path in [ENTRY, MANIFEST, README, "src/plugins/review/1.0.0/extra"] {
+        let root = stdio_submission();
+        let repo = root.path();
+        fs::write(repo.join(path), "different bytes").unwrap();
+        git(repo, &["add", "."]);
+        git(repo, &["update-index", "--chmod=+x", ENTRY]);
+        git(repo, &["commit", "-m", "mixed changes"]);
+        let error = check_release_history(repo, "HEAD^", TrustedRootChange::Reject).unwrap_err();
+        assert!(error.contains("cannot be overwritten"), "{path}: {error}");
+        let error = validate_changed(repo, "HEAD^").unwrap_err();
+        assert!(error.contains("cannot be overwritten"), "{path}: {error}");
+    }
+}
+
 #[test]
 fn moving_a_published_file_still_checks_the_original_release() {
     let root = test_repo();
