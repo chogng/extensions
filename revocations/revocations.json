@@ -1,4 +1,20 @@
 {
-  "schemaVersion": 1,
-  "revoked": []
+  "revoked": [
+    {
+      "digest": "sha256:1205996060e75590c20153091ab6ccb1e9f6fc74b8bfda5c2952a50b01d02d36",
+      "id": "marketplace/github",
+      "version": "1.0.0"
+    },
+    {
+      "digest": "sha256:b56ab5658b27a064c59edfca978c27d5f97ca7818e095cfad2ae5366d4632632",
+      "id": "marketplace/github",
+      "version": "1.1.0"
+    },
+    {
+      "digest": "sha256:b56ab5658b27a064c59edfca978c27d5f97ca7818e095cfad2ae5366d4632632",
+      "id": "marketplace/github",
+      "version": "1.1.1"
+    }
+  ],
+  "schemaVersion": 1
 }

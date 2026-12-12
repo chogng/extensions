@@ -3,9 +3,9 @@
   "packageType": "plugin",
   "source": "official",
   "id": "marketplace/github",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "displayName": "GitHub",
-  "description": "Connects GitHub repositories, issues, pull requests, reviews, and workflow status to compatible hosts.",
+  "description": "Inspect GitHub repositories, manage issues and pull requests, and check CI with native GitHub tools or the GitHub MCP server.",
   "license": "MIT",
   "capabilities": [
     {
@@ -14,9 +14,18 @@
       "path": "connectors/github.json"
     },
     {
+      "kind": "mcp",
+      "id": "github",
+      "path": "mcp/github.json"
+    },
+    {
       "kind": "skill",
       "id": "github-workflow",
       "path": "skills/github-workflow"
     }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
   ]
 }

@@ -2,7 +2,7 @@
 
 Reviewed 2026-10-25: all 25 current package identities receive a new release with explicit `uiTargets`: 10 IDE and 15 shared. No existing market package is exclusive to Agent Window: the current Skill, MCP and Connector workflows are also consumed by IDE Chat. Existing runtime prerequisites remain in force.
 
-Previously published versions remain byte-for-byte unchanged. Each new version is schema 2; legacy CSS/YAML LSP routes are made explicit, and obsolete consumer adapters are omitted from the new Skill releases. Runtime package versions and upstream source pins are retained. The declarations live in signed catalog manifests; this table is review evidence, not recommendation policy.
+The GitHub development package restarted at 0.1.0. Its retired releases are recorded in [revocations](../revocations/revocations.json). Each new version is schema 2; legacy CSS/YAML LSP routes are made explicit, and obsolete consumer adapters are omitted from the new Skill releases. Runtime package versions and upstream source pins are retained. The declarations live in signed catalog manifests; this table is review evidence, not recommendation policy.
 
 | Package | Windows | Version | Review basis |
 | --- | --- | --- | --- |
@@ -15,7 +15,7 @@ Previously published versions remain byte-for-byte unchanged. Each new version i
 | [marketplace/codex-superpowers-verification](../catalog/skills/codex-superpowers-verification/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/commit](../catalog/skills/commit/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/css](../catalog/languages/css/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | CSS/SCSS/Less 编辑和语言服务器。 |
-| [marketplace/github](../catalog/plugins/github/1.1.1.json) | Shared | 1.1.0 → 1.1.1 | IDE Chat 与 Agent Window 共用 GitHub Connector、MCP 和工作流 Skill。 |
+| [marketplace/github](../catalog/plugins/github/0.1.0.json) | Shared | 0.1.0 | IDE Chat 与 Agent Window 共用 GitHub 工作流，可通过宿主原生工具或已连接的 GitHub MCP 操作。 |
 | [marketplace/go](../catalog/languages/go/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | Go 源码语言资源。 |
 | [marketplace/json](../catalog/languages/json/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | JSON 系列文件的编辑与语法。 |
 | [marketplace/keymap-sublime](../catalog/editors/keymap-sublime/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | 源码编辑器键位。 |

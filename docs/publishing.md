@@ -100,7 +100,7 @@ Pages ZIP when the GitHub API is unavailable.
 package card has an independent `showDownloadCount` switch and may expose a credential-free `externalUrl` for
 an upstream project; external links must use HTTPS and affect only generated HTML. To reset one
 GitHub counter, manually run `Publish Extensions` with the `reset_download_count` input set to an exact reference
-such as `marketplace/github@1.0.0`. The write-authorized workflow deletes and reuploads the same verified asset;
+such as `marketplace/github@0.1.0`. The write-authorized workflow deletes and reuploads the same verified asset;
 it cannot set an arbitrary count or replace the package with different bytes.
 
 The workflow expects these neutral secrets:
