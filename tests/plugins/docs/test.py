@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -31,7 +32,7 @@ def call(**arguments):
 
 
 def run_server(*requests):
-    entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "mcp")
+    entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == "docs")
     server = json.loads((PACKAGE / entry["path"]).read_bytes())
     command = [str(PACKAGE / server["command"]), *server["args"]]
     if sys.platform == "win32":
@@ -73,16 +74,53 @@ class DocsPluginTests(unittest.TestCase):
         entry = next(c for c in CATALOG["capabilities"] if c["kind"] == "connector")
         connector = json.loads((PACKAGE / entry["path"]).read_bytes())
         legacy = VERSION == "0.1.0"
-        self.assertEqual(entry["id"], "local-docx" if legacy else "word-app")
+        provider = VERSION not in {"0.1.0", "0.2.0"}
+        expected = "document-provider" if provider else ("local-docx" if legacy else "word-app")
+        self.assertEqual(entry["id"], expected)
         self.assertEqual(connector, {
             "schemaVersion": 1,
             "id": entry["id"],
             "displayName": "Local Word document" if legacy else "Microsoft Word",
             "authentication": "none",
+            **({"mcpServer": expected} if provider else {}),
         })
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
         self.assertEqual(skill["id"], "docs")
         self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
+
+    @unittest.skipIf(VERSION in {"0.1.0", "0.2.0"}, "Before the packaged provider")
+    def test_local_provider_is_app_only_and_never_reads_an_unknown_binding(self):
+        capability = next(c for c in CATALOG["capabilities"]
+                          if c["kind"] == "mcp" and c["id"] == "document-provider")
+        server = json.loads((PACKAGE / capability["path"]).read_bytes())
+        self.assertEqual(server["transport"], "stdio")
+        self.assertTrue((PACKAGE / "server/word.ps1").is_file())
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required to test the app-only provider")
+        requests = [
+            ("initialize", {"protocolVersion": "2025-06-18"}),
+            ("tools/list", {}),
+            ("tools/call", {"name": "document_provider", "arguments": {"action": "describe"}}),
+            ("tools/call", {"name": "document_provider", "arguments": {
+                "action": "read", "id": "d" * 64, "offset": 0}}),
+            ("tools/call", {"name": "docs_read", "arguments": {}}),
+        ]
+        data = "".join(json.dumps({"jsonrpc": "2.0", "id": i, "method": method,
+                                  "params": params}) + "\n"
+                       for i, (method, params) in enumerate(requests))
+        result = subprocess.run([node, str(PACKAGE / server["command"]), *server["args"]],
+                                cwd=PACKAGE, input=data.encode(), capture_output=True, timeout=10, check=True)
+        replies = {obj["id"]: obj for obj in map(json.loads, result.stdout.splitlines())}
+        self.assertEqual(replies[0]["result"]["serverInfo"]["version"], VERSION)
+        tool, = replies[1]["result"]["tools"]
+        self.assertEqual(tool["name"], "document_provider")
+        self.assertEqual(tool["_meta"]["ui"]["visibility"], ["app"])
+        info = json.loads(replies[2]["result"]["content"][0]["text"])
+        self.assertEqual(info["name"], "Microsoft Word")
+        self.assertEqual(info["version"], 1)
+        self.assertIsInstance(info["available"], bool)
+        self.assertEqual(json.loads(replies[3]["result"]["content"][0]["text"])["kind"], "unavailable")
+        self.assertIn("error", replies[4])
 
     def test_supported_windows(self):
         self.assertEqual(CATALOG["uiTargets"], ["ide", "agents"])
