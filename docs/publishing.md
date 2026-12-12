@@ -128,9 +128,14 @@ cargo run --locked -p marketplace-tool -- revoke . marketplace/package-name 1.2.
 cargo run --locked -p marketplace-tool -- validate .
 ```
 
-`revoke` derives the generic normalized digest from currently published source and atomically inserts the exact ref.
-Tombstones are append-only. After publishing, verify the new `targets/marketplace/revocations.json`; each consumer
-owns how it durably remembers and enforces a verified revocation.
+`revoke` derives the normalized digest from the published source and atomically appends the exact
+reference to the revocation list. On the next build, the web catalog selects the newest
+non-revoked version of each package and hides packages with no remaining versions. The language
+index includes all non-revoked versions. Both use the same revocation list that the publisher signs.
+
+While the source remains in the repository, the publisher still signs and verifies the original
+ZIP and any detached icon. After publishing, verify the new `targets/marketplace/revocations.json`.
+Each consumer must remember and enforce verified revocations even when a target is still available.
 
 ## Key custody
 

@@ -10,12 +10,12 @@ use crate::model::PackageManifest;
 #[test]
 fn canonical_repository_passes_without_linking_a_consumer() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let submissions = validate_repository(&root).unwrap();
+    let submissions = validate_repository(&root).unwrap().submissions;
     let catalog = crate::homepage::catalog_data_bytes_from_repository(&submissions, &root).unwrap();
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
-    for submission in &submissions {
+    for submission in submissions.iter().filter(|s| !s.revoked) {
         let manifest = &submission.manifest;
         latest_manifests
             .entry(manifest.id.to_string())

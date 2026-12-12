@@ -12,68 +12,34 @@ use crate::model::PackageType;
 use crate::model::Submission;
 use crate::model::UiTarget;
 
-pub(crate) const HOMEPAGE_FILE: &str = "index.html";
-pub(crate) const CONTRIBUTION_PAGE_FILE: &str = "contributeschema/index.html";
 pub(crate) const CATALOG_DATA_FILE: &str = "catalog-data.json";
-pub(crate) const CATALOG_SCRIPT_FILE: &str = "catalog.js";
-pub(crate) const CATALOG_STYLE_FILE: &str = "catalog.css";
 const DISPLAY_CONFIG_PATH: &str = "site/catalog-display.json";
 const HOMEPAGE_TEMPLATE: &str = include_str!("../../../site/index.html");
 const CONTRIBUTION_PAGE_TEMPLATE: &str = include_str!("../../../site/contributeschema/index.html");
-pub(crate) const CATALOG_SCRIPT: &str = include_str!("../../../site/catalog.js");
-pub(crate) const CATALOG_STYLE: &str = include_str!("../../../site/catalog.css");
+const CATALOG_SCRIPT: &str = include_str!("../../../site/catalog.js");
+pub(crate) const STATIC_FILES: &[(&str, &str)] = &[
+    ("index.html", HOMEPAGE_TEMPLATE),
+    ("contributeschema/index.html", CONTRIBUTION_PAGE_TEMPLATE),
+    ("catalog.js", CATALOG_SCRIPT),
+    ("catalog.css", include_str!("../../../site/catalog.css")),
+];
 
 pub(crate) fn write_homepage(
     submissions: &[Submission],
     repository_root: &Path,
     output_root: &Path,
 ) -> Result<(), String> {
-    let display = read_display_config(repository_root, submissions)?;
-    fs::write(
-        output_root.join(HOMEPAGE_FILE),
-        HOMEPAGE_TEMPLATE.as_bytes(),
-    )
-    .map_err(|error| format!("Marketplace homepage cannot be written: {error}"))?;
-    fs::write(
-        output_root.join(CATALOG_DATA_FILE),
-        catalog_data_bytes(submissions, &display),
-    )
-    .map_err(|error| format!("Marketplace catalog data cannot be written: {error}"))?;
-    fs::write(
-        output_root.join(CATALOG_SCRIPT_FILE),
-        CATALOG_SCRIPT.as_bytes(),
-    )
-    .map_err(|error| format!("Marketplace catalog script cannot be written: {error}"))?;
-    fs::write(
-        output_root.join(CATALOG_STYLE_FILE),
-        CATALOG_STYLE.as_bytes(),
-    )
-    .map_err(|error| format!("Marketplace catalog stylesheet cannot be written: {error}"))?;
-
-    let contribution_path = output_root.join(CONTRIBUTION_PAGE_FILE);
-    if let Some(parent) = contribution_path.parent() {
+    let data = catalog_data_bytes_from_repository(submissions, repository_root)?;
+    for &(name, contents) in STATIC_FILES {
+        let path = output_root.join(name);
+        let parent = path.parent().expect("site file has a parent");
         fs::create_dir_all(parent)
             .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
+        fs::write(&path, contents)
+            .map_err(|error| format!("{} cannot be written: {error}", path.display()))?;
     }
-    fs::write(contribution_path, contribution_bytes())
-        .map_err(|error| format!("Marketplace contribution page cannot be written: {error}"))?;
-    Ok(())
-}
-#[cfg(test)]
-pub(crate) fn homepage_bytes(_submissions: &[Submission]) -> Vec<u8> {
-    HOMEPAGE_TEMPLATE.as_bytes().to_vec()
-}
-
-pub(crate) fn contribution_bytes() -> Vec<u8> {
-    CONTRIBUTION_PAGE_TEMPLATE.as_bytes().to_vec()
-}
-
-pub(crate) fn homepage_bytes_from_repository(
-    submissions: &[Submission],
-    repository_root: &Path,
-) -> Result<Vec<u8>, String> {
-    read_display_config(repository_root, submissions)?;
-    Ok(HOMEPAGE_TEMPLATE.as_bytes().to_vec())
+    fs::write(output_root.join(CATALOG_DATA_FILE), data)
+        .map_err(|error| format!("Marketplace catalog data cannot be written: {error}"))
 }
 
 pub(crate) fn catalog_data_bytes_from_repository(
@@ -203,17 +169,11 @@ fn catalog_data_bytes(
 }
 
 fn latest_submissions(submissions: &[Submission]) -> Vec<&Submission> {
-    let mut latest = BTreeMap::<String, &Submission>::new();
-    for submission in submissions {
-        let package_id = submission.manifest.id.to_string();
-        let is_newer = latest
-            .get(&package_id)
-            .is_none_or(|current| submission.manifest.version > current.manifest.version);
-        if is_newer {
-            latest.insert(package_id, submission);
-        }
-    }
-    latest.into_values().collect()
+    // Validation sorts by ID and semantic version. A revoked release can still be archived.
+    submissions
+        .chunk_by(|a, b| a.manifest.id == b.manifest.id)
+        .filter_map(|versions| versions.iter().rfind(|release| !release.revoked))
+        .collect()
 }
 
 fn catalog_package(
@@ -249,7 +209,7 @@ fn catalog_package(
         })
         .collect::<Vec<_>>()
         .join(" ");
-    let search_text = format!(
+    let mut search_text = format!(
         "{} {} {} {} {} {} {} {}",
         manifest.display_name,
         manifest.description,
@@ -259,16 +219,14 @@ fn catalog_package(
         manifest.license,
         capability_search,
         language_search,
-    )
-    .to_lowercase();
+    );
+    if let Some(upstream) = &manifest.upstream {
+        search_text.push(' ');
+        search_text.push_str(&upstream.name);
+    }
     let release_key = release_key(&package_id);
     let release_tag = format!("package-{release_key}-v{}", manifest.version);
-    let external_url = display
-        .get(&package_reference)
-        .and_then(|card| card.external_url.clone());
-    let show_download_count = display
-        .get(&package_reference)
-        .is_none_or(|card| card.show_download_count);
+    let card = display.get(&package_reference);
 
     let package_target = RepositoryLayout::package_target(&manifest.id, &manifest.version)
         .expect("validated package target");
@@ -296,9 +254,9 @@ fn catalog_package(
         download_url: format!("targets/{}", package_target.raw()),
         release_tag,
         release_asset: format!("{}.zip", manifest.version),
-        show_download_count,
-        external_url,
-        search_text,
+        show_download_count: card.is_none_or(|card| card.show_download_count),
+        external_url: card.and_then(|card| card.external_url.clone()),
+        search_text: search_text.to_lowercase(),
     }
 }
 
@@ -381,8 +339,6 @@ mod tests {
     use super::PackageCardDisplay;
     use super::card_display_name;
     use super::catalog_data_bytes;
-    use super::contribution_bytes;
-    use super::homepage_bytes;
     use crate::model::PackageDigest;
     use crate::model::PackageFileStats;
     use crate::model::PackageManifest;
@@ -393,6 +349,7 @@ mod tests {
     fn submission(manifest: PackageManifest) -> Submission {
         Submission {
             root: PathBuf::new(),
+            revoked: false,
             manifest,
             snapshot: PackageSnapshot {
                 digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
@@ -460,14 +417,40 @@ mod tests {
             }))
             .unwrap()
         };
-        let submissions = [submission(manifest("1.0.0")), submission(manifest("1.1.0"))];
+        let mut submissions = [submission(manifest("1.0.0")), submission(manifest("1.1.0"))];
 
         let data = String::from_utf8(catalog_data_bytes(&submissions, &BTreeMap::new())).unwrap();
         let packages: Vec<serde_json::Value> = serde_json::from_str(&data).unwrap();
 
         assert_eq!(packages.len(), 1);
         assert_eq!(packages[0]["version"], "1.1.0");
+
+        submissions[1].revoked = true;
+        let fallback = super::latest_submissions(&submissions);
+        assert_eq!(fallback.len(), 1);
+        assert_eq!(fallback[0].manifest.version.to_string(), "1.0.0");
+        submissions[0].revoked = true;
+        assert!(super::latest_submissions(&submissions).is_empty());
     }
+
+    #[test]
+    fn catalog_search_includes_the_upstream_mcp_name() {
+        let mut manifest: PackageManifest =
+            serde_json::from_str(include_str!("../../../templates/mcp/catalog.json")).unwrap();
+        manifest.upstream = Some(
+            serde_json::from_value(serde_json::json!({
+                "registry": "officialMcp",
+                "name": "io.example/RemoteTools",
+                "version": "1.0.0",
+                "recordUrl": "https://registry.modelcontextprotocol.io/example"
+            }))
+            .unwrap(),
+        );
+        manifest.validate().unwrap();
+        let card = super::catalog_package(&submission(manifest), &BTreeMap::new());
+        assert!(card.search_text.contains("io.example/remotetools"));
+    }
+
     #[test]
     fn catalog_data_is_declarative_and_escapes_package_text() {
         let manifest: PackageManifest = serde_json::from_value(serde_json::json!({
@@ -506,7 +489,7 @@ mod tests {
 
     #[test]
     fn homepage_is_a_static_shell_for_the_catalog_app() {
-        let page = String::from_utf8(homepage_bytes(&[])).unwrap();
+        let page = super::HOMEPAGE_TEMPLATE;
 
         assert!(page.contains("<link rel=\"stylesheet\" href=\"catalog.css\">"));
         assert!(page.contains("<script src=\"catalog.js\"></script>"));
@@ -520,7 +503,7 @@ mod tests {
     }
     #[test]
     fn contribution_page_exposes_the_submission_review_path() {
-        let page = String::from_utf8(contribution_bytes()).unwrap();
+        let page = super::CONTRIBUTION_PAGE_TEMPLATE;
 
         assert!(page.contains("Schema 2"));
         assert!(page.contains("href=\"#layout\""));

@@ -698,6 +698,7 @@ fn declared_skill_icon_must_be_present_and_is_extracted_from_the_verified_zip() 
     fs::write(path, image).unwrap();
     let submission = super::Submission {
         root: root.path().to_owned(),
+        revoked: false,
         snapshot: load_package(root.path(), &manifest).unwrap(),
         manifest: manifest.clone(),
     };

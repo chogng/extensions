@@ -1,7 +1,5 @@
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::fs;
-use std::path::Path;
 
 use serde::Serialize;
 
@@ -48,7 +46,7 @@ struct AggregatedLanguage {
 
 pub(crate) fn language_index_bytes(submissions: &[Submission]) -> Result<Vec<u8>, String> {
     let mut languages = BTreeMap::<String, AggregatedLanguage>::new();
-    for submission in submissions {
+    for submission in submissions.iter().filter(|s| !s.revoked) {
         for language in &submission.manifest.languages {
             let entry =
                 languages
@@ -96,20 +94,6 @@ pub(crate) fn language_index_bytes(submissions: &[Submission]) -> Result<Vec<u8>
         .map_err(|error| format!("language index cannot be serialized: {error}"))?;
     bytes.push(b'\n');
     Ok(bytes)
-}
-
-pub(crate) fn write_language_index(
-    submissions: &[Submission],
-    targets_root: &Path,
-) -> Result<(), String> {
-    let destination = targets_root.join(LANGUAGE_INDEX_TARGET);
-    let parent = destination
-        .parent()
-        .ok_or_else(|| "language index target has no parent directory".to_owned())?;
-    fs::create_dir_all(parent)
-        .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
-    fs::write(&destination, language_index_bytes(submissions)?)
-        .map_err(|error| format!("{} cannot be written: {error}", destination.display()))
 }
 
 fn is_false(value: &bool) -> bool {

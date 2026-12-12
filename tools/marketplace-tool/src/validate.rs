@@ -14,7 +14,14 @@ use crate::revocation::validate_revocation_source;
 
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
 
-pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submission>, String> {
+/// Discovery and signed targets use the same validated revocation snapshot.
+pub(crate) struct ValidatedRepository {
+    pub(crate) submissions: Vec<Submission>,
+    pub(crate) revocations: Vec<u8>,
+    pub(crate) language_index: Vec<u8>,
+}
+
+pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRepository, String> {
     let repository_root = repository_root
         .canonicalize()
         .map_err(|error| format!("repository root is unavailable: {error}"))?;
@@ -100,6 +107,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
                 );
                 submissions.push(Submission {
                     root: version_root,
+                    revoked: false,
                     manifest,
                     snapshot,
                 });
@@ -122,13 +130,17 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<Vec<Submissi
         }
     }
     reject_orphan_catalogs(&repository_root, &submissions)?;
-    crate::language_index::language_index_bytes(&submissions)?;
-    validate_revocation_source(&repository_root, &submissions)?;
+    let revocations = validate_revocation_source(&repository_root, &mut submissions)?;
+    let language_index = crate::language_index::language_index_bytes(&submissions)?;
     println!(
         "validated product-independent templates and {} published package submission(s)",
         submissions.len()
     );
-    Ok(submissions)
+    Ok(ValidatedRepository {
+        submissions,
+        revocations,
+        language_index,
+    })
 }
 
 fn validate_template(template_root: &Path, expected_type: PackageType) -> Result<(), String> {

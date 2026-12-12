@@ -68,6 +68,47 @@ fn language_index_groups_packages_by_language() {
 }
 
 #[test]
+fn revoked_versions_do_not_contribute_language_metadata() {
+    let mut releases = [
+        submission(
+            "community/tools",
+            "1.0.0",
+            json!([{"id":"rust", "displayName":"Rust"}]),
+        ),
+        submission(
+            "community/tools",
+            "2.0.0",
+            json!([
+                {"id":"rust", "displayName":"Rust", "aliases":["revoked-alias"]},
+                {"id":"extra", "displayName":"Extra"}
+            ]),
+        ),
+    ];
+    let root = tempfile::TempDir::new().unwrap();
+    let path = root.path().join(crate::layout::REVOCATIONS_SOURCE);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let bytes = json!({"schemaVersion":1, "revoked":[{
+        "id":"community/tools", "version":"2.0.0", "digest":releases[1].snapshot.digest
+    }]})
+    .to_string();
+    std::fs::write(&path, &bytes).unwrap();
+    let validated =
+        crate::revocation::validate_revocation_source(root.path(), &mut releases).unwrap();
+    assert_eq!(validated, bytes.as_bytes());
+    let index: serde_json::Value =
+        serde_json::from_slice(&language_index_bytes(&releases).unwrap()).unwrap();
+    assert_eq!(
+        index["languages"],
+        json!([{
+            "id":"rust", "displayName":"Rust", "packages":[{"id":"community/tools", "version":"1.0.0"}]
+        }])
+    );
+
+    releases[1].snapshot.digest = PackageDigest::new(format!("sha256:{}", "b".repeat(64))).unwrap();
+    assert!(crate::revocation::validate_revocation_source(root.path(), &mut releases).is_err());
+}
+
+#[test]
 fn language_index_exposes_the_language_server_capability_reference() {
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 2,
@@ -102,6 +143,7 @@ fn language_index_exposes_the_language_server_capability_reference() {
     manifest.validate().unwrap();
     let submission = Submission {
         root: PathBuf::from("package"),
+        revoked: false,
         manifest,
         snapshot: snapshot(),
     };
@@ -134,6 +176,7 @@ fn submission(id: &str, version: &str, languages: serde_json::Value) -> Submissi
     .unwrap();
     Submission {
         root: PathBuf::from("package"),
+        revoked: false,
         manifest,
         snapshot: snapshot(),
     }

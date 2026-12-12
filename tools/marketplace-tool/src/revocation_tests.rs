@@ -90,5 +90,5 @@ fn revoked_versions_may_be_removed_from_active_source() {
     )
     .unwrap();
 
-    validate_revocation_source(root.path(), &[]).unwrap();
+    validate_revocation_source(root.path(), &mut []).unwrap();
 }

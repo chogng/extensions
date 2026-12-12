@@ -4,8 +4,7 @@ use std::path::Path;
 use std::path::PathBuf;
 
 use crate::homepage::write_homepage;
-use crate::language_index::write_language_index;
-use crate::layout::REVOCATIONS_SOURCE;
+use crate::language_index::LANGUAGE_INDEX_TARGET;
 use crate::layout::REVOCATIONS_TARGET;
 use crate::package::PackageArtifact;
 use crate::package::write_package;
@@ -23,7 +22,8 @@ pub(crate) fn build_distribution(
 ) -> Result<(), String> {
     let version = NonZeroU64::new(metadata_version)
         .ok_or_else(|| "metadata version must be greater than zero".to_owned())?;
-    let submissions = validate_repository(repository_root)?;
+    let source = validate_repository(repository_root)?;
+    let submissions = &source.submissions;
     if submissions.is_empty() {
         return Err("the distribution must contain at least one package".into());
     }
@@ -38,11 +38,11 @@ pub(crate) fn build_distribution(
         .map_err(|error| format!("distribution staging directory cannot be created: {error}"))?;
     let targets_root = staging.path().join("targets");
     let mut artifacts = Vec::<PackageArtifact>::new();
-    for submission in &submissions {
+    for submission in submissions {
         artifacts.push(write_package(submission, &targets_root)?);
     }
-    write_language_index(&submissions, &targets_root)?;
-    write_revocations(repository_root, &targets_root)?;
+    write_target(&targets_root, LANGUAGE_INDEX_TARGET, &source.language_index)?;
+    write_target(&targets_root, REVOCATIONS_TARGET, &source.revocations)?;
     runtime()?.block_on(sign_distribution(
         key_root,
         trusted_root,
@@ -50,7 +50,7 @@ pub(crate) fn build_distribution(
         version,
         &artifacts,
     ))?;
-    write_homepage(&submissions, repository_root, staging.path())?;
+    write_homepage(submissions, repository_root, staging.path())?;
 
     publish_staging(staging.keep(), output_root, parent)?;
     println!(
@@ -203,15 +203,9 @@ fn output_parent(output_root: &Path) -> Result<&Path, String> {
     }
 }
 
-fn write_revocations(repository_root: &Path, targets_root: &Path) -> Result<(), String> {
-    let source = repository_root.join(REVOCATIONS_SOURCE);
-    let bytes = fs::read(&source)
-        .map_err(|error| format!("{} cannot be read: {error}", source.display()))?;
-    crate::revocation::parse_revocations(&bytes)?;
-    let destination = targets_root.join(REVOCATIONS_TARGET);
-    let parent = destination
-        .parent()
-        .ok_or_else(|| "revocations target has no parent directory".to_owned())?;
+fn write_target(targets_root: &Path, name: &str, bytes: &[u8]) -> Result<(), String> {
+    let destination = targets_root.join(name);
+    let parent = destination.parent().expect("target has a parent");
     fs::create_dir_all(parent)
         .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
     fs::write(&destination, bytes)

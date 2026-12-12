@@ -193,6 +193,7 @@ pub(crate) struct Submission {
     pub(crate) root: PathBuf,
     pub(crate) manifest: PackageManifest,
     pub(crate) snapshot: PackageSnapshot,
+    pub(crate) revoked: bool,
 }
 
 /// Portable package-relative path used by a capability or consumer adapter.

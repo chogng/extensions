@@ -18,8 +18,9 @@ pub(crate) fn revoke_package(
 ) -> Result<(), String> {
     let id = PackageId::new(id)?;
     let version = PackageVersion::new(version)?;
-    let submissions = validate_repository(repository_root)?;
-    let submission = submissions
+    let source = validate_repository(repository_root)?;
+    let submission = source
+        .submissions
         .iter()
         .find(|submission| submission.manifest.id == id && submission.manifest.version == version)
         .ok_or_else(|| format!("package {id}@{version} is not present in Marketplace source"))?;
@@ -47,30 +48,27 @@ pub(crate) fn revoke_package(
 
 pub(crate) fn validate_revocation_source(
     repository_root: &Path,
-    submissions: &[Submission],
-) -> Result<(), String> {
-    let revoked = read_revocations(&repository_root.join(REVOCATIONS_SOURCE))?;
-    let mut available = BTreeMap::new();
+    submissions: &mut [Submission],
+) -> Result<Vec<u8>, String> {
+    let path = repository_root.join(REVOCATIONS_SOURCE);
+    let bytes =
+        fs::read(&path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
+    let revoked: BTreeMap<_, _> = parse_revocations(&bytes)?
+        .into_iter()
+        .map(|package| ((package.id, package.version), package.digest))
+        .collect();
     for submission in submissions {
-        available.insert(
-            (
-                submission.manifest.id.clone(),
-                submission.manifest.version.clone(),
-            ),
-            submission.snapshot.digest.clone(),
-        );
-    }
-    for package in revoked {
-        if let Some(digest) = available.get(&(package.id.clone(), package.version.clone()))
-            && digest != &package.digest
-        {
+        let manifest = &submission.manifest;
+        let digest = revoked.get(&(manifest.id.clone(), manifest.version.clone()));
+        if digest.is_some_and(|digest| digest != &submission.snapshot.digest) {
             return Err(format!(
                 "revoked version {}@{} cannot be reused with different bytes",
-                package.id, package.version
+                manifest.id, manifest.version
             ));
         }
+        submission.revoked = digest.is_some();
     }
-    Ok(())
+    Ok(bytes)
 }
 
 pub(crate) fn read_revocations(path: &Path) -> Result<BTreeSet<ExactPackageRef>, String> {
