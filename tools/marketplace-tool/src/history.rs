@@ -10,8 +10,6 @@ use crate::model::CapabilityKind;
 use crate::model::ExactPackageRef;
 use crate::model::PackageManifest;
 use crate::model::PackagePath;
-use crate::model::PackageSource;
-use crate::model::PackageType;
 use crate::package::McpDefinition;
 use crate::package::load_package;
 use crate::revocation::parse_revocations;
@@ -111,9 +109,9 @@ fn check_changes(
     let prior_revocations = require_append_only_revocations(repository_root, base_revision)?;
     let mut additions = Vec::new();
     for ReleasePaths { source, catalog } in releases {
-        if path_exists_at_revision(repository_root, base_revision, &source)?
-            || path_exists_at_revision(repository_root, base_revision, &catalog)?
-        {
+        let exists_in_base = path_exists_at_revision(repository_root, base_revision, &source)?
+            || path_exists_at_revision(repository_root, base_revision, &catalog)?;
+        if exists_in_base {
             if !repository_root.join(&source).exists() && !repository_root.join(&catalog).exists() {
                 require_revoked_deletion(repository_root, base_revision, &source, &catalog)?;
                 continue;
@@ -131,7 +129,6 @@ fn check_changes(
                 ));
             }
         }
-        // Historical official plugins can predate localized copy.
         let manifest = crate::validate::read_manifest(&repository_root.join(&catalog))?;
         if prior_revocations
             .iter()
@@ -141,19 +138,11 @@ fn check_changes(
                 "{catalog}: a removed, revoked version cannot be reused"
             ));
         }
-        if manifest.schema_version != 2 {
-            return Err(format!("{catalog}: new releases require schemaVersion 2"));
-        }
-        if manifest.package_type == PackageType::Plugin
-            && manifest.source == PackageSource::Official
-            && !manifest
-                .overview
-                .as_ref()
-                .is_some_and(|copy| copy.contains_key("zh-CN"))
-        {
-            return Err(format!(
-                "{catalog}: new official plugins require description and overview in en and zh-CN"
-            ));
+        // A mode-only repair preserves the original manifest, including legacy fields.
+        if !exists_in_base {
+            manifest
+                .validate_new_release()
+                .map_err(|error| format!("{catalog}: {error}"))?;
         }
         additions.push(ReleasePaths { source, catalog });
     }

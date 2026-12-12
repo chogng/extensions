@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "marketplace/plugin-starter",
+  "version": "1.1.2",
+  "displayName": "Plugin Starter",
+  "description": {
+    "en": "Create or update a Marketplace plugin with a connector or MCP server.",
+    "zh-CN": "创建或更新包含连接器或 MCP 服务的 Marketplace 插件。"
+  },
+  "overview": {
+    "en": "Start with the bundled template or an existing release. Prepare a new version, write the catalog entry in one or more languages, and check the package before submission.",
+    "zh-CN": "从内置模板或已有版本开始，准备新版本的插件文件，在一份清单中填写单语或多语言介绍，并在投稿前检查软件包。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "plugin-starter",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg"
+}

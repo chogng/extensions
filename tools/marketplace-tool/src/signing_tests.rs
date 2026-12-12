@@ -60,6 +60,7 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
     assert_eq!(catalog["manifest"], serde_json::json!(manifest));
     assert!(!fields.contains_key("marketplaceListing"));
     assert_eq!(catalog["manifest"]["displayName"], "Review");
+    assert_eq!(catalog["manifest"]["license"], "MIT");
     assert_eq!(
         catalog["manifest"]["uiTargets"],
         serde_json::json!(["ide", "agents"])
@@ -87,7 +88,13 @@ fn localized_manifest_generates_a_v1_summary_and_the_signed_translations() {
         catalog["manifest"]["description"],
         listing["description"]["en"]
     );
-    for field in ["overview", "homepage", "showDownloadCount"] {
+    for field in ["overview", "homepage", "showDownloadCount", "license"] {
         assert!(catalog["manifest"].get(field).is_none());
     }
+    manifest.legacy_license = Some("LicenseRef-Ash".into());
+    let legacy = package_metadata(&manifest, &snapshot);
+    assert_eq!(
+        legacy["marketplaceCatalog"]["manifest"]["license"],
+        "LicenseRef-Ash"
+    );
 }

@@ -30,7 +30,7 @@ class CatalogImportsTest(unittest.TestCase):
         }
         self.spec = {
             "plugin": "demo", "skill": "review", "packageName": "example-demo-review",
-            "version": "1.0.0", "license": "MIT", "licensePath": "plugins/demo/LICENSE",
+            "version": "1.0.0", "licensePath": "plugins/demo/LICENSE",
         }
         upstream = self.root / "upstream"
         skill = upstream / "plugins/demo/skills/review"
@@ -56,6 +56,7 @@ class CatalogImportsTest(unittest.TestCase):
         staging = self.root / "staging"
         manifest = json.loads((staging / catalog).read_text())
         self.assertEqual(manifest["source"], "thirdParty")
+        self.assertNotIn("license", manifest)
         self.assertEqual(manifest["id"], "example/example-demo-review")
         self.assertEqual(manifest["capabilities"], [{"kind": "skill", "id": "review", "path": "skill"}])
         self.assertEqual((staging / payload / "skill/assets/reference.txt").read_bytes(), b"Supporting content\n")
@@ -90,6 +91,30 @@ class CatalogImportsTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different bytes"):
             importer.install_imports(repository, self.root / "staging", [package])
         self.assertEqual(original.read_text(), "Existing published content\n")
+
+    def test_rerun_preserves_legacy_catalog_and_still_checks_license_file(self):
+        payload, catalog = self.prepare()
+        repository = self.root / "registry"
+
+        def install():
+            return importer.install_imports(repository, self.root / "staging", [(payload, catalog)])
+
+        self.assertEqual(install(), 1)
+        published = repository / catalog
+        legacy = json.loads(published.read_bytes())
+        legacy["license"] = "MIT"
+        original = importer.json_bytes(legacy)
+        published.write_bytes(original)
+        self.assertEqual(install(), 0)
+        self.assertEqual(published.read_bytes(), original)
+
+        published.write_bytes(importer.json_bytes({**legacy, "displayName": "Changed"}))
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            install()
+        published.write_bytes(original)
+        (self.root / "staging" / payload / "LICENSE").write_text("Different terms")
+        with self.assertRaisesRegex(ValueError, "different bytes"):
+            install()
 
     def test_no_overwrite_conflict_is_detected_before_any_package_is_written(self):
         package = self.prepare()

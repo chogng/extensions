@@ -14,7 +14,6 @@
           "skill": "frontend-design",
           "packageName": "claude-frontend-design",
           "version": "1.0.0",
-          "license": "Apache-2.0",
           "licensePath": "plugins/frontend-design/skills/frontend-design/LICENSE.txt"
         }
       ]
@@ -31,7 +30,6 @@
           "skill": "verification-before-completion",
           "packageName": "codex-superpowers-verification",
           "version": "1.0.0",
-          "license": "MIT",
           "licensePath": "plugins/superpowers/LICENSE"
         }
       ]
@@ -48,7 +46,6 @@
           "skill": "workers-best-practices",
           "packageName": "xai-cloudflare-workers",
           "version": "1.0.0",
-          "license": "Apache-2.0",
           "licensePath": "LICENSE"
         }
       ]

@@ -266,7 +266,7 @@ fn prepare_import(
         overview: None,
         homepage: None,
         show_download_count: None,
-        license: "MIT".into(),
+        legacy_license: None,
         icon: None,
         ui_targets: None,
         upstream: Some(UpstreamReference {

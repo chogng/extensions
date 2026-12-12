@@ -1,7 +1,6 @@
 ---
 name: example-workflow
 description: Demonstrates a workflow backed by the Example Service Connector.
-license: MIT
 ---
 
 # Example workflow

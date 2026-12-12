@@ -662,37 +662,6 @@
       white-space: pre-line;
     }
 
-    .modal-facts {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin: 24px 0 0;
-    }
-
-    .modal-fact {
-      padding: 13px 15px;
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      background: var(--filter-surface);
-    }
-
-    .modal-fact dt {
-      margin-bottom: 5px;
-      color: var(--subtle);
-      font-size: 10px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-    }
-
-    .modal-fact dd {
-      margin: 0;
-      color: var(--secondary);
-      font-size: 13px;
-      line-height: 1.45;
-      overflow-wrap: anywhere;
-    }
-
     .modal-capabilities {
       margin-top: 24px;
       padding-top: 20px;
@@ -914,7 +883,6 @@
       .footer-stack { align-items: stretch; }
       .footer-preferences { justify-content: flex-start; }
       .package-modal-panel { padding: 26px 20px 22px; }
-      .modal-facts { grid-template-columns: 1fr; }
     }
 
     @media (prefers-reduced-motion: reduce) {

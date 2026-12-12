@@ -118,7 +118,6 @@ fn language_index_exposes_the_language_server_capability_reference() {
         "version": "3.0.0",
         "displayName": "Rust Tools",
         "description": "Rust language support.",
-        "license": "MIT",
         "languages": [{
             "id": "rust",
             "displayName": "Rust",

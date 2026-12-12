@@ -15,7 +15,9 @@ cargo run --locked -p marketplace-tool -- validate .
 The importer handles Claude's string paths, Codex's `source: local`, xAI's
 `type: local`, and exact pinned `url` or `git-subdir` sources. It checks catalog
 membership and availability before importing. It copies the selected `skills/`
-directory, its supporting files, and an explicitly selected upstream license.
+directory and its supporting files. It copies the file selected by `licensePath` to
+the package root as `LICENSE`. Repeating an import preserves the original catalog
+if the legacy `license` field is the only difference and all payload files still match.
 The existing Rust validator checks every generated package before it enters this
 repository. No upstream setup command, Git hook, plugin command, or script is run.
 

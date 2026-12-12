@@ -6,7 +6,6 @@
   "version": "0.1.0",
   "displayName": "Example Editor",
   "description": "An editor extension distributed as an opaque standard extension directory.",
-  "license": "MIT",
   "capabilities": [
     {
       "kind": "asset",

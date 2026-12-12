@@ -14,7 +14,6 @@
     "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
   },
   "homepage": "https://example.com",
-  "license": "MIT",
   "capabilities": [
     {
       "kind": "connector",

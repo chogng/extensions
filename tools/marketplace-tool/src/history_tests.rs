@@ -66,6 +66,41 @@ fn malformed_release_paths_are_rejected() {
 }
 
 #[test]
+fn only_published_releases_can_keep_a_catalog_license() {
+    let root = test_repo();
+    let repo = root.path();
+    let add_legacy = |name| {
+        let release = add_skill(repo, name);
+        let path = repo.join(&release.catalog);
+        let mut manifest: serde_json::Value =
+            serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        manifest["license"] = serde_json::json!("MIT");
+        fs::write(path, manifest.to_string()).unwrap();
+        release
+    };
+    let old = add_legacy("published");
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "published with a catalog license"]);
+    validate_selected(repo, &[old]).unwrap();
+    add_skill(repo, "current");
+    validate_changed(repo, "HEAD").unwrap();
+
+    let draft = add_legacy("draft");
+    let error = validate_changed(repo, "HEAD").unwrap_err();
+    assert!(
+        error.contains(&draft.catalog) && error.contains("omit license"),
+        "{error}"
+    );
+    git(repo, &["add", "."]);
+    git(
+        repo,
+        &["commit", "-m", "new release with a catalog license"],
+    );
+    let error = check_release_history(repo, "HEAD^", TrustedRootChange::Reject).unwrap_err();
+    assert!(error.contains("omit license"), "{error}");
+}
+
+#[test]
 fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     let root = test_repo();
     let repo = root.path();
@@ -365,7 +400,6 @@ fn add_skill(repo: &Path, name: &str) -> ReleasePaths {
         "version": "1.0.0",
         "displayName": "Review",
         "description": "Reviews changes.",
-        "license": "MIT",
         "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
     }))
     .unwrap();
@@ -464,6 +498,7 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     let untracked = add_skill(repo, "untracked");
     fs::remove_file(repo.join(&untracked.source).join("LICENSE")).unwrap();
     let error = check().unwrap_err();
+    assert!(error.contains("LICENSE"), "{error}");
     for release in [committed, staged, untracked] {
         assert!(error.contains(&release.source), "{error}");
         fs::write(repo.join(release.source).join("LICENSE"), "MIT").unwrap();
@@ -473,7 +508,10 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     let manifest = fs::read_to_string(&path).unwrap();
     fs::write(
         &path,
-        manifest.replace("\"schemaVersion\": 2", "\"schemaVersion\": 1"),
+        manifest.replace(
+            "\"schemaVersion\": 2",
+            r#""schemaVersion": 1, "license": "MIT""#,
+        ),
     )
     .unwrap();
     assert!(check().unwrap_err().contains("schemaVersion 2"));

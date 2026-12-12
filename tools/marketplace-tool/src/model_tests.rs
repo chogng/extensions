@@ -3,6 +3,22 @@ use serde_json::json;
 use super::PackageManifest;
 
 #[test]
+fn legacy_license_is_preserved_only_as_a_valid_string() {
+    let mut value: serde_json::Value =
+        serde_json::from_str(include_str!("../../../templates/skill/catalog.json")).unwrap();
+    for invalid in [json!(null), json!(42), json!(" "), json!("a".repeat(4097))] {
+        value["license"] = invalid;
+        if let Ok(manifest) = serde_json::from_value::<PackageManifest>(value.clone()) {
+            assert!(manifest.validate().is_err());
+        }
+    }
+    value["license"] = json!("Apache-2.0");
+    let manifest: PackageManifest = serde_json::from_value(value.clone()).unwrap();
+    manifest.validate().unwrap();
+    assert_eq!(serde_json::to_value(manifest).unwrap(), value);
+}
+
+#[test]
 fn localized_copy_and_display_options_round_trip_and_are_validated_together() {
     let mut value = json!({
         "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
@@ -10,7 +26,7 @@ fn localized_copy_and_display_options_round_trip_and_are_validated_together() {
         "description": {"en": "Review changes.", "zh-CN": "审查改动。"},
         "overview": {"en": "Ask about a diff.", "zh-CN": "询问改动详情。"},
         "homepage": "https://example.com/review", "showDownloadCount": false,
-        "license": "MIT", "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
+        "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
     });
     let manifest: PackageManifest = serde_json::from_value(value.clone()).unwrap();
     manifest.validate().unwrap();
@@ -49,7 +65,7 @@ fn schema_two_editor_family_requires_one_editor_asset_and_explicit_executable_ru
     let value = json!({
         "schemaVersion": 2, "packageType": "editor", "source": "thirdParty",
         "id": "example/editor", "version": "1.0.0", "displayName": "Example Editor",
-        "description": "An editor extension.", "license": "MIT",
+        "description": "An editor extension.",
         "capabilities": [
             { "kind": "asset", "id": "editor-resources", "path": "editor" },
             { "kind": "executable", "id": "native-runtime", "path": "bin/editor", "runtime": "direct" }
@@ -106,7 +122,7 @@ fn ui_targets_validate_author_declarations_without_inferring_from_package_type()
     let base = json!({
         "schemaVersion": 2, "packageType": "skill", "source": "official",
         "id": "example/review", "version": "1.0.0", "displayName": "Review",
-        "description": "Review changes.", "license": "MIT",
+        "description": "Review changes.",
         "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
     });
     for targets in [
@@ -178,7 +194,6 @@ fn schema_two_rejects_consumer_metadata() {
         "version": "2.0.0",
         "displayName": "Review",
         "description": "A generic review integration.",
-        "license": "MIT",
         "capabilities": [{
             "kind": "mcp",
             "id": "review",
@@ -238,7 +253,6 @@ fn schema_two_language_server_is_an_explicit_runtime_bound_capability() {
         "version": "2.0.0",
         "displayName": "Rust Tools",
         "description": "Language support for Rust.",
-        "license": "MIT",
         "languages": [{
             "id": "rust",
             "displayName": "Rust",
@@ -279,7 +293,6 @@ fn schema_two_rejects_legacy_lsp_flags() {
         "version": "2.0.0",
         "displayName": "Rust Tools",
         "description": "Language support for Rust.",
-        "license": "MIT",
         "languages": [{
             "id": "rust",
             "displayName": "Rust",
@@ -308,7 +321,6 @@ fn schema_two_rejects_an_unknown_language_server_capability() {
         "version": "2.0.0",
         "displayName": "Rust Tools",
         "description": "Language support for Rust.",
-        "license": "MIT",
         "languages": [{
             "id": "rust",
             "displayName": "Rust",
@@ -336,7 +348,6 @@ fn schema_two_executables_require_a_runtime() {
         "version": "2.0.0",
         "displayName": "Rust Tools",
         "description": "Language support for Rust.",
-        "license": "MIT",
         "languages": [{
             "id": "rust",
             "displayName": "Rust",

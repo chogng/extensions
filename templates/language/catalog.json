@@ -6,7 +6,6 @@
   "version": "0.1.0",
   "displayName": "Example Language",
   "description": "A minimal static language, grammar, and snippet package.",
-  "license": "MIT",
   "languages": [
     {
       "id": "example",

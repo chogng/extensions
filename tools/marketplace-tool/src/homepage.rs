@@ -46,7 +46,6 @@ struct CatalogPackage<'a> {
     description: &'a Description,
     #[serde(skip_serializing_if = "Option::is_none")]
     overview: Option<&'a BTreeMap<String, String>>,
-    license: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     ui_targets: Option<Vec<UiTarget>>,
     capability_count: usize,
@@ -117,13 +116,12 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
         .collect::<Vec<_>>()
         .join(" ");
     let mut search_text = format!(
-        "{} {} {} {} {} {} {} {}",
+        "{} {} {} {} {} {} {}",
         manifest.display_name,
         description,
         package_id,
         package_type,
         source,
-        manifest.license,
         capability_search,
         language_search,
     );
@@ -143,7 +141,6 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
         display_name: display_name.clone(),
         description: &manifest.description,
         overview: manifest.overview.as_ref(),
-        license: manifest.license.clone(),
         ui_targets: manifest.ui_targets.clone(),
         capability_count: manifest.capabilities.len(),
         capability_summary,
@@ -312,7 +309,7 @@ mod tests {
                 "version": version,
                 "displayName": "GitHub",
                 "description": "GitHub integration.",
-                "license": "MIT",
+                "license": "LicenseRef-Legacy",
                 "capabilities": [{ "kind": "connector", "id": "github", "path": "connector.json" }]
             }))
             .unwrap()
@@ -322,6 +319,13 @@ mod tests {
         let packages: Vec<serde_json::Value> =
             serde_json::from_slice(&catalog_data_bytes(&submissions)).unwrap();
         assert_eq!(packages[0]["description"], "GitHub integration.");
+        assert!(packages[0].get("license").is_none());
+        assert!(
+            !packages[0]["searchText"]
+                .as_str()
+                .unwrap()
+                .contains("licenseref-legacy")
+        );
         assert_eq!(packages[0]["showDownloadCount"], true);
         assert!(packages[0]["externalUrl"].is_null());
         assert!(packages[0].get("overview").is_none());
@@ -404,7 +408,6 @@ mod tests {
             "version": "1.2.3",
             "displayName": "Review <script>",
             "description": "Checks changes & tests.",
-            "license": "MIT",
             "capabilities": [{ "kind": "skill", "id": "review", "path": "skill" }]
         }))
         .unwrap();

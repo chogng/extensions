@@ -153,7 +153,6 @@ def prepare_import(staging, publisher, source, spec, entry, git_sources):
         "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
         "id": f"{publisher}/{name}", "version": version, "displayName": display,
         "description": f"{source['displayName']} / {plugin}: {skill}. Imported from an exact upstream commit; includes only this skill and its supporting files.",
-        "license": spec["license"],
         "capabilities": [{"kind": "skill", "id": skill, "path": "skill"}],
     }
     catalog = staging / "catalog" / family / f"{version}.json"
@@ -173,6 +172,22 @@ def same_tree(left, right):
     )
 
 
+def same_catalog(generated, published):
+    expected = generated.read_bytes()
+    existing = published.read_bytes()
+    if existing == expected:
+        return True
+    # Replaying an old import must preserve its original catalog bytes. Only the
+    # retired top-level field may differ, and same_tree still compares LICENSE.
+    try:
+        legacy = json.loads(existing)
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return False
+    if not isinstance(legacy, dict) or json_bytes(legacy) != existing:
+        return False
+    return isinstance(legacy.pop("license", None), str) and json_bytes(legacy) == expected
+
+
 def install_imports(repository, staging, packages):
     revocations = json.loads((repository / "revocations/revocations.json").read_text(encoding="utf-8"))
     revoked = {(entry["id"], entry["version"]) for entry in revocations["revoked"]}
@@ -186,7 +201,11 @@ def install_imports(repository, staging, packages):
         destination = repository / payload
         destination_catalog = repository / catalog
         if destination.exists() or destination_catalog.exists():
-            if destination.is_dir() and destination_catalog.is_file() and same_tree(staging / payload, destination) and (staging / catalog).read_bytes() == destination_catalog.read_bytes():
+            if (
+                destination.is_dir() and destination_catalog.is_file()
+                and same_tree(staging / payload, destination)
+                and same_catalog(staging / catalog, destination_catalog)
+            ):
                 continue
             raise ValueError(f"{catalog} already exists with different bytes; choose a new package version")
         pending.append((payload, catalog))

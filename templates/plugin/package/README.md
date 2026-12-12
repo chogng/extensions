@@ -4,6 +4,7 @@ Copy the sibling `catalog.json` to `catalog/plugins/<name>/<version>.json` and t
 `package/` to `src/plugins/<name>/<version>/`. Replace the example connector with a real
 connector or MCP server. Keep bundled Skills only when the integration uses them.
 Remove unused files and matching capability declarations. Omit consumer adapters.
+Replace the sample `LICENSE` file with the license text for your plugin.
 
 Keep the Marketplace copy and display settings in the version manifest. New official plugin
 versions need both `en` and `zh-CN` in `description` and `overview`. Use matching language

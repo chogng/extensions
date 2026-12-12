@@ -6,7 +6,6 @@
   "version": "0.1.0",
   "displayName": "Example MCP",
   "description": "A minimal remote MCP integration.",
-  "license": "MIT",
   "capabilities": [
     {
       "kind": "mcp",

@@ -1,7 +1,6 @@
 ---
 name: example-workflow
 description: Demonstrates a small repeatable workflow for Marketplace package authors.
-license: MIT
 ---
 
 # Example workflow

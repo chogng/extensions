@@ -64,9 +64,10 @@ fn editor_assets_are_archived_unchanged_without_interpreting_host_owned_fields()
     .unwrap();
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 2, "packageType": "editor", "source": "thirdParty", "id": "example/editor",
-        "version": "1.0.0", "displayName": "Example Editor", "description": "An editor extension.", "license": "MIT",
+        "version": "1.0.0", "displayName": "Example Editor", "description": "An editor extension.",
         "capabilities": [{ "kind": "asset", "id": "editor-resources", "path": "editor" }]
-    })).unwrap();
+    }))
+    .unwrap();
     manifest.validate().unwrap();
     let package = load_package(root.path(), &manifest).unwrap();
     assert!(package.consumer_metadata.is_empty());
@@ -144,7 +145,6 @@ fn skill_contents_are_owned_by_the_consumer() {
         "version": "1.0.0",
         "displayName": "Review",
         "description": "Reviews changes.",
-        "license": "MIT",
         "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
     }))
     .unwrap();
@@ -308,7 +308,6 @@ fn localization_catalog_requires_declared_metadata() {
         "version": "1.0.0",
         "displayName": "Example Localization",
         "description": "A static locale catalog.",
-        "license": "MIT",
         "localizations": [{
             "locale": "fr",
             "languageName": "French",
@@ -441,7 +440,6 @@ fn schema_two_language_assets_must_match_catalog_discovery_metadata() {
         "version": "2.0.0",
         "displayName": "Example Language",
         "description": "Example language support.",
-        "license": "MIT",
         "languages": [{
             "id": "example",
             "displayName": "Example",
@@ -515,7 +513,6 @@ fn schema_two_language_assets_require_referenced_editor_files() {
             "version": "2.0.0",
             "displayName": "Example Language",
             "description": "Example language support.",
-            "license": "MIT",
             "languages": [{
                 "id": "example",
                 "displayName": "Example",
@@ -571,7 +568,6 @@ fn schema_two_language_assets_reject_undeclared_contribution_language_ids() {
         "version": "2.0.0",
         "displayName": "Example Language",
         "description": "Example language support.",
-        "license": "MIT",
         "languages": [{
             "id": "example",
             "displayName": "Example",
@@ -671,7 +667,6 @@ fn archive_verification_rejects_bytes_from_a_different_package() {
         "version": "1.0.0",
         "displayName": "Review",
         "description": "Reviews changes.",
-        "license": "MIT",
         "capabilities": [{"kind": "skill", "id": "review", "path": "skill"}]
     }))
     .unwrap();
@@ -698,7 +693,7 @@ fn declared_skill_icon_must_be_present_and_is_extracted_from_the_verified_zip() 
     let mut manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
         "id": "example/sample", "version": "1.0.0", "displayName": "Sample",
-        "license": "MIT", "description": "Sample skill", "icon": "skill/assets/logo.svg",
+        "description": "Sample skill", "icon": "skill/assets/logo.svg",
         "capabilities": [{"kind":"skill","id":"sample","path":"skill"}]
     }))
     .unwrap();

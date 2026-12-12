@@ -73,7 +73,8 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main
 
 Run this after committing on the PR branch. Replace `origin/main` with the actual base revision. The gate selects
 changed paths using `<base-revision>...HEAD`, so a new uncommitted release is outside the comparison.
-For new official plugins it checks that the localized summary and overview include `en` and
+For new releases it requires schema 2 and rejects the legacy `license` field. For new
+official plugins it checks that the localized summary and overview include `en` and
 `zh-CN`. Run `validate .` as well to check all source files, including uncommitted work.
 
 The gate rejects replacement of any payload version root or catalog version manifest already present in the base,

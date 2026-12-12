@@ -55,6 +55,8 @@ fn prepares_remote_registry_package_with_fixed_provenance() {
         fs::read_to_string(repository.path().join("catalog/mcp/docs-mcp/1.2.3.json")).unwrap();
     assert!(catalog.contains("\"registry\": \"officialMcp\""));
     assert!(catalog.contains("ac.example/docs-mcp"));
+    assert!(!catalog.contains("\"license\""));
+    assert!(prepared.package_root.join("LICENSE").is_file());
     let definition = fs::read_to_string(
         repository
             .path()

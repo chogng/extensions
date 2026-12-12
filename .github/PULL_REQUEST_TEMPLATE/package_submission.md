@@ -26,7 +26,7 @@
 - [ ] I preserved published versions and used a fresh version that has never been revoked.
 - [ ] The package contains no token, cookie, private key, credential, or user data.
 - [ ] Every capability path is package-relative and every permission is necessary.
-- [ ] README, license, compatibility, inputs, side effects, and limitations are documented.
+- [ ] The package root contains `LICENSE` and a `README.md` covering compatibility, inputs, side effects, and limitations.
 - [ ] `cargo fmt --all -- --check` passes.
 - [ ] `cargo test --locked --workspace` passes.
 - [ ] `cargo clippy --locked --workspace --all-targets -- -D warnings` passes.

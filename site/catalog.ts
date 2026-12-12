@@ -9,7 +9,6 @@ interface CatalogPackage {
   displayName: string;
   description: string | Record<string, string>;
   overview?: Record<string, string>;
-  license: string;
   uiTargets?: ('ide' | 'agents')[];
   capabilityCount: number;
   capabilitySummary: string;
@@ -100,7 +99,6 @@ const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => 
     <div class="package-facts">
       <span data-capability-count="${packageData.capabilityCount}">${packageData.capabilityCount} ${capabilityLabel}</span>
       ${languageSummary}
-      <span class="package-license">${escapeHtml(packageData.license)}</span>
       <span class="download-count" data-download-count${hidden}>— downloads</span>
     </div>
   </div>
@@ -186,7 +184,6 @@ const bootstrap = async (): Promise<void> => {
   const packageModalDescription = document.querySelector('#package-modal-description');
   const packageModalOverview = document.querySelector('#package-modal-overview');
   const packageModalHomepage = document.querySelector('#package-modal-homepage');
-  const packageModalLicense = document.querySelector('#package-modal-license');
   const packageModalCapabilities = document.querySelector('#package-modal-capabilities');
   const packageModalDownload = document.querySelector('#package-modal-download');
   const resetWorkflow = 'https://github.com/chogng/extensions/actions/workflows/publish.yml';
@@ -247,7 +244,6 @@ const bootstrap = async (): Promise<void> => {
       openPackage: 'View package details',
       packageDetails: 'Package details',
       homepage: 'Project homepage ↗',
-      licenseLabel: 'License',
       capabilitiesLabel: 'Capabilities',
       closeModalAria: 'Close details'
     },
@@ -306,7 +302,6 @@ const bootstrap = async (): Promise<void> => {
       resetCount: '重置计数 ↗',
       openPackage: '查看软件包详情',
       packageDetails: '软件包详情',
-      licenseLabel: '许可证',
       homepage: '项目主页 ↗',
       capabilitiesLabel: '能力',
       closeModalAria: '关闭详情'
@@ -354,7 +349,6 @@ const bootstrap = async (): Promise<void> => {
     const version = card.dataset.packageVersion || '';
     const { description, overview, externalUrl } = packageByReference.get(card.dataset.packageReference);
     const locale = language === 'zh' ? 'zh-CN' : 'en';
-    const license = card.querySelector('.package-license');
     const capabilities = card.dataset.packageCapabilities;
     const download = card.querySelector('[data-download-link]');
 
@@ -372,7 +366,6 @@ const bootstrap = async (): Promise<void> => {
     packageModalHomepage.hidden = !externalUrl;
     if (externalUrl) packageModalHomepage.href = externalUrl;
     else packageModalHomepage.removeAttribute('href');
-    packageModalLicense.textContent = license ? license.textContent : '—';
     packageModalCapabilities.textContent = capabilities || '—';
     packageModalDownload.href = download.href;
   };

@@ -229,6 +229,9 @@ fn validate_release(
 
 fn validate_template(template_root: &Path, expected_type: PackageType) -> Result<(), String> {
     let manifest = read_manifest(&template_root.join("catalog.json"))?;
+    manifest
+        .validate_new_release()
+        .map_err(|error| format!("{}: {error}", template_root.display()))?;
     if manifest.package_type != expected_type {
         return Err(format!(
             "{} must declare packageType '{}'",

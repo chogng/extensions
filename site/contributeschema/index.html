@@ -545,7 +545,6 @@
   "displayName": "Example Workflow",
   "description": "A minimal independently installable Skill package.",
   "uiTargets": ["ide", "agents"],
-  "license": "MIT",
   "capabilities": [
     { "kind": "skill", "id": "example-workflow", "path": "skill" }
   ]
@@ -564,6 +563,7 @@
         <div class="info-card">
           <h3>对应关系</h3>
           <p>将 <code>package/</code> 里的内容复制到版本目录，将同级的 <code>catalog.json</code> 复制到清单路径并以版本号命名。</p>
+          <p>在包根目录保留 <code>README.md</code> 和 <code>LICENSE</code>，将示例许可文本替换为适用于该包的许可条款。</p>
           <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
         </div>
         <div class="code-panel">

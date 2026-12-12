@@ -53,6 +53,13 @@ unclassified legacy package. Clients must preserve that absence rather than infe
 New declarations are published under a new immutable package version; old targets and manifests
 remain available with their original bytes.
 
+## Package licenses
+
+Every package ZIP includes `LICENSE` at its root. New releases omit
+`marketplaceCatalog.manifest.license`. Previously published releases retain the field in
+signed metadata. Clients must accept both forms and consult the verified package's
+`LICENSE` for the license text.
+
 ## Package descriptions
 
 `marketplaceCatalog.manifest.description` remains an English string in the signed v1 target.

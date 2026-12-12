@@ -18,6 +18,10 @@ Copy the contents of `package/` to `src/<family>/<name>/<version>/` and `catalog
 [allowed namespace](../policy/allowed-publishers.txt). The manifest ID is `<publisher>/<name>`.
 Keep both the publisher and the `source` value out of the directory hierarchy.
 
+Include `README.md` and `LICENSE` at the package root. Replace the template license with the
+terms for your package. Omit `license` from new catalogs, including when copying an older
+manifest. Leave the original published version intact.
+
 ## Package icons
 
 Any schema 2 catalog may declare `"icon": "assets/icon.svg"` relative to the payload root.
@@ -52,7 +56,7 @@ signed declaration. See the [audited package classifications](ui-targets-audit.m
 
 Plugin catalogs use `"packageType": "plugin"`. A Plugin must declare a `connector` or `mcp`
 capability and may bundle Skills. For guided scaffolding use
-[Plugin Starter](../src/skills/plugin-starter/1.1.1/skill/SKILL.md). The bundled template
+[Plugin Starter](../src/skills/plugin-starter/1.1.2/skill/SKILL.md). The bundled template
 is a snapshot of `templates/plugin/`. When updating the starter, copy the current template
 into `skill/assets/plugin-template/` in the new Skill version and keep published snapshots intact.
 
@@ -184,8 +188,8 @@ product-specific install or activation logic.
 ## Catalog fields
 
 Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`, `displayName`,
-`description`, `license`, and at least one capability. Only Language packages declare `languages[]`;
-only Localization packages declare `localizations[]`.
+`description`, and at least one capability. Only Language packages declare `languages[]`.
+Only Localization packages declare `localizations[]`.
 New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
 Managers normalize the signed capability declarations instead of depending on package-native adapters.
 

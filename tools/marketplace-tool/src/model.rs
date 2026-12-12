@@ -243,7 +243,14 @@ pub(crate) struct PackageManifest {
     pub(crate) homepage: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) show_download_count: Option<bool>,
-    pub(crate) license: String,
+    /// Preserve the signed field on published versions. New packages carry LICENSE in the ZIP.
+    #[serde(
+        rename = "license",
+        default,
+        deserialize_with = "deserialize_legacy_license",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub(crate) legacy_license: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) icon: Option<PackagePath>,
     /// Omission must preserve legacy serialized bytes and package identity.
@@ -261,9 +268,40 @@ pub(crate) struct PackageManifest {
     pub(crate) consumers: BTreeMap<String, ConsumerDeclaration>,
 }
 
+// A missing field is valid, but an explicit null was never a valid license string.
+fn deserialize_legacy_license<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    String::deserialize(deserializer).map(Some)
+}
+
 impl PackageManifest {
     pub(crate) fn identity(&self) -> (&PackageId, &PackageVersion) {
         (&self.id, &self.version)
+    }
+
+    /// Additional rules for templates and releases absent from the base revision.
+    pub(crate) fn validate_new_release(&self) -> Result<(), String> {
+        if self.schema_version != 2 {
+            return Err("new releases require schemaVersion 2".into());
+        }
+        if self.legacy_license.is_some() {
+            return Err(
+                "omit license from new manifests and include LICENSE in the package root".into(),
+            );
+        }
+        if self.package_type == PackageType::Plugin
+            && self.source == PackageSource::Official
+            && !self
+                .overview
+                .as_ref()
+                .is_some_and(|copy| copy.contains_key("zh-CN"))
+        {
+            return Err(
+                "new official plugins require description and overview in en and zh-CN".into(),
+            );
+        }
+        Ok(())
     }
 
     fn validate_presentation(&self) -> Result<(), String> {
@@ -385,13 +423,15 @@ impl PackageManifest {
             _ => {}
         }
         self.validate_presentation()?;
-        for (label, value) in [
-            ("displayName", self.display_name.as_str()),
-            ("license", self.license.as_str()),
-        ] {
-            if value.trim().is_empty() || value.len() > 4096 {
-                return Err(format!("catalog manifest {label} is empty or too large"));
+        if self.display_name.trim().is_empty() || self.display_name.len() > 4096 {
+            return Err("catalog manifest displayName is empty or too large".into());
+        }
+        if let Some(license) = &self.legacy_license {
+            if license.trim().is_empty() || license.len() > 4096 {
+                return Err("catalog manifest license is empty or too large".into());
             }
+        } else if self.schema_version == 1 {
+            return Err("catalog schemaVersion 1 requires license".into());
         }
         if self.capabilities.is_empty() {
             return Err("catalog manifest must declare at least one capability".into());

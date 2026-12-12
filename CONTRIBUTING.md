@@ -12,12 +12,14 @@
 | `catalog.json` | `catalog/<family>/<name>/<version>.json` | `catalog/skills/example-workflow/0.1.0.json` |
 
 将 `id` 中的 `example` 替换为[已获准的 publisher](policy/allowed-publishers.txt)。
+在包根目录提供 `README.md` 和 `LICENSE`，将模板中的许可文本替换为适用于该包的条款。
 更新时为包目录和清单选用同一个新 SemVer，并同步填写 `version`。保留已发布版本，不得复用已撤销的版本号。
+从旧版清单复制时，删除新清单中的 `license` 字段。
 
 ## 2. 填写 catalog
 
 每个版本使用一份 Schema 2 清单。填写 `packageType`、`id`（`<publisher>/<name>`）、`version`、
-`displayName`、`description`、`license` 和 `capabilities`。用 `source` 标记来源（`official` 或
+`displayName`、`description` 和 `capabilities`。用 `source` 标记来源（`official` 或
 `thirdParty`）。publisher 和来源都不增加目录层级。
 
 按实际适用窗口填写 `uiTargets`（`ide`、`agents` 或二者）。每项能力使用小写连字符 ID 和包内相对路径。
