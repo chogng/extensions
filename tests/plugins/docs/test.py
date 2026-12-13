@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/docs/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/docs" / VERSION
-EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION == "0.10.0" else []
+EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION in {"0.10.0", "0.10.1"} else []
 if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}:
     FILE_SERVER = "docs"
     READ, CREATE, EDIT_COPY = "docs_read", "docs_create", "docs_edit_copy"
@@ -24,7 +24,7 @@ else:
     READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
-LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0"} else "word"
+LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0", "0.10.1"} else "word"
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
@@ -165,7 +165,7 @@ class DocsPluginTests(unittest.TestCase):
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0"} else "docs"
+        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0", "0.10.1"} else "docs"
         self.assertEqual(skill["id"], name)
         skill_dir = PACKAGE / skill["path"]
         self.assertEqual(skill_dir.name, name)
@@ -241,7 +241,7 @@ class DocsPluginTests(unittest.TestCase):
         self.assertIn("error", replies[4])
 
     def test_supported_windows(self):
-        self.assertEqual(CATALOG["uiTargets"], ["ide", "agents"])
+        self.assertEqual(CATALOG["uiTargets"], ["agents"] if VERSION == "0.10.1" else ["ide", "agents"])
 
     @unittest.skipUnless(VERSION == "0.6.0" or FILE_SERVER == "word-files", "Managed runtime release")
     def test_managed_runtime_locks(self):

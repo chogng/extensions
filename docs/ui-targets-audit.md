@@ -1,5 +1,11 @@
 # Product window declarations
 
+## 2026-12-13 Office plugins
+
+Word 0.10.1, Excel 0.5.1 and PowerPoint 0.5.1 target the Agent window only. This reflects the intended document and artifact workflow. MCP availability alone does not determine the window declaration.
+
+## 2026-10-25 review
+
 Reviewed 2026-10-25: all 25 current package identities receive a new release with explicit `uiTargets`: 10 IDE and 15 shared. No existing market package is exclusive to Agent Window: the current Skill, MCP and Connector workflows are also consumed by IDE Chat. Existing runtime prerequisites remain in force.
 
 The GitHub development package restarted at 0.1.0. Its retired releases are recorded in [revocations](../revocations/revocations.json). Each new version is schema 2; legacy CSS/YAML LSP routes are made explicit, and obsolete consumer adapters are omitted from the new Skill releases. Runtime package versions and upstream source pins are retained. The declarations live in signed catalog manifests; this table is review evidence, not recommendation policy.

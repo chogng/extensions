@@ -14,7 +14,9 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const expanded = process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
+  const agentOnly = process.argv[2] === (plugin === 'docs' ? '0.10.1' : '0.5.1');
+  const expanded = agentOnly || process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
+  if (expanded) assert.deepEqual(manifest.uiTargets, agentOnly ? ['agents'] : ['ide', 'agents']);
   const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
   if (namedLive || process.argv[2] === (plugin === 'docs' ? '0.8.0' : '0.3.0')) {
     const name = application.slice('Microsoft '.length);

@@ -3,7 +3,7 @@ import { verifyProvider } from '../../office_provider.mjs';
 
 await verifyProvider('slides', 'Microsoft PowerPoint', { slide: 1, shapeId: 2, bold: true });
 
-if (['0.3.0', '0.4.0', '0.5.0'].includes(process.argv[2])) {
+if (['0.3.0', '0.4.0', '0.5.0', '0.5.1'].includes(process.argv[2])) {
   const { validate } = await import('../../../src/plugins/slides/' + process.argv[2] + '/server/operations.cjs');
   const frame = { slide: 1, left: 10, top: 12, width: 90, height: 60 };
   assert.ok(validate('addShape', { ...frame, shape: 'ellipse', fill: '#2299AA' }));
@@ -18,8 +18,8 @@ if (['0.3.0', '0.4.0', '0.5.0'].includes(process.argv[2])) {
   }
 }
 
-if (process.argv[2] === '0.5.0') {
-  const { validate } = await import('../../../src/plugins/slides/0.5.0/server/operations.cjs');
+if (['0.5.0', '0.5.1'].includes(process.argv[2])) {
+  const { validate } = await import('../../../src/plugins/slides/' + process.argv[2] + '/server/operations.cjs');
   const target = { slide: 1, shapeId: 3 };
   assert.ok(!validate('duplicateSlide', { slide: 301 }));
   assert.ok(!validate('setShapeOrder', { ...target, order: 'top' }));

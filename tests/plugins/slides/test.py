@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/slides/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/slides" / VERSION
-EXTRA_READS = ["find_in_file", "read_file_slide", "list_file_objects"] if VERSION == "0.5.0" else []
-LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION in {"0.4.0", "0.5.0"} else "powerpoint")
+EXTRA_READS = ["find_in_file", "read_file_slide", "list_file_objects"] if VERSION in {"0.5.0", "0.5.1"} else []
+LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION in {"0.4.0", "0.5.0", "0.5.1"} else "powerpoint")
 if VERSION == "0.1.0":
     FILE_SERVER = "slides"
     READ, CREATE, EDIT_COPY = "slides_read", "slides_create", "slides_edit_copy"
@@ -341,7 +341,7 @@ class SlidesTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), original)
         server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0"}, "Layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1"}, "Layout tools")
     def test_native_objects_and_order(self):
         from pptx import Presentation
 
@@ -503,7 +503,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", {**box, "height": 600}, "invalid")
         apply("addTextBox", box)
         self.assertEqual(snapshot()["details"]["shapeCount"], 3)
-        if VERSION in {"0.3.0", "0.4.0", "0.5.0"}:
+        if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1"}:
             apply("setBackground", dict(slide=1, color="#FEAB01"))
             apply("format", {**target, "align": "right"})
             frame = dict(slide=1, left=20, top=30, width=200, height=90)
@@ -555,7 +555,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", box, "protected")
         state.write_text("switched")
         apply("addTextBox", box, "inactive")
-        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0", "0.5.0"} else 3)
+        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1"} else 3)
         self.assertEqual(call("disconnect")["kind"], "disconnected")
         self.assertEqual(call("read", offset=0)["kind"], "unavailable")
 

@@ -45,7 +45,7 @@ try {
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName = (Get-Command node.exe).Source
     $proc.StartInfo.WorkingDirectory = (Get-Location).Path
-    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.5.0/server/provider.cjs'
+    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.5.1/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput = $true
     $proc.StartInfo.RedirectStandardOutput = $true
     $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)

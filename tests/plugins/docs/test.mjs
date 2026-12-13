@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { verifyProvider } from '../../office_provider.mjs';
 
-if (['0.7.0', '0.8.0', '0.9.0', '0.10.0'].includes(process.argv[2])) {
+if (['0.7.0', '0.8.0', '0.9.0', '0.10.0', '0.10.1'].includes(process.argv[2])) {
   await verifyProvider('docs', 'Microsoft Word', { target: '末尾', bold: true });
 }
 
-if (process.argv[2] === '0.10.0') {
-  const { validate } = await import('../../../src/plugins/docs/0.10.0/server/operations.cjs');
+if (['0.10.0', '0.10.1'].includes(process.argv[2])) {
+  const { validate } = await import('../../../src/plugins/docs/' + process.argv[2] + '/server/operations.cjs');
   const target = '报告';
   assert.ok(validate('insertParagraph', { target, position: 'after', text: '小结' }));
   assert.ok(!validate('insertParagraph', { target, position: 'after', text: 'A\nB' }));

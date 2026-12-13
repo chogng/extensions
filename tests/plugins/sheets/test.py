@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/sheets" / VERSION
-EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION == "0.5.0" else []
+EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1"} else []
 if VERSION == "0.1.0":
     FILE_SERVER = "sheets"
     READ, CREATE, EDIT_COPY = "sheets_read", "sheets_create", "sheets_edit_copy"
@@ -308,7 +308,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0"}, "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 
