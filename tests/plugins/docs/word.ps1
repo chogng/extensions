@@ -41,7 +41,7 @@ try {
     if (!$attached -or ![object]::ReferenceEquals($attached.ActiveDocument,$doc)) { throw 'Cannot confirm test doc through COM' }
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName=(Get-Command node.exe).Source
-    $proc.StartInfo.Arguments='src/plugins/docs/0.9.0/server/provider.cjs'
+    $proc.StartInfo.Arguments='src/plugins/docs/0.10.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput=$true
     $proc.StartInfo.RedirectStandardOutput=$true
     $proc.StartInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
@@ -102,6 +102,20 @@ try {
         $doc.Range(6,10).Font.Size -ne 14) { throw 'Wrong font' }
     Test-Operation set_paragraph_style @{target='Hello';level=1}
     if ($doc.Paragraphs.Item(1).OutlineLevel -ne 1) { throw 'Heading style not applied' }
+    Test-Operation format_paragraph @{target='Hello';align='center';spaceAfter=12;leftIndent=9}
+    Test-Operation set_pagination @{target='Hello';keepTogether=$true;pageBreakBefore=$false}
+    Test-Operation highlight_text @{target='Docs';color='yellow'}
+    Test-Operation insert_paragraph @{target='Hello';position='after';text='middle'}
+    Test-Operation insert_paragraph @{target='middle';position='before';text='first'}
+    $snap=Read-Test
+    $stats=Call-Provider @{revision=$snap.revision} 'document_statistics'
+    $found=Call-Provider @{revision=$snap.revision;query='middle'} 'find_text'
+    $lines=Call-Provider @{revision=$snap.revision} 'list_paragraphs'
+    if ($stats.items[0].paragraphs -ne 4 -or $found.items[0].start -ne $lines.items[2].start -or
+        $lines.items[2].preview -cne 'middle') { throw 'Body query mismatch' }
+    if ($snap.content -cne "Hello Docs 123`nfirst`nmiddle`n第二段" -or
+        $doc.Paragraphs.Item(1).Alignment -ne 1 -or $doc.Range(6,10).HighlightColorIndex -ne 7 -or
+        !$doc.Paragraphs.Item(1).KeepTogether) { throw 'Wrong paragraph formatting or insertion' }
     Test-Operation set_header @{section=1;text='Header'}
     Test-Operation set_footer @{section=1;text='Footer'}
     Test-Operation add_comment @{target='Docs';text='Check'}
@@ -118,6 +132,10 @@ try {
     if ($doc.Revisions.Count) { throw 'Revision count mismatch' }
     Test-Operation insert_table @{rows=@(@('A','B'),@('C','D'))}
     Test-Operation set_cell @{table=1;row=2;column=1;text='Changed'}
+    Test-Operation set_table_header @{table=1;enabled=$true}
+    Test-Operation shade_cell @{table=1;row=1;column=2;color='#123456'}
+    if (!$doc.Tables.Item(1).Rows.Item(1).HeadingFormat -or
+        $doc.Tables.Item(1).Cell(1,2).Shading.BackgroundPatternColor -ne 0x563412) { throw 'Wrong table style' }
     Test-Operation add_row @{table=1}
     Test-Operation add_column @{table=1}
     Test-Operation delete_row @{table=1;row=3}

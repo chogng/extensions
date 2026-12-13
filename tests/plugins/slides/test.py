@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/slides/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/slides" / VERSION
-LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION == "0.4.0" else "powerpoint")
+EXTRA_READS = ["find_in_file", "read_file_slide", "list_file_objects"] if VERSION == "0.5.0" else []
+LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION in {"0.4.0", "0.5.0"} else "powerpoint")
 if VERSION == "0.1.0":
     FILE_SERVER = "slides"
     READ, CREATE, EDIT_COPY = "slides_read", "slides_create", "slides_edit_copy"
@@ -124,6 +125,40 @@ class SlidesTests(unittest.TestCase):
         self.path = str(self.file)
         self.out = self.root / "copy.pptx"
 
+    @unittest.skipUnless(EXTRA_READS, "Object inspection and styling")
+    def test_objects_and_shape_styles(self):
+        from pptx import Presentation
+
+        fixture(self.file)
+        server = Server(self)
+        self.assertEqual(server.tool("read_file_slide", path=self.path, slide=2)["blocks"][0]["slide"], 2)
+        self.assertEqual(server.tool("find_in_file", path=self.path, query="甲")["blocks"][0]["shapeId"], 5)
+        objects = server.tool("list_file_objects", path=self.path)["blocks"]
+        self.assertEqual([(b["kind"], b["shapeId"]) for b in objects], [("table", 4)])
+        server.tool("read_file_slide", path=self.path, slide=3, error=True)
+        server.tool("list_file_objects", path=self.path, include_notes=True, error=True)
+        frame = dict(slide=1, left=10, top=20, width=100, height=50)
+        target = dict(slide=1, shapeId=2)
+        ops = [
+            dict(type="addBlankSlide"),
+            dict(type="setBackground", slide=1, color="#222222"),
+            dict(type="restoreMasterBackground", slide=1),
+            dict(type="addShape", **frame, shape="ellipse", fill="#AAAAAA"),
+            dict(type="rotateShape", **target, degrees=30),
+            dict(type="setShapeFill", **target, color="#123456"),
+            dict(type="setShapeLine", **target, weight=3, color="#224488"),
+            dict(type="addTable", **frame, rows=[["Heading"]]),
+            dict(type="setTableCellFill", slide=1, shapeId=3, row=1, column=1, color="#FEDCBA"),
+        ]
+        server.tool(CREATE, output=str(self.out), operations=ops)
+        slide = Presentation(self.out).slides[0]
+        self.assertTrue(slide.follow_master_background)
+        shape, table = slide.shapes
+        self.assertEqual(shape.rotation, 30)
+        self.assertEqual(str(shape.fill.fore_color.rgb), "123456")
+        self.assertEqual(shape.line.width.pt, 3)
+        self.assertEqual(str(table.table.cell(0, 0).fill.fore_color.rgb), "FEDCBA")
+
     def test_identity_and_provider(self):
         self.assertEqual(CATALOG["id"], "ash/slides")
         self.assertEqual(CATALOG["developer"], "Ash")
@@ -223,7 +258,7 @@ class SlidesTests(unittest.TestCase):
 
         server = Server(self)
         tools = server.request("tools/list", {})["tools"]
-        self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
+        self.assertEqual([tool["name"] for tool in tools], [READ, *EXTRA_READS, CREATE, EDIT_COPY])
         if VERSION != "0.1.0":
             for tool in tools:
                 self.assertEqual(tool["_meta"]["ash/toolNamespace"], "powerpoint")
@@ -306,7 +341,7 @@ class SlidesTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), original)
         server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0"}, "Layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0"}, "Layout tools")
     def test_native_objects_and_order(self):
         from pptx import Presentation
 
@@ -393,6 +428,11 @@ class SlidesTests(unittest.TestCase):
                 name = "read_presentation"
                 if action == "apply":
                     name = {
+                        "rotateShape": "rotate_shape", "setShapeFill": "set_shape_fill",
+                        "setShapeLine": "set_shape_line", "setBullets": "set_bullets",
+                        "setTableCellFill": "set_table_cell_fill", "setShapeOrder": "set_shape_order",
+                        "restoreMasterBackground": "restore_master_background",
+                        "duplicateSlide": "duplicate_slide",
                         "addBlankSlide": "add_blank_slide", "moveSlide": "move_slide",
                         "setSlideHidden": "set_slide_hidden", "setBackground": "set_background",
                         "addImage": "add_image", "addShape": "add_shape", "moveShape": "move_shape",
@@ -463,7 +503,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", {**box, "height": 600}, "invalid")
         apply("addTextBox", box)
         self.assertEqual(snapshot()["details"]["shapeCount"], 3)
-        if VERSION in {"0.3.0", "0.4.0"}:
+        if VERSION in {"0.3.0", "0.4.0", "0.5.0"}:
             apply("setBackground", dict(slide=1, color="#FEAB01"))
             apply("format", {**target, "align": "right"})
             frame = dict(slide=1, left=20, top=30, width=200, height=90)
@@ -486,6 +526,25 @@ class SlidesTests(unittest.TestCase):
             self.assertEqual(last["objects"][0]["fillBgr"], 0x332211)
             self.assertEqual(last["objects"][1]["rows"][1], ["three", "four"])
             apply("moveSlide", dict(slide=2, position=1))
+            if EXTRA_READS:
+                shape = dict(slide=1, shapeId=14)
+                apply("rotateShape", {**shape, "degrees": 360}, "invalid")
+                apply("rotateShape", {**shape, "degrees": 30})
+                apply("setShapeFill", {**shape, "color": "#1122FF"})
+                apply("setShapeLine", {**shape, "color": "#ABCDEF", "weight": 3})
+                apply("setBullets", {**target, "enabled": True})
+                apply("setTableCellFill", dict(slide=1, shapeId=15, row=1, column=1, color="#234567"))
+                apply("restoreMasterBackground", dict(slide=1))
+                page = json.loads(snapshot()["content"].splitlines()[0])
+                self.assertTrue(page["followMaster"])
+                self.assertEqual(page["textShapes"][0]["bullets"], -1)
+                self.assertEqual(page["objects"][0]["rotation"], 30)
+                self.assertEqual(page["objects"][0]["fillBgr"], 0xFF2211)
+                self.assertEqual(page["objects"][0]["weight"], 3)
+                self.assertEqual(page["objects"][1]["fillsBgr"][0][0], 0x674523)
+                apply("setShapeOrder", {**shape, "order": "front"})
+                apply("duplicateSlide", dict(slide=2))
+                self.assertEqual(snapshot()["details"]["slideCount"], 3)
         revision = snapshot()["revision"]
         state.write_text("changed")
         self.assertEqual(
@@ -496,7 +555,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", box, "protected")
         state.write_text("switched")
         apply("addTextBox", box, "inactive")
-        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0"} else 3)
+        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0", "0.5.0"} else 3)
         self.assertEqual(call("disconnect")["kind"], "disconnected")
         self.assertEqual(call("read", offset=0)["kind"], "unavailable")
 

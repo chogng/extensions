@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/sheets" / VERSION
+EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION == "0.5.0" else []
 if VERSION == "0.1.0":
     FILE_SERVER = "sheets"
     READ, CREATE, EDIT_COPY = "sheets_read", "sheets_create", "sheets_edit_copy"
@@ -118,13 +119,46 @@ class SheetsTests(unittest.TestCase):
         self.path = str(self.file)
         self.out = self.root / "copy.xlsx"
 
+    @unittest.skipUnless(EXTRA_READS, "Analysis and layout tools")
+    def test_analysis_and_layout(self):
+        from openpyxl import load_workbook
+
+        fixture(self.file)
+        server = Server(self)
+        summary = server.tool("summarize_file_range", path=self.path)
+        self.assertEqual((summary["numbers"], summary["sum"], summary["formulas"]), (2, 23, 1))
+        self.assertEqual(server.tool("summarize_file_range", path=self.path, range="A1")["average"], None)
+        self.assertEqual(server.tool("list_file_formulas", path=self.path)["cells"][0]["formula"], "=B1+1")
+        self.assertEqual(server.tool("find_in_file", path=self.path, query="销售")["cells"][0]["address"], "A1")
+        server.tool("find_in_file", path=self.path, query="", error=True)
+        server.tool("list_file_formulas", path=self.path, expected_sha256="0" * 64, error=True)
+        region = dict(sheet="Report", range="A1:B2")
+        ops = [
+            dict(type="addSheet", sheet="Report"),
+            dict(type="format", **region, wrap=True, fill="#FFFF00"),
+            dict(type="setRowHeight", sheet="Report", range="A1:A2", height=23),
+            dict(type="setBorders", **region, style="outline", color="#336699"),
+            dict(type="setVerticalAlignment", **region, align="top"),
+            dict(type="setTextRotation", **region, degrees=-30),
+            dict(type="clearFill", **region),
+        ]
+        server.tool(CREATE, output=str(self.out), operations=ops)
+        sheet = load_workbook(self.out).active
+        self.assertEqual(sheet.row_dimensions[2].height, 23)
+        self.assertEqual(sheet["B2"].border.right.color.rgb, "FF336699")
+        self.assertFalse(sheet["A1"].border.right.style)
+        self.assertTrue(sheet["A1"].alignment.wrap_text)
+        self.assertEqual(sheet["A1"].alignment.textRotation, 120)
+        self.assertEqual(sheet["A1"].alignment.vertical, "top")
+        self.assertIsNone(sheet["A1"].fill.patternType)
+
     def test_sheets_and_ranges_without_site_packages(self):
         self.assertEqual(CATALOG["id"], "ash/sheets")
         self.assertEqual(CATALOG["developer"], "Ash")
         fixture(self.file)
         server = Server(self, isolated=True)
-        (tool,) = server.request("tools/list", {})["tools"]
-        self.assertEqual(tool["name"], READ)
+        tools = server.request("tools/list", {})["tools"]
+        self.assertEqual([t["name"] for t in tools], [READ, *EXTRA_READS])
         first = server.tool(READ, path=self.path, limit=2)
         self.assertEqual(first["sheets"], ["Private", "Report"])
         self.assertEqual(first["sheet"], "Report")
@@ -197,7 +231,7 @@ class SheetsTests(unittest.TestCase):
 
         server = Server(self)
         tools = server.request("tools/list", {})["tools"]
-        self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
+        self.assertEqual([tool["name"] for tool in tools], [READ, *EXTRA_READS, CREATE, EDIT_COPY])
         if VERSION != "0.1.0":
             for tool in tools:
                 self.assertEqual(tool["_meta"]["ash/toolNamespace"], "excel")
@@ -274,7 +308,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0"}, "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 

@@ -45,7 +45,7 @@ try {
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName = (Get-Command node.exe).Source
     $proc.StartInfo.WorkingDirectory = (Get-Location).Path
-    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.4.0/server/provider.cjs'
+    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.5.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput = $true
     $proc.StartInfo.RedirectStandardOutput = $true
     $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -93,6 +93,34 @@ try {
     $style = (Read-Workbook).details.lastFormat
     if (!$style.bold -or !$style.italic -or $style.numberFormat -ne '0.00' -or $style.fill -cne '#445599' -or
         !$sheet.Range('A3').Font.Bold -or $sheet.Range('A3').Interior.Color -ne 0x995544) { throw 'Formatting mismatch' }
+    Test-Change set_column_width @{sheet='费用';range='A1:B1';width=22}
+    Test-Change set_row_height @{sheet='费用';range='A2:A3';height=26}
+    Test-Change set_vertical_alignment @{sheet='费用';range='A1';align='top'}
+    Test-Change set_text_rotation @{sheet='费用';range='A1';degrees=35}
+    Test-Change set_borders @{sheet='费用';range='A1:B3';style='grid';color='#123456'}
+    Test-Change clear_fill @{sheet='费用';range='A2:A4'}
+    if ($sheet.Range('A1').ColumnWidth -lt 21 -or $sheet.Range('A2').RowHeight -lt 25 -or
+        $sheet.Range('A1').VerticalAlignment -ne -4160 -or $sheet.Range('A1').Orientation -ne 35 -or
+        $sheet.Range('A1').Borders.Item(7).Color -ne 0x563412 -or
+        $sheet.Range('A3').Interior.Pattern -ne -4142) { throw 'Layout mismatch' }
+    Test-Change auto_fit_columns @{sheet='费用';range='A1:B3'}
+    Test-Change auto_fit_rows @{sheet='费用';range='A1:B3'}
+    Test-Change set_values @{sheet='费用';range='E1:F3';values=@(@('Name','Value'),@('a',1),@('b',2))}
+    $snap=Read-Workbook
+    $summary=Call-Provider @{revision=$snap.revision} 'summarize_range'
+    $formulas=Call-Provider @{revision=$snap.revision} 'list_formulas'
+    $found=Call-Provider @{revision=$snap.revision;query='Name'} 'find_cells'
+    if (($summary.items | Where-Object column -eq 'F').sum -ne 3 -or
+        $formulas.items[0].address -ne 'A4' -or $found.items[0].address -ne 'E1') { throw 'Range analysis mismatch' }
+    $sheet.Range('E2').EntireRow.Hidden=$true
+    Test-Change sort_range @{sheet='费用';range='E1:F3';column=2;order='descending';header=$true} protected
+    Test-Change auto_fit_rows @{sheet='费用';range='E1:F3'} protected
+    $sheet.Range('E2').EntireRow.Hidden=$false
+    $sheet.Range('F1').EntireColumn.Hidden=$true
+    Test-Change set_column_width @{sheet='费用';range='E1:F1';width=10} protected
+    $sheet.Range('F1').EntireColumn.Hidden=$false
+    Test-Change sort_range @{sheet='费用';range='E1:F3';column=2;order='descending';header=$true}
+    if ($sheet.Range('E2').Value2 -cne 'b' -or $sheet.Range('F3').Value2 -ne 1) { throw 'Sort mismatch' }
     Test-Change set_formula @{sheet='费用'; range='A4'; formula='=INDIRECT(A2)'} invalid
     Test-Change set_values @{sheet='费用'; range='B1:C2'; values=@(,@('wrong size'))} invalid
     Test-Change format_range @{sheet='费用'; range='B1'; bold=$true; path='unsupported'} invalid

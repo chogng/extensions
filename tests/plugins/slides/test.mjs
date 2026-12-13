@@ -3,7 +3,7 @@ import { verifyProvider } from '../../office_provider.mjs';
 
 await verifyProvider('slides', 'Microsoft PowerPoint', { slide: 1, shapeId: 2, bold: true });
 
-if (['0.3.0', '0.4.0'].includes(process.argv[2])) {
+if (['0.3.0', '0.4.0', '0.5.0'].includes(process.argv[2])) {
   const { validate } = await import('../../../src/plugins/slides/' + process.argv[2] + '/server/operations.cjs');
   const frame = { slide: 1, left: 10, top: 12, width: 90, height: 60 };
   assert.ok(validate('addShape', { ...frame, shape: 'ellipse', fill: '#2299AA' }));
@@ -16,4 +16,14 @@ if (['0.3.0', '0.4.0'].includes(process.argv[2])) {
   for (const rows of [[], [[]], [['A'], ['B', 'C']], [[false]], [Array(13).fill('x')], Array(31).fill(['x'])]) {
     assert.ok(!validate('addTable', { ...frame, rows }));
   }
+}
+
+if (process.argv[2] === '0.5.0') {
+  const { validate } = await import('../../../src/plugins/slides/0.5.0/server/operations.cjs');
+  const target = { slide: 1, shapeId: 3 };
+  assert.ok(!validate('duplicateSlide', { slide: 301 }));
+  assert.ok(!validate('setShapeOrder', { ...target, order: 'top' }));
+  assert.ok(!validate('setShapeLine', { ...target, color: '#112233', weight: 0 }));
+  assert.ok(!validate('setBullets', { ...target, enabled: 'true' }));
+  assert.ok(!validate('setTableCellFill', { ...target, row: 31, column: 1, color: '#123456' }));
 }

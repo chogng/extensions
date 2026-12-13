@@ -47,7 +47,7 @@ try {
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName = (Get-Command node.exe).Source
     $proc.StartInfo.WorkingDirectory = (Get-Location).Path
-    $proc.StartInfo.Arguments = 'src/plugins/slides/0.4.0/server/provider.cjs'
+    $proc.StartInfo.Arguments = 'src/plugins/slides/0.5.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput = $true
     $proc.StartInfo.RedirectStandardOutput = $true
     $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -84,6 +84,20 @@ try {
     $first = ConvertFrom-Json -InputObject ((Read-Deck).content.Split([char]10)[0])
     if (!$first.hidden -or $first.slideId -ne $page.SlideID -or $first.backgroundBgr -ne 0x332211 -or
         $first.objects[1].rows[1][1] -cne '12' -or $deck.Saved) { throw 'Slide snapshot mismatch' }
+    $selection = @{slide=1;shapeId=$shape.Id}
+    Test-Change rotate_shape ($selection + @{degrees=25})
+    Test-Change set_shape_fill ($selection + @{color='#123456'})
+    Test-Change set_shape_line ($selection + @{color='#FEDCBA';weight=3})
+    Test-Change set_shape_order ($selection + @{order='front'})
+    Test-Change set_bullets @{slide=2;shapeId=$title.Id;enabled=$true}
+    Test-Change set_table_cell_fill @{slide=1;shapeId=$table.Id;row=2;column=1;color='#334455'}
+    Test-Change restore_master_background @{slide=1}
+    Test-Change duplicate_slide @{slide=1}
+    if ($shape.Rotation -ne 25 -or $shape.Fill.ForeColor.RGB -ne 0x563412 -or
+        $shape.Line.Weight -ne 3 -or $shape.ZOrderPosition -ne 4 -or
+        !$title.TextFrame.TextRange.ParagraphFormat.Bullet.Visible -or
+        $table.Table.Cell(2,1).Shape.Fill.ForeColor.RGB -ne 0x554433 -or
+        !$page.FollowMasterBackground -or $deck.Slides.Count -ne 3) { throw 'Layout mismatch' }
     if ((Call-Provider @{action='disconnect';id=$binding.id}).kind -ne 'disconnected') { throw 'Disconnect failed' }
 } finally {
     if ($proc -and !$proc.HasExited) {

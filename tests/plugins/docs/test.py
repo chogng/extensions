@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/docs/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/docs" / VERSION
+EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION == "0.10.0" else []
 if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}:
     FILE_SERVER = "docs"
     READ, CREATE, EDIT_COPY = "docs_read", "docs_create", "docs_edit_copy"
@@ -23,7 +24,7 @@ else:
     READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
-LIVE = "word-live" if VERSION == "0.9.0" else "word"
+LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0"} else "word"
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
@@ -81,6 +82,52 @@ class DocsPluginTests(unittest.TestCase):
         self.file = Path(folder.name) / "项目 周报.docx"
         self.path = str(self.file)
 
+    @unittest.skipUnless(EXTRA_READS, "Paragraph and table tools")
+    def test_layout_and_filtered_reads(self):
+        from docx import Document
+        from docx.oxml.ns import qn
+
+        def request(name, **args):
+            return "tools/call", {"name": name, "arguments": args}
+
+        ops = [
+            dict(type="append", text="报告", level=1),
+            dict(type="insertParagraph", target="报告", position="after", text="报告正文"),
+            dict(type="formatParagraph", target="正文", align="center", spaceAfter=12),
+            dict(type="setPagination", target="正文", keepTogether=True, keepWithNext=False),
+            dict(type="highlightText", target="正文", color="yellow"),
+            dict(type="insertTable", rows=[["A", "B"], ["1", "2"]]),
+            dict(type="setTableHeader", table=1, enabled=True),
+            dict(type="shadeCell", table=1, row=2, column=1, color="#CCDDFF"),
+        ]
+        created, first, headings, table, invalid = run_server(
+            request(CREATE, output=self.path, operations=ops),
+            request("find_in_file", path=self.path, query="报告", limit=1),
+            request("list_file_headings", path=self.path),
+            request("read_file_table", path=self.path, table=1),
+            request("read_file_table", path=self.path, table=True),
+        )
+        digest = content(created)["sha256"]
+        self.assertEqual(content(first)["next_start"], 2)
+        self.assertEqual([b["text"] for b in content(headings)["blocks"]], ["报告"])
+        self.assertEqual(content(table)["blocks"][1]["text"], "1\t2")
+        self.assertTrue(invalid["result"]["isError"])
+        second, stale = run_server(*[
+            request("find_in_file", path=self.path, query="报告", start=2, expected_sha256=sha)
+            for sha in (digest, "0" * 64)
+        ])
+        self.assertEqual(content(second)["blocks"][0]["paragraph"], 2)
+        self.assertTrue(stale["result"]["isError"])
+        doc = Document(self.path)
+        p = doc.paragraphs[1]
+        self.assertEqual(p.alignment, 1)
+        self.assertEqual(p.paragraph_format.space_after.pt, 12)
+        self.assertTrue(p.paragraph_format.keep_together)
+        self.assertEqual(p.runs[-1].font.highlight_color, 7)
+        self.assertEqual(doc.tables[0]._tbl.xpath(".//w:tblHeader")[0].get(qn("w:val")), "1")
+        shade = doc.tables[0].cell(1, 0)._tc.xpath("./w:tcPr/w:shd")[0]
+        self.assertEqual(shade.get(qn("w:fill")), "CCDDFF")
+
     def test_docs_identity_and_editor_connector(self):
         if VERSION == "0.4.0":
             for filename in ("docs.py", "provider.cjs", "word.ps1"):
@@ -118,7 +165,7 @@ class DocsPluginTests(unittest.TestCase):
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        name = "word" if VERSION in {"0.8.0", "0.9.0"} else "docs"
+        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0"} else "docs"
         self.assertEqual(skill["id"], name)
         skill_dir = PACKAGE / skill["path"]
         self.assertEqual(skill_dir.name, name)
@@ -328,7 +375,7 @@ class DocsPluginTests(unittest.TestCase):
             timeout=10,
         )
         tools, read = map(json.loads, result.stdout.splitlines())
-        self.assertEqual([t["name"] for t in tools["result"]["tools"]], [READ])
+        self.assertEqual([t["name"] for t in tools["result"]["tools"]], [READ, *EXTRA_READS])
         self.assertEqual(content(read)["blocks"][0]["paragraph"], 1)
 
     @unittest.skipUnless(
@@ -363,7 +410,7 @@ class DocsPluginTests(unittest.TestCase):
         )
         self.assertEqual(
             [t["name"] for t in tools["result"]["tools"]],
-            [READ, CREATE, EDIT_COPY],
+            [READ, *EXTRA_READS, CREATE, EDIT_COPY],
         )
         if FILE_SERVER == "word-files":
             for tool in tools["result"]["tools"]:

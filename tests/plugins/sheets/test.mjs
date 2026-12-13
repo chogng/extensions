@@ -17,7 +17,7 @@ assert.equal(validate('setValues', { ...target, values: [['one', 'two']] }), fal
 assert.equal(validate('format', { ...target, range: 'A1:Z300', italic: true }), false);
 assert.equal(validate('format', { ...target, fill: 'invalid' }), false);
 
-if (['0.3.0', '0.4.0'].includes(process.argv[2])) {
+if (['0.3.0', '0.4.0', '0.5.0'].includes(process.argv[2])) {
   const area = { sheet: '预算', range: 'D2:D3' };
   assert.ok(validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=A3*2']] }));
   assert.ok(!validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=INDIRECT(A3)']] }));
@@ -27,4 +27,21 @@ if (['0.3.0', '0.4.0'].includes(process.argv[2])) {
   assert.ok(validate('format', { ...area, color: '#112233', size: 14, wrap: false, align: 'center' }));
   assert.ok(!validate('format', { ...area, align: 'middle' }));
   assert.ok(!validate('format', { ...area, size: 14.5 }));
+}
+
+if (process.argv[2] === '0.5.0') {
+  const sort = { ...target, range: 'B2:D5', column: 2, order: 'ascending', header: true };
+  assert.ok(validate('sortRange', sort));
+  for (const invalid of [{ range: 'B2:D3' }, { column: 4 }, { header: 1 }, { order: 'asc' }, { extra: 1 }]) {
+    assert.ok(!validate('sortRange', { ...sort, ...invalid }));
+  }
+  assert.ok(!validate('setColumnWidth', { ...target, range: 'B2:B3', width: 20 }));
+  assert.ok(!validate('setRowHeight', { ...target, range: 'B2:C2', height: 20 }));
+  assert.ok(!validate('setBorders', { ...target, style: 'grid', color: 'blue' }));
+  assert.ok(!validate('setVerticalAlignment', { ...target, align: 'left' }));
+  assert.ok(!validate('setTextRotation', { ...target, degrees: -91 }));
+  for (const op of ['autoFitColumns', 'autoFitRows', 'clearFill']) {
+    assert.ok(validate(op, target));
+    assert.ok(!validate(op, { ...target, range: 'A1:Z100' }));
+  }
 }

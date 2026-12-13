@@ -16,7 +16,7 @@ require('node:child_process').spawn = (command, args, options) => {
     kill() { this.stdin.end(); this.stdout.end(); this.stderr.end(); },
   });
   const respond = reply => setImmediate(() => worker.stdout.write(JSON.stringify(reply) + '\n'));
-  const content = 'a'.repeat(29999) + '🍐末尾';
+  let content = 'a'.repeat(29999) + '🍐末尾';
   const stamp = 'version-1';
   respond({ kind: 'document', name: '测试' });
   createInterface({ input: worker.stdin }).on('line', line => {
@@ -35,6 +35,13 @@ require('node:child_process').spawn = (command, args, options) => {
       assert.equal(request.stamp, stamp);
       assert.equal(request.name, 'format');
       assert.equal(request.input.bold, true);
+      if (request.input.sheet) content = JSON.stringify({ cells: [
+        { address: 'A1', value: '末尾' }, { address: 'B1', value: 6 },
+        { address: 'B2', formula: '=B1', value: 6 },
+      ] });
+      if (request.input.slide) content = JSON.stringify({
+        slide: 1, textShapes: [{ shapeId: 2, text: 'Title' }], objects: [{ shapeId: 3, rows: [['末尾']] }],
+      });
       respond({ kind: 'applied' });
     }
   });

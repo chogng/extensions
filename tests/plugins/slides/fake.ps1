@@ -8,7 +8,7 @@ function New-Collection {
     return $collection
 }
 function New-Fill {
-    $fill = [pscustomobject]@{Type=0; ForeColor=[pscustomobject]@{RGB=0}}
+    $fill = [pscustomobject]@{Type=0; Visible=-1; ForeColor=[pscustomobject]@{RGB=0}}
     Add-Member -InputObject $fill -MemberType ScriptMethod -Name Solid -Value { $this.Type=1 }
     return $fill
 }
@@ -21,7 +21,7 @@ Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
         param($orientation, $left, $top, $width, $height)
         if ($orientation -ne 1) { throw 'Expected horizontal orientation' }
         $range = [pscustomobject]@{
-            Text=''; ParagraphFormat=[pscustomobject]@{Alignment=1}
+            Text=''; ParagraphFormat=[pscustomobject]@{Alignment=1;Bullet=@{Visible=0}}
             Font=[pscustomobject]@{Name=''; Size=0; Bold=0; Italic=0; Color=[pscustomobject]@{RGB=0}}
         }
         Add-Member -InputObject $range -MemberType ScriptMethod -Name Characters -Value {
@@ -41,8 +41,12 @@ Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
         param($kind,$left,$top,$width,$height)
         $this.Count++
         $shape = [pscustomobject]@{
-            Id=($this.Count+10); Type=1; Left=$left; Top=$top; Width=$width; Height=$height
-            AutoShapeType=$kind; Fill=(New-Fill); Line=[pscustomobject]@{Visible=0;ForeColor=[pscustomobject]@{RGB=0}}
+            Id=($this.Count+10); Type=1; Rotation=0; Left=$left; Top=$top; Width=$width; Height=$height
+            AutoShapeType=$kind; Fill=(New-Fill); Line=[pscustomobject]@{Visible=0;Weight=1;ForeColor=[pscustomobject]@{RGB=0}}
+        }
+        Add-Member -InputObject $shape -MemberType ScriptMethod -Name ZOrder -Value {
+            param($direction)
+            if ($direction -ne 0) { throw 'Expected bring to front' }
         }
         $this.Items += $shape
         return $shape
@@ -79,6 +83,10 @@ Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
         param($position)
         if ($slides.Count -ne 2 -or $slides.Item($position) -eq $this) { throw 'Expected a swap' }
         $slides.Items = @($slides.Items[1],$slides.Items[0])
+    }
+    Add-Member -InputObject $item -MemberType ScriptMethod -Name Duplicate -Value {
+        if ($this.Shapes.Count) { throw 'Expected blank last slide' }
+        return $slides.Add(($slides.Count+1),12)
     }
     $this.Items += $item
     return $item

@@ -14,7 +14,8 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const namedLive = process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
+  const expanded = process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
+  const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
   if (namedLive || process.argv[2] === (plugin === 'docs' ? '0.8.0' : '0.3.0')) {
     const name = application.slice('Microsoft '.length);
     assert.equal(manifest.displayName, name);
@@ -77,7 +78,7 @@ export async function verifyProvider(plugin, application, format) {
     if (split) {
       const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
       const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
-      assert.equal(tools.length - 1, { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
+      assert.equal(tools.length - 1, expanded ? { docs: 33, sheets: 19, slides: 25 }[plugin] : { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
       assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
       const names = new Set();
       for (const tool of tools.slice(1)) {
@@ -101,7 +102,7 @@ export async function verifyProvider(plugin, application, format) {
         const text = reply.content[0].text;
         assert.ok(!text.includes(id));
         const data = JSON.parse(text);
-        assert.equal(reply.isError, !['text', 'comments', 'revisions', 'applied'].includes(data.kind));
+        assert.equal(reply.isError, !['items', 'text', 'comments', 'revisions', 'applied'].includes(data.kind));
         return data;
       };
       assert.equal((await run(read)).kind, 'unavailable');
@@ -122,6 +123,33 @@ export async function verifyProvider(plugin, application, format) {
       assert.equal((await run(edit, { ...format, revision, id })).kind, 'invalid');
       assert.deepEqual(await run(edit, { ...format, revision }), { kind: 'applied', saved: false });
       assert.equal((await run(edit, { ...format, revision })).kind, 'conflict');
+      if (expanded) {
+        const search = plugin === 'sheets' ? 'find_cells' : 'find_text';
+        const params = { revision, query: '末尾' };
+        assert.equal((await run(search, params)).kind, 'conflict');
+        params.revision = (await run(read)).revision;
+        assert.equal((await run(search, { ...params, query: '' })).kind, 'invalid');
+        assert.equal((await run(search, { ...params, start: 0 })).kind, 'invalid');
+        const found = await run(search, params);
+        assert.equal(found.kind, 'items');
+        assert.equal(found.revision, params.revision);
+        const get = async (name, args = {}) => (await run(name, { revision: params.revision, ...args })).items;
+        if (plugin === 'docs') {
+          assert.deepEqual(found.items, [{ start: 30001, end: 30003 }]);
+          assert.equal((await get('list_paragraphs'))[0].end, 30003);
+          assert.equal((await get('document_statistics'))[0].characters, 30002);
+          assert.equal((await get(search, { query: 'aa', start: 51 }))[0].start, 50);
+        } else if (plugin === 'sheets') {
+          assert.deepEqual(found.items, [{ address: 'A1' }]);
+          assert.deepEqual(await get('find_duplicates'), [{ addresses: ['B1', 'B2'] }]);
+          assert.equal((await get('summarize_range'))[1].sum, 12);
+          assert.equal((await get('list_formulas'))[0].address, 'B2');
+        } else {
+          assert.deepEqual(found.items, [{ slide: 1, shapeId: 3, row: 1, column: 1 }]);
+          assert.equal((await get('list_slides'))[0].preview, 'Title');
+          assert.equal((await get('list_shapes', { slide: 1 })).length, 2);
+        }
+      }
       if (plugin === 'docs') {
         for (const key of ['comments', 'revisions']) assert.equal((await run('list_' + key)).kind, key);
         for (const [tool, input] of [
