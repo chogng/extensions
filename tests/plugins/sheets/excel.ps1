@@ -1,0 +1,124 @@
+# Windows PowerShell 5.1 integration test. Use only on an idle desktop with Excel installed.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+if (Get-Process -Name EXCEL -ErrorAction SilentlyContinue) { throw 'Excel is already in use' }
+
+function Call-Provider($arg) {
+    $script:seq++
+    $msg = @{jsonrpc='2.0'; id=$script:seq; method='tools/call'; params=@{name='document_provider'; arguments=$arg}}
+    $bytes = [Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $msg -Depth 10 -Compress) + [char]10)
+    $proc.StandardInput.BaseStream.Write($bytes,0,$bytes.Length)
+    $proc.StandardInput.BaseStream.Flush()
+    $line = $proc.StandardOutput.ReadLineAsync()
+    if (!$line.Wait(22000)) { throw 'Provider timed out' }
+    $reply = ConvertFrom-Json -InputObject $line.Result
+    if ($reply.error) { throw $reply.error.message }
+    $result = ConvertFrom-Json -InputObject $reply.result.content[0].text
+    [Console]::WriteLine("$($arg.action) $($arg.name) => $($result.kind)")
+    return $result
+}
+function Read-Workbook { Call-Provider @{action='read'; id=$binding.id; offset=0} }
+function Test-Change($name, $payload, $expected='applied', $before=(Read-Workbook)) {
+    if ($before.kind -ne 'text') { throw "Failed to read before $name" }
+    $result = Call-Provider @{action='apply'; id=$binding.id; revision=$before.revision; name=$name; input=$payload}
+    if ($result.kind -ne $expected -or $result.saved) { throw "Unexpected response for $name. Expected $expected." }
+}
+
+try {
+    $excel = New-Object -ComObject Excel.Application
+    if ($excel.Workbooks.Count) { throw 'Excel already has workbooks' }
+    $excel.Visible = $false
+    $book = $excel.Workbooks.Add()
+    $sheet = $book.ActiveSheet
+    $sheet.Name = '费用'
+    $sheet.Range('A1').Value2 = '金额'
+    $sheet.Range('A2').Value2 = [double]10
+    $sheet.Range('A3').Value2 = [double]20
+    for ($j=0; $j -lt 15; $j++) {
+        try { $attached = [Runtime.InteropServices.Marshal]::GetActiveObject('Excel.Application') } catch {}
+        if ($attached) { break }
+        Start-Sleep -Milliseconds 300
+    }
+    if (!$attached -or ![object]::ReferenceEquals($attached.ActiveWorkbook,$book)) { throw 'Cannot confirm test workbook through COM' }
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo.FileName = (Get-Command node.exe).Source
+    $proc.StartInfo.WorkingDirectory = (Get-Location).Path
+    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.1.0/server/provider.cjs'
+    $proc.StartInfo.RedirectStandardInput = $true
+    $proc.StartInfo.RedirectStandardOutput = $true
+    $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
+    $proc.StartInfo.UseShellExecute = $false
+    $proc.StartInfo.CreateNoWindow = $true
+    [void]$proc.Start()
+    $info = Call-Provider @{action='describe'}
+    $binding = Call-Provider @{action='connect'}
+    if ($info.name -ne 'Microsoft Excel' -or $binding.kind -ne 'document' -or $binding.name -ne $book.Name) { throw 'Wrong provider or document' }
+    $initial = Read-Workbook
+    $body = ConvertFrom-Json -InputObject $initial.content
+    if ($body.sheet -cne '费用' -or $body.range -ne 'A1:P32' -or $body.cells[0].value -cne '金额') { throw 'Wrong initial values' }
+    Start-Sleep -Milliseconds 2100
+    if ((Read-Workbook).revision -cne $initial.revision) { throw 'Snapshot changed during idle time' }
+    $formula = @{sheet='费用'; range='A4'; formula='=SUM(A2:A3)'}
+    $other = $excel.Workbooks.Add()
+    if ((Read-Workbook).content -cne $initial.content) { throw 'Workbook binding changed' }
+    Test-Change setFormula $formula inactive
+    $other.Close($false)
+    $other = $null
+    if (![object]::ReferenceEquals($excel.ActiveWorkbook,$book)) { throw 'Cannot reactivate hidden test workbook' }
+    $before = Read-Workbook
+    $sheet.Range('A3').Value2 = [double]21
+    Test-Change setFormula $formula conflict $before
+    $before = Read-Workbook
+    $sheet.Range('A1').Font.Italic = $true
+    Test-Change setFormula $formula conflict $before
+    Test-Change setFormula $formula
+    $body = ConvertFrom-Json -InputObject (Read-Workbook).content
+    if ($body.cells[3].formula -cne $formula.formula -or $body.cells[3].value -ne 31 -or $sheet.Range('A4').Value2 -ne 31) { throw 'Formula mismatch' }
+    Test-Change setValues @{sheet='费用'; range='B1:C2'; values=@(@('=1+2','0123'),@($true,8.5))}
+    if ($sheet.Range('B1').HasFormula -or $sheet.Range('B1').Value2 -cne '=1+2' -or
+        $sheet.Range('C1').Value2 -cne '0123' -or $sheet.Range('B2').Value2 -ne $true -or $sheet.Range('C2').Value2 -ne 8.5) { throw 'Incorrect literal types' }
+    Test-Change setValues @{sheet='费用'; range='C1'; values=@(,@($null))}
+    if ($null -ne $sheet.Range('C1').Value2) { throw 'Clear did not work' }
+    Test-Change format @{sheet='费用'; range='A2:A4'; bold=$true; italic=$true; fill='#445599'; numberFormat='0.00'}
+    $style = (Read-Workbook).details.lastFormat
+    if (!$style.bold -or !$style.italic -or $style.numberFormat -ne '0.00' -or $style.fill -cne '#445599' -or
+        !$sheet.Range('A3').Font.Bold -or $sheet.Range('A3').Interior.Color -ne 0x995544) { throw 'Formatting mismatch' }
+    Test-Change setFormula @{sheet='费用'; range='A4'; formula='=INDIRECT(A2)'} invalid
+    Test-Change setValues @{sheet='费用'; range='B1:C2'; values=@(,@('wrong size'))} invalid
+    Test-Change format @{sheet='费用'; range='B1'; bold=$true; path='unsupported'} invalid
+    $before = Read-Workbook
+    [void]$sheet.Range('B1:C2').Select()
+    Test-Change setFormula $formula conflict $before
+    $body = ConvertFrom-Json -InputObject (Read-Workbook).content
+    if ($body.range -ne 'B1:C2' -or $body.cells.Count -ne 3 -or $body.cells[0].formula -or $body.cells[0].value -ne '=1+2') { throw 'Wrong selected range' }
+    Test-Change setFormula $formula invalid
+    [void]$sheet.Range('A1:P100').Select()
+    if ((Read-Workbook).kind -ne 'tooLarge') { throw 'Large selection accepted' }
+    [void]$sheet.Range('A1').Select()
+    $sheet.Range('A5:B5').Merge()
+    Test-Change format @{sheet='费用'; range='A5'; italic=$true} protected
+    $sheet.Protect()
+    Test-Change setFormula $formula protected
+    $sheet.Unprotect()
+    $second = $book.Worksheets.Add()
+    $second.Range('A1').Value2 = 'Second'
+    if ((Read-Workbook).details.sheet -ne $second.Name) { throw 'Sheet did not change' }
+    Test-Change setFormula $formula invalid
+    if ($sheet.Range('A4').Value2 -ne 31 -or $book.Saved) { throw 'Unexpected change to workbook' }
+    $end = Call-Provider @{action='disconnect'; id=$binding.id}
+    if ($end.kind -ne 'disconnected' -or (Read-Workbook).kind -ne 'unavailable') { throw 'Disconnect mismatch' }
+} catch {
+    [Console]::WriteLine($_.Exception.Message)
+    [Console]::WriteLine($_.ScriptStackTrace)
+    $failed = $true
+} finally {
+    if ($proc -and !$proc.HasExited) {
+        $proc.StandardInput.Close()
+        if (!$proc.WaitForExit(4000)) { $proc.Kill() }
+    }
+    if ($other) { $other.Close($false) }
+    if ($book) { $book.Close($false) }
+    if ($excel -and !$excel.Workbooks.Count) { $excel.Quit() }
+}
+if ($failed) { exit 1 }

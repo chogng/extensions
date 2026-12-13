@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "document-provider",
+  "displayName": "Microsoft Word",
+  "authentication": "none",
+  "mcpServer": "document-provider"
+}

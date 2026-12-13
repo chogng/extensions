@@ -1,0 +1,54 @@
+'use strict';
+
+// Public signatures and validation use the same field definitions. Only the
+// provider knows what a Word operation means. The host never selects COM calls.
+const integer = (low, high) => x => Number.isInteger(x) && x >= low && x <= high;
+const index = integer(1, 65535);
+const line = x => typeof x === 'string' && x.length <= 4096 && !/[\p{Cc}\p{Cs}]/u.test(x);
+const phrase = x => line(x) && x.length > 0;
+const flag = x => typeof x === 'boolean';
+const row = x => Array.isArray(x) && x.length > 0 && x.length <= 20 && x.every(line);
+const definitions = {
+  format: ['Format a unique phrase. Include at least one property.',
+    { target: phrase }, { bold: flag, italic: flag, underline: flag, font: x => phrase(x) && x.length <= 64,
+      size: integer(1, 1638), color: x => typeof x === 'string' && /^#[\da-f]{6}$/i.test(x) }],
+  style: ['Set the paragraph containing a unique phrase. level 0 = Normal, 1–9 = Heading.',
+    { target: phrase, level: integer(0, 9) }],
+  insertTable: ['Append a rectangular table. rows is a 2D string array, up to 50 × 20.',
+    { rows: x => Array.isArray(x) && x.length > 0 && x.length <= 50 && x.every(r => row(r) && r.length === x[0].length) }],
+  setCell: ['Replace one simple, unmerged table cell. All indexes start at 1.',
+    { table: index, row: index, column: index, text: line }],
+  addRow: ['Append one blank table row.', { table: index }],
+  addColumn: ['Append one blank table column.', { table: index }],
+  deleteRow: ['Remove one simple row. Keep at least one row.', { table: index, row: index }],
+  deleteColumn: ['Remove one simple column. Keep at least one column.', { table: index, column: index }],
+  comment: ['Add a comment on a unique phrase.', { target: phrase, text: phrase }],
+  deleteComment: ['Remove one comment by its current 1-based index.', { index }],
+  suggest: ['Replace a unique phrase as a tracked change, preserving the tracking setting.', { target: phrase, text: line }],
+  trackChanges: ['Set Track Changes for future edits in Word.', { enabled: flag }],
+  acceptRevision: ['Accept exactly one tracked revision by its current 1-based index.', { index }],
+  rejectRevision: ['Reject exactly one tracked revision by its current 1-based index.', { index }],
+  header: ['Set a simple primary header for one section. Linked sections are protected.', { section: index, text: line }],
+  footer: ['Set a simple primary footer for one section. Linked sections are protected.', { section: index, text: line }],
+  insertImage: ['Append an embedded PNG as base64 (96 KiB maximum). width is in points. Never supply a file path.',
+    { png: x => typeof x === 'string' && x.length <= 131000 && /^iVBORw0KGgo[A-Za-z0-9+/]+=*$/.test(x),
+      width: integer(1, 500) }],
+};
+
+const operations = Object.entries(definitions).map(([name, [summary, fields, optional = {}]]) => ({
+  name, description: summary + ' Required: ' + Object.keys(fields).join(', ') + '.' +
+    (Object.keys(optional).length ? ' Optional: ' + Object.keys(optional).join(', ') + ' (flags, font name, point size, #RRGGBB).' : ''),
+}));
+
+function validate(name, input) {
+  if (typeof name !== 'string' || !Object.hasOwn(definitions, name) ||
+      !input || typeof input !== 'object' || Array.isArray(input) ||
+      Buffer.byteLength(JSON.stringify(input)) > 131072) return false;
+  const [, required, optional = {}] = definitions[name];
+  const allowed = { ...required, ...optional };
+  return Object.keys(required).every(key => Object.hasOwn(input, key)) &&
+    (!Object.keys(optional).length || Object.keys(optional).some(key => Object.hasOwn(input, key))) &&
+    Object.entries(input).every(([key, value]) => Object.hasOwn(allowed, key) && allowed[key](value));
+}
+
+module.exports = { operations, validate };

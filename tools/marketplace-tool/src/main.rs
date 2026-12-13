@@ -9,6 +9,7 @@ mod icon;
 mod import_mcp;
 mod language_index;
 mod layout;
+mod mcp_runtime;
 mod metadata;
 mod model;
 mod package;

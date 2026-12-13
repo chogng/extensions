@@ -1,1 +1,7 @@
 src/plugins/docs/*/server/*.py text eol=lf
+**/mcp-dependencies/*.whl binary
+**/mcp-dependencies/*.tgz binary
+src/plugins/sheets/*/server/*.py text eol=lf
+src/plugins/sheets/*/server/provider.cjs text eol=lf
+src/plugins/slides/*/server/*.py text eol=lf
+src/plugins/slides/*/server/provider.cjs text eol=lf

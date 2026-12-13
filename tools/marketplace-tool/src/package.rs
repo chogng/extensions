@@ -136,6 +136,8 @@ pub(crate) enum McpDefinition {
         command: PackagePath,
         #[serde(default)]
         args: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        runtime: Option<crate::mcp_runtime::RuntimeLock>,
     },
     Http {
         #[serde(rename = "schemaVersion")]
@@ -710,6 +712,7 @@ fn validate_mcp_manifest(
             schema_version,
             command,
             args,
+            runtime,
         } => {
             if schema_version != 1 {
                 return Err("MCP definition schemaVersion must be 1".into());
@@ -718,6 +721,37 @@ fn validate_mcp_manifest(
                 return Err("MCP stdio args are too large".into());
             }
             require_entry(entries, &command, ScannedEntryKind::File, "MCP command")?;
+            if let Some(runtime) = runtime {
+                if fs::metadata(&path)
+                    .map_err(|error| error.to_string())?
+                    .len()
+                    > 64 * 1024
+                {
+                    return Err("MCP runtime definition exceeds 64 KiB".into());
+                }
+                runtime.validate(command.as_str()).map_err(str::to_owned)?;
+                for (relative, digest) in runtime.bundled_archives() {
+                    let relative = PackagePath::new(relative)?;
+                    require_entry(
+                        entries,
+                        &relative,
+                        ScannedEntryKind::File,
+                        "bundled MCP dependency",
+                    )?;
+                    let path = root.join(relative.as_str());
+                    let metadata =
+                        fs::symlink_metadata(&path).map_err(|error| error.to_string())?;
+                    let snapshot = independent_file(&path, &metadata)?
+                        .ok_or_else(|| format!("invalid bundled MCP dependency '{relative}'"))?;
+                    let mut hasher = Sha256::new();
+                    hash_file(&mut hasher, &path, &relative, snapshot)?;
+                    if format!("{:x}", hasher.finalize()) != digest {
+                        return Err(format!(
+                            "bundled MCP dependency '{relative}' has a SHA-256 mismatch"
+                        ));
+                    }
+                }
+            }
             validate_executable_mode(&root.join(command.as_str()), &command)
         }
         McpDefinition::Http {

@@ -1,0 +1,93 @@
+import hashlib
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from tools import bundle_mcp_dependencies as bundler
+
+
+class OfflineDependenciesTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.selector = "plugins/test/1.0.0"
+        self.output = self.root / "output"
+        self.archives = self.root / "archives"
+        self.archives.mkdir()
+        self.source = self.root / "src" / self.selector
+        (self.source / "mcp").mkdir(parents=True)
+        self.path = self.source / "mcp/server.json"
+        manifest = self.root / "catalog" / f"{self.selector}.json"
+        manifest.parent.mkdir(parents=True)
+        manifest.write_text(
+            json.dumps(
+                {
+                    "capabilities": [
+                        {"kind": "mcp", "path": "mcp/server.json"},
+                        {"kind": "mcp", "path": "mcp/other.json"},
+                    ]
+                }
+            )
+        )
+        data = b"pinned archive"
+        digest = hashlib.sha256(data).hexdigest()
+        self.archive = self.archives / f"{digest}.tgz"
+        self.archive.write_bytes(data)
+        self.lock = {
+            "type": "node",
+            "version": ">=20",
+            "dependencies": [
+                {
+                    "name": "@demo/example",
+                    "version": "1.2.3",
+                    "artifacts": [{"target": "any", "sha256": digest}],
+                }
+            ],
+        }
+        self.definition = {"transport": "stdio", "runtime": self.lock}
+        self.path.write_text(json.dumps(self.definition))
+        (self.source / "mcp/other.json").write_text(json.dumps(self.definition))
+
+    def test_local_archives_are_deduplicated_without_network_or_input_changes(self):
+        with patch.object(
+            bundler.urllib.request, "build_opener", side_effect=AssertionError
+        ):
+            count = bundler.stage(self.root, self.selector, self.output, self.archives)
+        self.assertEqual(count, 1)
+        for name in ["server", "other"]:
+            staged = json.loads((self.output / f"mcp/{name}.json").read_bytes())
+            self.assertEqual(staged["runtime"]["dependencySource"], "bundled")
+        self.assertEqual(json.loads(self.path.read_bytes()), self.definition)
+        self.assertEqual(
+            (self.output / bundler.DIRECTORY / self.archive.name).read_bytes(),
+            self.archive.read_bytes(),
+        )
+        with self.assertRaises(ValueError):
+            bundler.stage(self.root, self.selector, self.output, self.archives)
+
+    def test_invalid_archive_leaves_no_output(self):
+        self.archive.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256"):
+            bundler.stage(self.root, self.selector, self.output, self.archives)
+        self.assertFalse(self.output.exists())
+        self.archive.unlink()
+        with self.assertRaises(FileNotFoundError):
+            bundler.stage(self.root, self.selector, self.output, self.archives)
+        self.assertFalse(self.output.exists())
+
+    def test_registry_paths_are_fixed(self):
+        url = bundler.registry_url("node", self.lock["dependencies"][0], {})
+        self.assertEqual(
+            url, "https://registry.npmjs.org/@demo/example/-/example-1.2.3.tgz"
+        )
+        with self.assertRaises(ValueError):
+            bundler.registry_url("python", {}, {"wheel": "https://example.com/a.whl"})
+        with self.assertRaises(ValueError):
+            bundler.stage(self.root, "../outside", self.output, self.archives)
+
+
+if __name__ == "__main__":
+    unittest.main()

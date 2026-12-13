@@ -1,0 +1,306 @@
+"""Exercise the packaged Sheets servers through stdio in an isolated workspace."""
+
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[3]
+VERSION = sys.argv.pop(1)
+CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
+PACKAGE = ROOT / "src/plugins/sheets" / VERSION
+W = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def fixture(path, text="销售额", target="worksheets/sheet1.xml"):
+    with ZipFile(path, "w") as archive:
+        archive.writestr("[Content_Types].xml", "<Types/>")
+        archive.writestr(
+            "xl/workbook.xml",
+            f'<workbook xmlns="{W}" xmlns:r="{R}"><sheets>'
+            '<sheet name="Private" state="hidden" r:id="s2"/>'
+            '<sheet name="Report" r:id="s1"/></sheets></workbook>',
+        )
+        archive.writestr(
+            "xl/_rels/workbook.xml.rels",
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            f'<Relationship Id="s1" Type="{R}/worksheet" Target="{target}"/>'
+            f'<Relationship Id="s2" Type="{R}/worksheet" Target="/xl/worksheets/sheet2.xml"/>'
+            "</Relationships>",
+        )
+        archive.writestr(
+            "xl/sharedStrings.xml",
+            f'<sst xmlns="{W}"><si><r><t>{text}</t></r><r><t>!</t></r></si></sst>',
+        )
+        archive.writestr(
+            "xl/worksheets/sheet1.xml",
+            f'<worksheet xmlns="{W}"><sheetData><row r="1">'
+            '<c r="A1" t="s"><v>0</v></c><c r="B1"><v>11</v></c>'
+            '<c r="C1"><f>B1+1</f><v>12</v></c><c r="D1" t="b"><v>1</v></c>'
+            "</row></sheetData></worksheet>",
+        )
+        archive.writestr(
+            "xl/worksheets/sheet2.xml",
+            f'<worksheet xmlns="{W}"><sheetData><row r="2">'
+            '<c r="B2" t="inlineStr"><is><t>Office</t></is></c>'
+            "</row></sheetData></worksheet>",
+        )
+
+
+class Server:
+    def __init__(self, case, isolated=False):
+        name = "sheets"
+        cap = next(
+            c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == name
+        )
+        desc = json.loads((PACKAGE / cap["path"]).read_bytes())
+        cmd = [desc["command"], *desc["args"]]
+        if sys.platform == "win32" or isolated:
+            cmd[:0] = [sys.executable, "-I", "-B", "-X", "utf8"] + (
+                ["-S"] if isolated else []
+            )
+        self.proc = subprocess.Popen(
+            cmd, cwd=PACKAGE, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+        )
+        case.addCleanup(self.close)
+        self.seq = 0
+        info = self.request("initialize", {"protocolVersion": "2025-06-18"})
+        case.assertEqual(info["serverInfo"]["version"], VERSION)
+        self.proc.stdin.write(
+            b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
+        )
+
+    def close(self):
+        self.proc.stdin.close()
+        self.proc.stdout.close()
+        try:
+            self.proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+            self.proc.wait()
+            raise
+
+    def request(self, method, params):
+        self.seq += 1
+        message = {"jsonrpc": "2.0", "id": self.seq, "method": method, "params": params}
+        self.proc.stdin.write(json.dumps(message).encode() + b"\n")
+        self.proc.stdin.flush()
+        reply = json.loads(self.proc.stdout.readline())
+        assert reply["id"] == self.seq, reply
+        return reply["result"]
+
+    def tool(self, tool_name, error=False, **args):
+        result = self.request("tools/call", {"name": tool_name, "arguments": args})
+        text = result["content"][0]["text"]
+        if bool(result.get("isError")) != error:
+            raise AssertionError(text)
+        return text if error else json.loads(text)
+
+
+class SheetsTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.file = self.root / "测试 book.xlsx"
+        self.path = str(self.file)
+        self.out = self.root / "copy.xlsx"
+
+    def test_sheets_and_ranges_without_site_packages(self):
+        self.assertEqual(CATALOG["id"], "ash/sheets")
+        self.assertEqual(CATALOG["developer"], "Ash")
+        fixture(self.file)
+        server = Server(self, isolated=True)
+        (tool,) = server.request("tools/list", {})["tools"]
+        self.assertEqual(tool["name"], "sheets_read")
+        first = server.tool("sheets_read", path=self.path, limit=2)
+        self.assertEqual(first["sheets"], ["Private", "Report"])
+        self.assertEqual(first["sheet"], "Report")
+        self.assertEqual(
+            first["cells"],
+            [{"address": "A1", "value": "销售额!"}, {"address": "B1", "value": 11}],
+        )
+        self.assertEqual(first["next_start"], 3)
+        args = dict(path=self.path, start=3, expected_sha256=first["sha256"])
+        second = server.tool("sheets_read", **args)
+        self.assertEqual(
+            second["cells"],
+            [
+                {"address": "C1", "value": 12, "formula": "=B1+1"},
+                {"address": "D1", "value": True},
+            ],
+        )
+        self.assertIsNone(second["next_start"])
+        private = server.tool(
+            "sheets_read", path=self.path, sheet="Private", range="B2:C3"
+        )
+        self.assertEqual(private["cells"], [{"address": "B2", "value": "Office"}])
+        self.assertEqual(
+            server.tool("sheets_read", path=self.path, range="C1")["cells"],
+            second["cells"][:1],
+        )
+        fixture(self.file, text="changed")
+        server.tool("sheets_read", error=True, **args)
+
+    def test_input_and_package_limits(self):
+        fixture(self.file, text="甲" * 16000)
+        server = Server(self, isolated=True)
+        page = server.tool("sheets_read", path=self.path)
+        self.assertEqual(page["next_start"], 2)
+        second = server.tool(
+            "sheets_read", path=self.path, start=2, expected_sha256=page["sha256"]
+        )
+        self.assertEqual(
+            second["cells"][0], dict(address="A1", value="!", offset=16000)
+        )
+        for args in (
+            {"range": "A0"},
+            {"range": "B2:A3"},
+            {"range": "A1:XFE1"},
+            {"range": "a1"},
+            {"sheet": "missing"},
+            {"limit": 0},
+            {"limit": True},
+            {"start": 2},
+            {"expected_sha256": None},
+            {"path": "relative.xlsx"},
+            {"path": "//host/share/a.xlsx"},
+        ):
+            server.tool("sheets_read", error=True, **{"path": self.path, **args})
+        fixture(self.file, target="https://example.org/a.xlsx")
+        server.tool("sheets_read", error=True, path=self.path)
+        fixture(self.file, text="<!DOCTYPE bad>")
+        server.tool("sheets_read", error=True, path=self.path)
+        self.file.write_bytes(b"invalid")
+        server.tool("sheets_read", error=True, path=self.path)
+        server.proc.stdin.write(b"x" * 140000 + b"\n")
+        server.proc.stdin.flush()
+        self.assertEqual(
+            json.loads(server.proc.stdout.readline())["error"]["code"], -32600
+        )
+        self.assertEqual(server.request("ping", {}), {})
+
+    def test_create_and_revise_without_overwriting(self):
+        from openpyxl import load_workbook
+
+        server = Server(self)
+        self.assertEqual(
+            [tool["name"] for tool in server.request("tools/list", {})["tools"]],
+            ["sheets_read", "sheets_create", "sheets_edit_copy"],
+        )
+        sheet = "汇总"
+        initial = [
+            dict(type="addSheet", sheet=sheet),
+            dict(
+                type="setValues",
+                sheet=sheet,
+                range="A1:B3",
+                values=[["=literal", "Amount"], ["笔记", 20], [True, 45.5]],
+            ),
+            dict(type="setFormula", sheet=sheet, range="B4", formula="=SUM(B2:B3)"),
+            dict(type="format", sheet=sheet, range="A1:B1", bold=True, fill="#112233"),
+        ]
+        created = server.tool("sheets_create", output=self.path, operations=initial)
+        original = self.file.read_bytes()
+        self.assertEqual(created["sha256"], hashlib.sha256(original).hexdigest())
+        self.assertTrue(created["saved"])
+        self.assertEqual(created["sheets"], [sheet])
+        book = load_workbook(self.file)
+        self.assertEqual(book.active["A1"].data_type, "s")
+        self.assertEqual(book.active["A1"].value, "=literal")
+        self.assertEqual(book.active["B4"].value, "=SUM(B2:B3)")
+        self.assertEqual(book.active["B4"].data_type, "f")
+        self.assertEqual(book.active["B1"].fill.fgColor.rgb, "FF112233")
+        self.assertTrue(book.active["A1"].font.bold)
+        book.close()
+        read = server.tool("sheets_read", path=self.path)
+        self.assertEqual(
+            read["cells"][-1],
+            {"address": "B4", "value": None, "formula": "=SUM(B2:B3)"},
+        )
+        updates = [
+            dict(type="addSheet", sheet="Details"),
+            dict(type="setValues", sheet=sheet, range="A2:B2", values=[[None, 42]]),
+            dict(
+                type="setFormula",
+                sheet=sheet,
+                range="B4",
+                formula="=ROUND(AVERAGE(B2:B3),2)",
+            ),
+            dict(
+                type="format",
+                sheet=sheet,
+                range="B2:B4",
+                numberFormat="0.00",
+                italic=True,
+            ),
+        ]
+        args = dict(
+            path=self.path, expected_sha256=read["sha256"], output=str(self.out)
+        )
+        server.tool("sheets_create", error=True, output=self.path, operations=initial)
+        server.tool(
+            "sheets_edit_copy",
+            error=True,
+            operations=updates,
+            **{**args, "expected_sha256": "0" * 64},
+        )
+        self.assertFalse(self.out.exists())
+        result = server.tool("sheets_edit_copy", operations=updates, **args)
+        self.assertEqual(result["sheets"], [sheet, "Details"])
+        self.assertEqual(
+            result["sha256"], hashlib.sha256(self.out.read_bytes()).hexdigest()
+        )
+        self.assertEqual(self.file.read_bytes(), original)
+        copy = load_workbook(self.out)
+        self.assertIsNone(copy.active["A2"].value)
+        self.assertEqual(copy.active["B2"].value, 42)
+        self.assertTrue(copy.active["B2"].font.italic)
+        self.assertEqual(copy.active["B4"].number_format, "0.00")
+        self.assertEqual(copy.active["B4"].value, updates[2]["formula"])
+        copy.close()
+        server.tool("sheets_edit_copy", error=True, operations=updates, **args)
+
+    def test_write_rejections(self):
+        server = Server(self)
+        sheet = "Sales"
+        add = dict(type="addSheet", sheet=sheet)
+        formula = dict(type="setFormula", sheet=sheet, range="B1", formula="=A1+1")
+        style = dict(type="format", sheet=sheet, range="A1")
+        for op in (
+            add,
+            {**add, "sheet": "bad:name"},
+            style,
+            {**style, "bold": 1},
+            {**style, "fill": "red"},
+            {**style, "numberFormat": "unauthorized"},
+            {**style, "bold": True, "range": "A1:A1025"},
+            {**formula, "formula": "=Sheet2!A1"},
+            {**formula, "formula": "=UNKNOWN(A1)"},
+            {**formula, "formula": "=LOG10(A1)"},
+            {**formula, "formula": "=ROUND(A1)"},
+            {**formula, "formula": "=SUM(B1:B2"},
+            {**formula, "formula": "=1+"},
+            {**formula, "formula": "=XFE1"},
+            {**formula, "range": "A2:A3"},
+            {**formula, "other": 1},
+            dict(type="setValues", sheet=sheet, range="A1:B2", values=[[1], [2, 3]]),
+        ):
+            server.tool(
+                "sheets_create", error=True, output=self.path, operations=[add, op]
+            )
+            self.assertFalse(self.file.exists())
+        server.tool("sheets_create", error=True, output=self.path, operations=[formula])
+        server.tool(
+            "sheets_create", error=True, output="relative.xlsx", operations=[add]
+        )
+        self.assertFalse(self.file.exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

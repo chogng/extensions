@@ -106,6 +106,78 @@ moving tag such as `latest`. Document the required runtime, package manager, fir
 access, and cache behavior in the package README. Vendor the complete upstream dependency tree only
 when the package explicitly promises offline or fully self-contained execution.
 
+#### Managed Python and Node.js servers
+
+A packaged stdio definition can include a `runtime` lock. Declare one per server so different
+servers in a Plugin can use different environments. Keep the command executable and relative
+to the signed package. See the [Docs Python lock](../src/plugins/docs/0.6.0/mcp/docs.json)
+and [Word provider](../src/plugins/docs/0.6.0/mcp/document-provider.json).
+
+```json
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/example.mjs",
+  "args": [],
+  "runtime": {
+    "type": "node",
+    "version": ">=20",
+    "dependencies": [{
+      "name": "is-number",
+      "version": "7.0.0",
+      "artifacts": [{
+        "target": "any",
+        "sha256": "7b75c1057198cf97696909a9bee176c9c5e9bcb5b03bf3ecef2f484defadd51e"
+      }]
+    }]
+  }
+}
+```
+
+- Use `python` for a `.py` entry and `node` for `.cjs`, `.mjs` or `.js`. Specify a nonempty
+  semver version requirement for the host interpreter. Keep the whole MCP definition within 64 KiB.
+- Lock every direct and transitive library in one flat list of up to 128 distinct names.
+  Pin three-part release versions and lowercase SHA-256 hashes of the original archives.
+  An empty list means the server uses only the interpreter and packaged code.
+- Python names use normalized lowercase hyphenated spelling. Each artifact gives the `wheel`
+  path relative to `https://files.pythonhosted.org/packages/`. Use `any` for a pure
+  Python 3 wheel (including `py2.py3-none-any`) or provide a CPython wheel per supported target and constrain the ABI
+  minor version. Supported triples pair `x86_64` or `aarch64` with `pc-windows-msvc`,
+  `apple-darwin`, `unknown-linux-gnu` or `unknown-linux-musl`.
+- Node packages use one `any` tarball per package from the canonical npm registry.
+  Select libraries that work with a flat node_modules tree and require no installation scripts.
+  Keep node_modules outside the payload. Source builds, package scripts, editable dependencies,
+  Python wheel data relocation and .pth files are unsupported.
+- Document runtime and network requirements. Hosts can prepare isolated environments during
+  installation, reusing verified archives across packages. The publisher validates the declaration
+  without fetching dependencies or running code. Use a new package version for lock changes.
+
+#### Offline dependency archives
+
+Leave `runtime.dependencySource` unset or set it to `"registry"` for normal installations.
+For an offline release set it to `"bundled"` on every managed stdio server. Keep the same
+version pins, targets, hashes and wheel paths. Place the original archives at the package root
+under `mcp-dependencies/<lowercase-sha256>.whl` for Python or
+`mcp-dependencies/<lowercase-sha256>.tgz` for Node.js. One file can serve several entries.
+The publisher checks every declared target. The host reads only the selected target from
+the signed package, verifies its digest and rejects missing or damaged files without trying
+the network or cache. The usual 16 MiB file and 256 MiB package limits apply.
+
+The [staging helper](../tools/bundle_mcp_dependencies.py) takes a validated release selector
+and a new output directory. Use Python 3.11+ in the repository root. On a connected build
+machine, run the first command to download pinned files. The second command demonstrates
+rebuilding from an existing archive directory with no downloads.
+
+```sh
+python tools/bundle_mcp_dependencies.py plugins/docs/0.6.0 dist/offline/docs --download
+python tools/bundle_mcp_dependencies.py plugins/docs/0.6.0 dist/rebuilt/docs --archives dist/offline/docs/mcp-dependencies
+```
+
+The output is an unsigned staging directory. Review redistribution licenses, notices and
+runtime requirements, then use the normal validation and signing process for a new release.
+Never modify a published payload or reuse its version. Offline dependency delivery still
+requires a host-provided interpreter and a trusted channel for the signed plugin itself.
+
 ### Language
 
 Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and

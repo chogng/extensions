@@ -327,6 +327,7 @@ fn prepare_import(
                 schema_version: 1,
                 command,
                 args: Vec::new(),
+                runtime: None,
             }
         }
     };

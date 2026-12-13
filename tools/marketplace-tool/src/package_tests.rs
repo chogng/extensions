@@ -194,6 +194,66 @@ fn declared_consumer_metadata_is_collected_without_product_parsing() {
 }
 
 #[test]
+fn bundled_mcp_requires_verified_archives_for_every_declared_target() {
+    use sha2::Digest;
+    use sha2::Sha256;
+
+    let root = TempDir::new().unwrap();
+    let dir = root.path();
+    fs::create_dir(dir.join("mcp")).unwrap();
+    fs::create_dir(dir.join("server")).unwrap();
+    fs::create_dir(dir.join("mcp-dependencies")).unwrap();
+    let server = dir.join("server/sample.py");
+    fs::write(&server, "#!/usr/bin/env python3\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let manifest = crate::model::PackagePath::new("mcp/package.json").unwrap();
+    let validate = || {
+        let package = super::scan_and_digest(dir)?;
+        super::validate_mcp_manifest(dir, &manifest, &package.entries)
+    };
+    let artifact = |target, platform| {
+        json!({
+            "target":target,
+            "sha256":format!("{:x}", Sha256::digest(platform)),
+            "wheel":format!("aa/bb/{}/sample-1.0.0-cp313-cp313-{platform}.whl", "1".repeat(60))
+        })
+    };
+    let artifacts = [
+        artifact("x86_64-pc-windows-msvc", "win_amd64"),
+        artifact("aarch64-pc-windows-msvc", "win_arm64"),
+    ];
+    let write_definition = |source| {
+        let definition = json!({
+            "schemaVersion":1,"transport":"stdio","command":"server/sample.py",
+            "runtime":{"type":"python","version":"~3.13.0","dependencySource":source,
+                "dependencies":[{"name":"sample","version":"1.0.0","artifacts":artifacts}]}
+        });
+        fs::write(dir.join(manifest.as_str()), definition.to_string()).unwrap();
+    };
+    write_definition("registry");
+    validate().unwrap();
+    write_definition("unknown");
+    assert!(validate().is_err());
+    write_definition("bundled");
+    let path = |index: usize| {
+        dir.join(format!(
+            "mcp-dependencies/{}.whl",
+            artifacts[index]["sha256"].as_str().unwrap()
+        ))
+    };
+    fs::write(path(0), "win_amd64").unwrap();
+    assert!(validate().unwrap_err().contains("does not exist"));
+    fs::write(path(1), "modified").unwrap();
+    assert!(validate().unwrap_err().contains("SHA-256 mismatch"));
+    fs::write(path(1), "win_arm64").unwrap();
+    validate().unwrap();
+}
+
+#[test]
 fn remote_mcp_package_validates_without_a_local_server() {
     let root = TempDir::new().unwrap();
     fs::create_dir_all(root.path().join("mcp")).unwrap();

@@ -180,6 +180,33 @@ class DocsPluginTests(unittest.TestCase):
     def test_supported_windows(self):
         self.assertEqual(CATALOG["uiTargets"], ["ide", "agents"])
 
+    @unittest.skipUnless(VERSION == "0.6.0", "Managed runtime release")
+    def test_managed_runtime_locks(self):
+        self.assertEqual(CATALOG["developer"], "Ash")
+        self.assertEqual(CATALOG["updatedAt"], "2026-12-13")
+
+        def runtime(name):
+            return json.loads((PACKAGE / f"mcp/{name}.json").read_bytes())["runtime"]
+
+        provider = runtime("document-provider")
+        self.assertEqual(provider, {"type": "node", "version": ">=20", "dependencies": []})
+        lock = runtime("docs")
+        self.assertEqual(lock["type"], "python")
+        self.assertEqual(lock["version"], "~3.13.0")
+        self.assertEqual(
+            {dep["name"]: dep["version"] for dep in lock["dependencies"]},
+            {"python-docx": "1.2.0", "typing-extensions": "4.16.0", "lxml": "6.2.1"},
+        )
+        for dep in lock["dependencies"]:
+            targets = {artifact["target"] for artifact in dep["artifacts"]}
+            if dep["name"] == "lxml":
+                self.assertEqual(len(targets), 8)
+                self.assertIn("x86_64-pc-windows-msvc", targets)
+                for artifact in dep["artifacts"]:
+                    self.assertIn("-cp313-cp313-", artifact["wheel"])
+            else:
+                self.assertEqual(targets, {"any"})
+
     def test_discovery_and_read_only_ordered_body(self):
         digest = document(
             self.file,
