@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/docs",
+  "version": "0.11.0",
+  "displayName": "Word",
+  "description": {
+    "en": "Search and format open Word documents, review changes, and create or revise DOCX copies.",
+    "zh-CN": "查找和排版 Word 正文、审阅修订，或新建 DOCX、编辑文件副本。"
+  },
+  "overview": {
+    "en": "In Word on Windows, bring the document forward. Choose Connect Microsoft Word in Agent Chat and confirm its name. Read unsaved text, change fonts and headings, edit simple tables, insert a PNG, review comments and tracked changes, and update simple headers and footers. Word controls saving and undo. Text and review previews can be shared with the selected model. Find passages, insert paragraphs, adjust spacing and pagination, highlight text, repeat table headers and shade cells. In saved DOCX files, search body text, list standard headings or read a specific table.\n\nLive edits require desktop Word, Windows PowerShell and a host with Node.js and support for session-bound MCP tools. The host prepares managed Node.js 20+ and Python 3.13 environments at installation. Missing pinned DOCX dependencies are downloaded from PyPI once. Existing files are never overwritten by these file tools. List tables and read sections by heading in DOCX files.",
+    "zh-CN": "在 Windows 桌面版 Word 中切到目标文档，在 Agent 窗口的聊天中选择“连接 Microsoft Word”并确认文档名。可以读取未保存的正文，设置字体和标题，编辑简单表格，插入 PNG 图片，处理批注和修订，或修改简单的页眉页脚。保存和撤销由 Word 负责。聊天读取的正文和审阅预览可能发送给所选模型。支持查找正文、插入段落、调整间距和分页、突出显示文字、跨页重复表头及设置单元格底色。对已保存的 DOCX，还可以搜索正文、列出标准标题或按编号读取表格。\n\n实时编辑需要桌面版 Word、Windows PowerShell，以及提供 Node.js 并支持聊天绑定工具的宿主。安装时宿主会准备 Node.js 20 或更高版本和 Python 3.13 的独立环境，并从 PyPI 下载尚未缓存的 DOCX 依赖。文件工具不会覆盖已有文件。可列出 DOCX 表格，按标题读取章节。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/word-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word-files",
+      "path": "mcp/word-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word-live",
+      "path": "mcp/word-live.json"
+    },
+    {
+      "kind": "skill",
+      "id": "word",
+      "path": "skills/word"
+    }
+  ],
+  "uiTargets": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}

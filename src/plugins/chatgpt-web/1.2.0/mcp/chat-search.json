@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/chatgpt-web.mjs",
+  "args": [
+    "--search"
+  ],
+  "runtime": {
+    "type": "node",
+    "version": ">=22",
+    "dependencies": []
+  }
+}

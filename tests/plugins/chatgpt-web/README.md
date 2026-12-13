@@ -1,7 +1,7 @@
 # ChatGPT Web tests
 
-Run `node tests/plugins/chatgpt-web/test.mjs 1.1.0` in this repository to
-check the archive reader and the app-only page declaration. The same runner
+Run `node tests/plugins/chatgpt-web/test.mjs 1.2.0` in this repository to
+check local export search, the archive reader and the app-only page declaration. The same runner
 accepts 1.0.0, 1.0.1 and 1.0.2 for the published packages.
 
 For desktop integration, build and verify a local signed distribution. In a

@@ -1,0 +1,3 @@
+icon.svg uses the Linear logomark to identify the integrated service.
+Source: https://linear.app/brand
+The mark belongs to its respective owner and is excluded from the package license.

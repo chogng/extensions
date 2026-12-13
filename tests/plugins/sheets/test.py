@@ -13,7 +13,9 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/sheets" / VERSION
-EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1"} else []
+EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1", "0.6.0"} else []
+if VERSION == "0.6.0":
+    EXTRA_READS += ['find_file_duplicates', 'list_file_errors']
 if VERSION == "0.1.0":
     FILE_SERVER = "sheets"
     READ, CREATE, EDIT_COPY = "sheets_read", "sheets_create", "sheets_edit_copy"
@@ -132,6 +134,19 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(server.tool("find_in_file", path=self.path, query="销售")["cells"][0]["address"], "A1")
         server.tool("find_in_file", path=self.path, query="", error=True)
         server.tool("list_file_formulas", path=self.path, expected_sha256="0" * 64, error=True)
+        if VERSION == "0.6.0":
+            from openpyxl import Workbook
+
+            book = Workbook()
+            book.active.append([1, True, "1", 1, "#DIV/0!", "1"])
+            book.save(self.file)
+            hits = server.tool("find_file_duplicates", path=self.path, limit=1)
+            self.assertEqual(hits["cells"], [{"address": "D1", "value": 1, "first_address": "A1"}])
+            page = server.tool("find_file_duplicates", path=self.path, start=hits["next_start"],
+                               expected_sha256=hits["sha256"])
+            self.assertEqual(page["cells"][0]["first_address"], "C1")
+            self.assertEqual(server.tool("list_file_errors", path=self.path)["cells"][0]["address"], "E1")
+            self.assertFalse(server.tool("list_file_errors", path=self.path, range="A1:D1")["cells"])
         region = dict(sheet="Report", range="A1:B2")
         ops = [
             dict(type="addSheet", sheet="Report"),
@@ -308,7 +323,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1"}, "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 

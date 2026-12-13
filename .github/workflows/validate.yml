@@ -51,9 +51,9 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/office"
           case "$PLUGIN" in
-            docs) lock=0.10.1/mcp/word-files.json ;;
-            sheets) lock=0.5.1/mcp/excel-files.json ;;
-            slides) lock=0.5.1/mcp/powerpoint-files.json ;;
+            docs) lock=0.11.0/mcp/word-files.json ;;
+            sheets) lock=0.6.0/mcp/excel-files.json ;;
+            slides) lock=0.6.0/mcp/powerpoint-files.json ;;
           esac
           jq -er '.runtime.dependencies[] | .artifacts
             | map(select(.target == "any" or .target == "x86_64-unknown-linux-gnu"))

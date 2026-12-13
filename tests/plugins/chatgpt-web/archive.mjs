@@ -36,7 +36,8 @@ test('the declared command provides a local app-only MCP archive reader and cons
   assert.equal(manifest.id, version === '1.1.0' ? 'marketplace/chatgpt-web' : 'ash/chatgpt-web');
   assert.equal(manifest.version, version);
   assert.deepEqual(manifest.uiTargets, ['agents']);
-  assert.deepEqual(manifest.capabilities.map(c => [c.kind, c.id]), [['mcp', 'chat-archive'], ['mcp', 'chat-session']]);
+  assert.deepEqual(manifest.capabilities.map(c => [c.kind, c.id]), [['mcp', 'chat-archive'], ['mcp', 'chat-session'],
+    ...(version === '1.2.0' ? [['mcp', 'chat-search']] : [])]);
   const [entry] = manifest.capabilities;
   const { command, args } = JSON.parse(readFileSync(new URL(entry.path, root)));
   const transferId = randomUUID();
@@ -139,4 +140,27 @@ test('page order, UTF-8 byte boundaries, cancellation and concurrent readers are
   archive(start);
   assert.throws(() => archive({ ...start, index: 3 }));
   assert.equal(convert([conversation]).sessions.length, 1);
+});
+
+if (version === '1.2.0') test('export search isolates current branch, paginates and rejects other files', async t => {
+  const { exercise } = await import('../../local_analysis.mjs');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const dir = mkdtempSync(join(tmpdir(), 'chat-search-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'conversations-001.json');
+  const data = JSON.stringify(Array.from({ length: 21 }, (_, i) => ({ ...conversation, id: String(i) })));
+  writeFileSync(path, data);
+  writeFileSync(join(dir, 'other.json'), data);
+  const [hits, tail, hidden, detached, role, bad] = exercise('chatgpt-web', 'chat-search', 'search_export', [
+    { path, query: '文档' }, { path, query: '文档', start: 21 }, { path, query: 'private' },
+    { path, query: 'replaced' }, { path, query: '文档', role: 'user' }, { path: join(dir, 'other.json'), query: '文档' },
+  ]);
+  assert.equal(hits.matches.length, 20);
+  assert.equal(hits.next_start, 21);
+  assert.equal(tail.matches[0].conversation, '20');
+  assert.equal(tail.next_start, null);
+  for (const result of [hidden, detached, role]) assert.deepEqual(result.matches, []);
+  assert.equal(bad, null);
 });

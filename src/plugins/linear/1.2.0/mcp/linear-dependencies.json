@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/linear-dependencies.mjs",
+  "args": [],
+  "runtime": {
+    "type": "node",
+    "version": ">=20",
+    "dependencies": []
+  }
+}
