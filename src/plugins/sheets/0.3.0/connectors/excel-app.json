@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "excel",
+  "displayName": "Microsoft Excel",
+  "authentication": "none",
+  "mcpServer": "excel"
+}

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/docs",
+  "version": "0.8.0",
+  "displayName": "Word",
+  "description": {
+    "en": "Edit a document open in Word on Windows, or create and revise local DOCX files.",
+    "zh-CN": "编辑 Windows 版 Word 中打开的文档，或新建本地 DOCX 文件、修改文件副本。"
+  },
+  "overview": {
+    "en": "In Word on Windows, bring the document forward. Choose Connect Microsoft Word in Chat and confirm its name. Read unsaved text, change fonts and headings, edit simple tables, insert a PNG, review comments and tracked changes, and update simple headers and footers. Word controls saving and undo. Text and review previews can be shared with the selected model.\n\nLive edits require desktop Word, Windows PowerShell and a host with Node.js and support for session-bound MCP tools. The host prepares managed Node.js 20+ and Python 3.13 environments at installation. Missing pinned DOCX dependencies are downloaded from PyPI once. Existing files are never overwritten by these file tools.",
+    "zh-CN": "在 Windows 桌面版 Word 中切到目标文档，在聊天中选择“连接 Microsoft Word”并确认文档名。可以读取未保存的正文，设置字体和标题，编辑简单表格，插入 PNG 图片，处理批注和修订，或修改简单的页眉页脚。保存和撤销由 Word 负责。聊天读取的正文和审阅预览可能发送给所选模型。\n\n实时编辑需要桌面版 Word、Windows PowerShell，以及提供 Node.js 并支持聊天绑定工具的宿主。安装时宿主会准备 Node.js 20 或更高版本和 Python 3.13 的独立环境，并从 PyPI 下载尚未缓存的 DOCX 依赖。文件工具不会覆盖已有文件。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "word",
+      "path": "connectors/word-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word-files",
+      "path": "mcp/word-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word",
+      "path": "mcp/word.json"
+    },
+    {
+      "kind": "skill",
+      "id": "word",
+      "path": "skills/word"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}

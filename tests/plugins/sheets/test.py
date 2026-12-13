@@ -198,7 +198,7 @@ class SheetsTests(unittest.TestCase):
         server = Server(self)
         tools = server.request("tools/list", {})["tools"]
         self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
-        if VERSION == "0.2.0":
+        if VERSION != "0.1.0":
             for tool in tools:
                 self.assertEqual(tool["_meta"]["ash/toolNamespace"], "excel")
         sheet = "汇总"
@@ -273,6 +273,47 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(copy.active["B4"].value, updates[2]["formula"])
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
+
+    @unittest.skipUnless(VERSION == "0.3.0", "Grid and layout tools")
+    def test_formulas_format_and_layout(self):
+        from openpyxl import load_workbook
+
+        server = Server(self)
+        grid = dict(type="setFormulas", sheet="Data", range="C2:C3", formulas=[["=A2*B2"], ["=A3*B3"]])
+        edits = [
+            dict(type="addSheet", sheet="Data"),
+            dict(type="setValues", sheet="Data", range="A1:C3",
+                 values=[["Units", "Price", "Subtotal"], [2, 10, None], [4, 12, None]]),
+            grid,
+            dict(type="format", sheet="Data", range="C1:C3", align="center", wrap=True,
+                 size=14, color="#345678", numberFormat="0.00"),
+            dict(type="setColumnWidth", sheet="Data", range="A1:C1", width=18),
+            dict(type="freezePanes", sheet="Data", cell="B2"),
+            dict(type="autoFilter", sheet="Data", range="A1:C3"),
+        ]
+        for bad in [
+            {**grid, "formulas": [["=B2"]]},
+            {**grid, "formulas": [["=A2"], ["=INDIRECT(B2)"]]},
+            {**edits[3], "size": True}, {**edits[3], "align": "middle"},
+            {**edits[4], "width": 0}, {**edits[5], "cell": "A1:B2"},
+        ]:
+            server.tool(CREATE, error=True, output=self.path, operations=[edits[0], bad])
+            self.assertFalse(self.file.exists())
+        created = server.tool(CREATE, output=self.path, operations=edits)
+        server.tool(EDIT_COPY, path=self.path, output=str(self.out), expected_sha256=created["sha256"],
+                    operations=[dict(type="clearRange", sheet="Data", range="C3")])
+        sheet = load_workbook(self.out).active
+        self.assertEqual(sheet["C2"].value, "=A2*B2")
+        self.assertIsNone(sheet["C3"].value)
+        self.assertEqual(sheet["C3"].number_format, "0.00")
+        self.assertEqual(sheet["C3"].alignment.horizontal, "center")
+        self.assertTrue(sheet["C3"].alignment.wrap_text)
+        self.assertEqual(sheet["C3"].font.color.rgb, "FF345678")
+        self.assertEqual(sheet["C3"].font.size, 14)
+        self.assertEqual(sheet.column_dimensions["C"].width, 18)
+        self.assertEqual(sheet.freeze_panes, "B2")
+        self.assertEqual(sheet.auto_filter.ref, "A1:C3")
+        self.assertEqual(load_workbook(self.file).active["C3"].value, "=A3*B3")
 
     def test_write_rejections(self):
         server = Server(self)

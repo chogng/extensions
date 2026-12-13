@@ -26,6 +26,9 @@ A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
 
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAAD0lEQVR4nGNUzuxgYGAAAAUNARa/vdbBAAAAAElFTkSuQmCC"
+
+
 def fixture(path, text="甲乙", target="slides/slide2.xml"):
     with ZipFile(path, "w") as archive:
         archive.writestr("[Content_Types].xml", "<Types/>")
@@ -130,7 +133,7 @@ class SlidesTests(unittest.TestCase):
             desc,
             {
                 "schemaVersion": 1,
-                "id": "document-provider",
+                "id": "powerpoint" if VERSION == "0.3.0" else "document-provider",
                 "displayName": "Microsoft PowerPoint",
                 "authentication": "none",
                 "mcpServer": LIVE,
@@ -221,7 +224,7 @@ class SlidesTests(unittest.TestCase):
         server = Server(self)
         tools = server.request("tools/list", {})["tools"]
         self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
-        if VERSION == "0.2.0":
+        if VERSION != "0.1.0":
             for tool in tools:
                 self.assertEqual(tool["_meta"]["ash/toolNamespace"], "powerpoint")
         edits = [
@@ -303,6 +306,65 @@ class SlidesTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), original)
         server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
+    @unittest.skipUnless(VERSION == "0.3.0", "Layout tools")
+    def test_native_objects_and_order(self):
+        from pptx import Presentation
+
+        server = Server(self)
+        frame = dict(slide=1, left=30, top=130, width=410, height=260)
+        chart = dict(type="addChart", **frame, chartType="column", categories=["Q1", "Q2"],
+                     series=[dict(label="Sales", values=[120, 150])], title="Sales")
+        table = dict(type="addTable", **{**frame, "left": 500},
+                     rows=[["Market", "Units"], ["North", "12"]], headerFill="#224455")
+        edits = [
+            dict(type="addBlankSlide"),
+            dict(type="setBackground", slide=1, color="#F2F3F4"),
+            dict(type="addShape", slide=1, shape="roundedRectangle", fill="#203060",
+                 left=24, top=18, width=895, height=80),
+            dict(type="addTextBox", slide=1, text="Report", left=40, top=27, width=860,
+                 height=55, color="#FFFFFF", size=28, bold=True, align="center"),
+            chart, table,
+            dict(type="setNotes", slide=1, text="Private notes"),
+            dict(type="addSlide", title="Cover"),
+            dict(type="moveSlide", slide=2, position=1),
+            dict(type="setSlideHidden", slide=2, hidden=True),
+        ]
+        created = server.tool(CREATE, output=self.path, operations=edits)
+        read = server.tool(READ, path=self.path)
+        self.assertEqual((read["width"], read["height"]), (960, 540))
+        self.assertNotIn("Private notes", str(read))
+        cover, shape, title, graph, header, row = read["blocks"]
+        self.assertEqual((cover["text"], shape["geometry"], graph["kind"]), ("Cover", "roundRect", "chart"))
+        self.assertEqual((title["background"], row["hidden"], row["slide"]), ("#F2F3F4", True, 2))
+        self.assertEqual(header["shapeId"], row["shapeId"])
+        args = dict(path=self.path, output=str(self.out), expected_sha256=created["sha256"])
+        cell = dict(type="setTableCell", slide=2, shapeId=row["shapeId"], row=2, column=2, text="25")
+        move = dict(type="moveShape", **{**frame, "slide": 2, "shapeId": shape["shapeId"], "top": 20, "height": 60})
+        for bad in [
+            {**chart, "categories": ["Only one"]}, {**chart, "series": [dict(label="=A1", values=[1,2])]},
+            {**chart, "chartType": "pie", "series": [dict(label="A", values=[-1, 1])]},
+            {**table, "rows": [["x"], []]}, {**cell, "row": 5}, {**move, "left": 950},
+            dict(type="moveSlide", slide=1, position=3),
+        ]:
+            server.tool(EDIT_COPY, error=True, operations=[cell, bad], **args)
+            self.assertFalse(self.out.exists())
+        picture = dict(type="addImage", slide=2, left=40, top=410, width=200, height=80, png=PNG)
+        server.tool(EDIT_COPY, error=True, operations=[{**picture, "png": PNG[:32]}], **args)
+        server.tool(EDIT_COPY, operations=[move, cell, picture], **args)
+        check = server.tool(READ, path=str(self.out), include_notes=True)
+        self.assertEqual(check["blocks"][1]["top"], 20)
+        self.assertEqual(check["blocks"][-2]["kind"], "picture")
+        self.assertEqual(check["blocks"][-2]["width"], 160)
+        self.assertEqual(check["blocks"][-3]["text"], "North\t25")
+        self.assertEqual(check["blocks"][-1]["text"], "Private notes")
+        deck = Presentation(self.out)
+        slide = deck.slides[1]
+        self.assertEqual(str(slide.shapes[0].fill.fore_color.rgb), "203060")
+        self.assertTrue(slide.shapes[1].text_frame.paragraphs[0].runs[0].font.bold)
+        self.assertEqual(tuple(slide.shapes[2].chart.series[0].values), (120, 150))
+        self.assertEqual(str(slide.shapes[3].table.cell(0, 0).fill.fore_color.rgb), "224455")
+        self.assertEqual(hashlib.sha256(self.file.read_bytes()).hexdigest(), created["sha256"])
+
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows PowerShell")
     def test_worker_with_simulated_presentation(self):
         # Replace only the COM lookup in an isolated copy. Never touch a running app.
@@ -331,6 +393,10 @@ class SlidesTests(unittest.TestCase):
                 name = "read_presentation"
                 if action == "apply":
                     name = {
+                        "addBlankSlide": "add_blank_slide", "moveSlide": "move_slide",
+                        "setSlideHidden": "set_slide_hidden", "setBackground": "set_background",
+                        "addImage": "add_image", "addShape": "add_shape", "moveShape": "move_shape",
+                        "addTable": "add_table", "setTableCell": "set_table_cell",
                         "format": "format_text", "addSlide": "add_slide",
                         "addTextBox": "add_text_box", "replaceText": "replace_text",
                     }[kwargs.pop("name")]
@@ -397,6 +463,29 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", {**box, "height": 600}, "invalid")
         apply("addTextBox", box)
         self.assertEqual(snapshot()["details"]["shapeCount"], 3)
+        if VERSION == "0.3.0":
+            apply("setBackground", dict(slide=1, color="#FEAB01"))
+            apply("format", {**target, "align": "right"})
+            frame = dict(slide=1, left=20, top=30, width=200, height=90)
+            apply("addShape", {**frame, "shape": "ellipse", "fill": "#112233", "line": "#EEAA11"})
+            apply("moveShape", {**frame, "left": 40, "shapeId": 14})
+            apply("addTable", {**frame, "rows": [["one", "two"], ["three", ""]], "headerFill": "#EEAA11"})
+            apply("setTableCell", dict(slide=1, shapeId=15, row=2, column=2, text="four"))
+            apply("addImage", {**frame, "png": PNG})
+            apply("setSlideHidden", dict(slide=1, hidden=True))
+            apply("addBlankSlide", {})
+            apply("moveSlide", dict(slide=1, position=2))
+            first, last = map(json.loads, snapshot()["content"].splitlines())
+            self.assertTrue(last["hidden"])
+            self.assertEqual(first["shapeCount"], 0)
+            self.assertEqual(last["backgroundBgr"], 0x01ABFE)
+            self.assertEqual(last["textShapes"][0]["align"], 3)
+            self.assertEqual(last["objects"][2]["width"], 180)
+            self.assertEqual(last["objects"][2]["left"], 30)
+            self.assertEqual(last["objects"][0]["left"], 40)
+            self.assertEqual(last["objects"][0]["fillBgr"], 0x332211)
+            self.assertEqual(last["objects"][1]["rows"][1], ["three", "four"])
+            apply("moveSlide", dict(slide=2, position=1))
         revision = snapshot()["revision"]
         state.write_text("changed")
         self.assertEqual(
@@ -407,7 +496,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", box, "protected")
         state.write_text("switched")
         apply("addTextBox", box, "inactive")
-        self.assertEqual(snapshot()["details"]["shapeCount"], 3)
+        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION == "0.3.0" else 3)
         self.assertEqual(call("disconnect")["kind"], "disconnected")
         self.assertEqual(call("read", offset=0)["kind"], "unavailable")
 

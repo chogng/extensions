@@ -45,7 +45,7 @@ try {
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName = (Get-Command node.exe).Source
     $proc.StartInfo.WorkingDirectory = (Get-Location).Path
-    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.2.0/server/provider.cjs'
+    $proc.StartInfo.Arguments = 'src/plugins/sheets/0.3.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput = $true
     $proc.StartInfo.RedirectStandardOutput = $true
     $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false)
@@ -77,6 +77,13 @@ try {
     Test-Change set_formula $formula
     $body = ConvertFrom-Json -InputObject (Read-Workbook).content
     if ($body.cells[3].formula -cne $formula.formula -or $body.cells[3].value -ne 31 -or $sheet.Range('A4').Value2 -ne 31) { throw 'Formula mismatch' }
+    Test-Change set_formulas @{sheet='费用'; range='D2:D3'; formulas=@(@('=A2*2'),@('=A3*2'))}
+    if ($sheet.Range('D2').Value2 -ne 20 -or $sheet.Range('D3').Value2 -ne 42) { throw 'Grid mismatch' }
+    Test-Change format_range @{sheet='费用';range='D2:D3';align='center';color='#223344';size=14;wrap=$true}
+    Test-Change clear_range @{sheet='费用'; range='D2:D3'}
+    if ($null -ne $sheet.Range('D2').Value2 -or $sheet.Range('D3').HasFormula -or
+        $sheet.Range('D2').Font.Color -ne 0x443322 -or !$sheet.Range('D3').WrapText -or
+        $sheet.Range('D2').HorizontalAlignment -ne -4108) { throw 'Clear or style mismatch' }
     Test-Change set_values @{sheet='费用'; range='B1:C2'; values=@(@('=1+2','0123'),@($true,8.5))}
     if ($sheet.Range('B1').HasFormula -or $sheet.Range('B1').Value2 -cne '=1+2' -or
         $sheet.Range('C1').Value2 -cne '0123' -or $sheet.Range('B2').Value2 -ne $true -or $sheet.Range('C2').Value2 -ne 8.5) { throw 'Incorrect literal types' }

@@ -101,7 +101,7 @@ class DocsPluginTests(unittest.TestCase):
         legacy = VERSION == "0.1.0"
         provider = VERSION not in {"0.1.0", "0.2.0"}
         expected = (
-            "document-provider"
+            ("word" if VERSION == "0.8.0" else "document-provider")
             if provider
             else ("local-docx" if legacy else "word-app")
         )
@@ -113,19 +113,25 @@ class DocsPluginTests(unittest.TestCase):
                 "id": entry["id"],
                 "displayName": "Local Word document" if legacy else "Microsoft Word",
                 "authentication": "none",
-                **({"mcpServer": "word" if VERSION == "0.7.0" else expected} if provider else {}),
+                **({"mcpServer": "word" if FILE_SERVER == "word-files" else expected} if provider else {}),
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        self.assertEqual(skill["id"], "docs")
-        self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
+        name = "word" if VERSION == "0.8.0" else "docs"
+        self.assertEqual(skill["id"], name)
+        skill_dir = PACKAGE / skill["path"]
+        self.assertEqual(skill_dir.name, name)
+        frontmatter = (skill_dir / "SKILL.md").read_text(encoding="utf8").split("---", 2)[1]
+        self.assertIn(f"name: {name}", frontmatter.splitlines())
+        if name == "word":
+            self.assertTrue((skill_dir / "references/word.md").is_file())
 
     @unittest.skipIf(VERSION in {"0.1.0", "0.2.0"}, "Before the packaged provider")
     def test_connection_is_app_only_and_never_reads_an_unknown_binding(self):
         capability = next(
             c
             for c in CATALOG["capabilities"]
-            if c["kind"] == "mcp" and c["id"] == ("word" if VERSION == "0.7.0" else "document-provider")
+            if c["kind"] == "mcp" and c["id"] == ("word" if FILE_SERVER == "word-files" else "document-provider")
         )
         server = json.loads((PACKAGE / capability["path"]).read_bytes())
         self.assertEqual(server["transport"], "stdio")
@@ -168,7 +174,7 @@ class DocsPluginTests(unittest.TestCase):
         tool = replies[1]["result"]["tools"][0]
         self.assertEqual(tool["name"], "document_provider")
         self.assertEqual(tool["_meta"]["ui"]["visibility"], ["app"])
-        if VERSION == "0.7.0":
+        if FILE_SERVER == "word-files":
             names = {entry["name"] for entry in replies[1]["result"]["tools"]}
             self.assertTrue({"accept_revision", "format_text", "read_document"} <= names)
         elif ADVANCED:
@@ -189,7 +195,7 @@ class DocsPluginTests(unittest.TestCase):
     def test_supported_windows(self):
         self.assertEqual(CATALOG["uiTargets"], ["ide", "agents"])
 
-    @unittest.skipUnless(VERSION in {"0.6.0", "0.7.0"}, "Managed runtime release")
+    @unittest.skipUnless(VERSION == "0.6.0" or FILE_SERVER == "word-files", "Managed runtime release")
     def test_managed_runtime_locks(self):
         self.assertEqual(CATALOG["developer"], "Ash")
         self.assertEqual(CATALOG["updatedAt"], "2026-12-13")
@@ -197,7 +203,7 @@ class DocsPluginTests(unittest.TestCase):
         def runtime(name):
             return json.loads((PACKAGE / f"mcp/{name}.json").read_bytes())["runtime"]
 
-        provider = runtime("word" if VERSION == "0.7.0" else "document-provider")
+        provider = runtime("word" if FILE_SERVER == "word-files" else "document-provider")
         self.assertEqual(provider, {"type": "node", "version": ">=20", "dependencies": []})
         lock = runtime(FILE_SERVER)
         self.assertEqual(lock["type"], "python")
@@ -358,7 +364,7 @@ class DocsPluginTests(unittest.TestCase):
             [t["name"] for t in tools["result"]["tools"]],
             [READ, CREATE, EDIT_COPY],
         )
-        if VERSION == "0.7.0":
+        if FILE_SERVER == "word-files":
             for tool in tools["result"]["tools"]:
                 self.assertEqual(tool["_meta"]["ash/toolNamespace"], "word")
         digest = content(created)["sha256"]

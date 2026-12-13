@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "powerpoint",
+  "displayName": "Microsoft PowerPoint",
+  "authentication": "none",
+  "mcpServer": "powerpoint"
+}

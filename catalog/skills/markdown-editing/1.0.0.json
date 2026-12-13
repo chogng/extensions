@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 2,
+  "packageType": "skill",
+  "source": "official",
+  "id": "ash/markdown-editing",
+  "version": "1.0.0",
+  "displayName": "Markdown",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13",
+  "description": {
+    "en": "Edit Markdown files and drafts while preserving links, code blocks and document structure.",
+    "zh-CN": "编辑 Markdown 文件和草稿，保留链接、代码块和文档结构。"
+  },
+  "overview": {
+    "en": "Revise a README, reorganize headings or repair links and tables. Check the changed source and preserve relative paths, front matter and embedded comments. The skill uses the editor and file tools already available in the current chat or session.",
+    "zh-CN": "修改 README、调整标题层级或修复链接和表格。检查改动后的源码，保留相对路径、文档头部元数据和内嵌批注。技能使用当前聊天或会话已有的编辑器和文件工具。"
+  },
+  "capabilities": [
+    {
+      "kind": "skill",
+      "id": "markdown",
+      "path": "skill"
+    }
+  ],
+  "uiTargets": ["ide", "agents"]
+}

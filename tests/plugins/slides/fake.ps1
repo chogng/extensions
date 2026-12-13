@@ -7,6 +7,11 @@ function New-Collection {
     }
     return $collection
 }
+function New-Fill {
+    $fill = [pscustomobject]@{Type=0; ForeColor=[pscustomobject]@{RGB=0}}
+    Add-Member -InputObject $fill -MemberType ScriptMethod -Name Solid -Value { $this.Type=1 }
+    return $fill
+}
 $slides = New-Collection
 Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
     param($index, $layout)
@@ -16,7 +21,7 @@ Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
         param($orientation, $left, $top, $width, $height)
         if ($orientation -ne 1) { throw 'Expected horizontal orientation' }
         $range = [pscustomobject]@{
-            Text=''
+            Text=''; ParagraphFormat=[pscustomobject]@{Alignment=1}
             Font=[pscustomobject]@{Name=''; Size=0; Bold=0; Italic=0; Color=[pscustomobject]@{RGB=0}}
         }
         Add-Member -InputObject $range -MemberType ScriptMethod -Name Characters -Value {
@@ -32,10 +37,49 @@ Add-Member -InputObject $slides -MemberType ScriptMethod -Name Add -Value {
         $this.Items += $box
         return $box
     }
+    Add-Member -InputObject $shapes -MemberType ScriptMethod -Name AddShape -Value {
+        param($kind,$left,$top,$width,$height)
+        $this.Count++
+        $shape = [pscustomobject]@{
+            Id=($this.Count+10); Type=1; Left=$left; Top=$top; Width=$width; Height=$height
+            AutoShapeType=$kind; Fill=(New-Fill); Line=[pscustomobject]@{Visible=0;ForeColor=[pscustomobject]@{RGB=0}}
+        }
+        $this.Items += $shape
+        return $shape
+    }
+    Add-Member -InputObject $shapes -MemberType ScriptMethod -Name AddPicture -Value {
+        param($file,$link,$save,$left,$top,$width,$height)
+        if ($link -ne 0 -or $save -ne -1 -or ![IO.File]::Exists($file)) { throw 'Expected embedded picture' }
+        $shape = $this.AddShape(0,$left,$top,$width,$height)
+        $shape.Type=13
+        return $shape
+    }
+    Add-Member -InputObject $shapes -MemberType ScriptMethod -Name AddTable -Value {
+        param($rows,$columns,$left,$top,$width,$height)
+        $shape = $this.AddShape(0,$left,$top,$width,$height)
+        $shape.Type=19
+        $table = [pscustomobject]@{Rows=@{Count=$rows};Columns=@{Count=$columns};Cells=@{}}
+        Add-Member -InputObject $table -MemberType ScriptMethod -Name Cell -Value {
+            param($r,$c)
+            $key = "$r,$c"
+            if (!$this.Cells[$key]) {
+                $this.Cells[$key] = @{Shape=@{Fill=(New-Fill);TextFrame=@{TextRange=@{Text=''}}}}
+            }
+            return $this.Cells[$key]
+        }
+        Add-Member -InputObject $shape -NotePropertyMembers @{HasTable=-1;Table=$table}
+        return $shape
+    }
     $item = [pscustomobject]@{
+        FollowMasterBackground=-1; Background=@{Fill=(New-Fill)}
         SlideID=($index+255); SlideShowTransition=[pscustomobject]@{Hidden=0}; Shapes=$shapes
     }
     $this.Count++
+    Add-Member -InputObject $item -MemberType ScriptMethod -Name MoveTo -Value {
+        param($position)
+        if ($slides.Count -ne 2 -or $slides.Item($position) -eq $this) { throw 'Expected a swap' }
+        $slides.Items = @($slides.Items[1],$slides.Items[0])
+    }
     $this.Items += $item
     return $item
 }

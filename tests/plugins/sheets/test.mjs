@@ -16,3 +16,15 @@ assert.equal(validate('setValues', { ...target, values: [['=1+1']] }), true);
 assert.equal(validate('setValues', { ...target, values: [['one', 'two']] }), false);
 assert.equal(validate('format', { ...target, range: 'A1:Z300', italic: true }), false);
 assert.equal(validate('format', { ...target, fill: 'invalid' }), false);
+
+if (process.argv[2] === '0.3.0') {
+  const area = { sheet: '预算', range: 'D2:D3' };
+  assert.ok(validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=A3*2']] }));
+  assert.ok(!validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=INDIRECT(A3)']] }));
+  assert.ok(!validate('setFormulas', { ...area, formulas: [['=A2*2']] }));
+  assert.ok(validate('clearRange', area));
+  assert.ok(!validate('clearRange', { ...area, values: [] }));
+  assert.ok(validate('format', { ...area, color: '#112233', size: 14, wrap: false, align: 'center' }));
+  assert.ok(!validate('format', { ...area, align: 'middle' }));
+  assert.ok(!validate('format', { ...area, size: 14.5 }));
+}

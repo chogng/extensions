@@ -9,7 +9,21 @@ export async function verifyProvider(plugin, application, format) {
   const root = resolve('src/plugins', plugin, process.argv[2]);
   const manifest = JSON.parse(readFileSync(join('catalog/plugins', plugin, process.argv[2] + '.json')));
   const connector = manifest.capabilities.find(cap => cap.kind === 'connector');
-  const { mcpServer } = JSON.parse(readFileSync(join(root, connector.path)));
+  const declaration = JSON.parse(readFileSync(join(root, connector.path)));
+  const { mcpServer } = declaration;
+  assert.equal(declaration.id, connector.id);
+  assert.equal(declaration.displayName, application);
+  assert.equal(declaration.authentication, 'none');
+  if (process.argv[2] === (plugin === 'docs' ? '0.8.0' : '0.3.0')) {
+    const name = application.slice('Microsoft '.length);
+    assert.equal(manifest.displayName, name);
+    assert.equal(connector.id, name.toLowerCase());
+    assert.equal(mcpServer, connector.id);
+    const skills = manifest.capabilities.filter(cap => cap.kind === 'skill');
+    assert.deepEqual(skills, [{ kind: 'skill', id: connector.id, path: 'skills/' + connector.id }]);
+    const content = readFileSync(join(root, skills[0].path, 'SKILL.md'), 'utf8');
+    assert.equal(content.split(/\r?\n/)[1], 'name: ' + connector.id);
+  }
   const split = mcpServer !== 'document-provider';
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
   const descriptor = JSON.parse(readFileSync(join(root, liveServer.path)));
@@ -62,7 +76,7 @@ export async function verifyProvider(plugin, application, format) {
     if (split) {
       const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
       const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
-      assert.equal(tools.length - 1, { docs: 24, sheets: 4, slides: 5 }[plugin]);
+      assert.equal(tools.length - 1, { docs: 24, sheets: process.argv[2] === '0.3.0' ? 6 : 4, slides: process.argv[2] === '0.3.0' ? 14 : 5 }[plugin]);
       assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
       const names = new Set();
       for (const tool of tools.slice(1)) {

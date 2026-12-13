@@ -41,7 +41,7 @@ try {
     if (!$attached -or ![object]::ReferenceEquals($attached.ActiveDocument,$doc)) { throw 'Cannot confirm test doc through COM' }
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName=(Get-Command node.exe).Source
-    $proc.StartInfo.Arguments='src/plugins/docs/0.7.0/server/provider.cjs'
+    $proc.StartInfo.Arguments='src/plugins/docs/0.8.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput=$true
     $proc.StartInfo.RedirectStandardOutput=$true
     $proc.StartInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
