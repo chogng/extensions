@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/sheets",
+  "version": "0.2.0",
+  "displayName": "Sheets",
+  "description": {
+    "en": "Read and edit an open Excel workbook in Chat or create and revise local XLSX files.",
+    "zh-CN": "在聊天中读写 Excel 正在打开的工作簿，或新建和修改本地 XLSX 副本。"
+  },
+  "overview": {
+    "en": "Select a range in Excel for Windows. Choose Connect Microsoft Excel in Chat and confirm the workbook name. Inspect unsaved values and formulas, enter data, calculate totals and format cells. Selecting one cell includes up to 32 rows by 16 columns around it. The selected model can receive cell contents and worksheet names. Excel controls saving. Automation can clear undo history.\n\nRead local XLSX ranges, create workbooks or edit copies without opening Excel or overwriting existing files. The host provides Python 3.13 and Node.js 20 or later. It downloads and verifies openpyxl and its dependency during installation. Live editing requires desktop Excel with dynamic arrays, Windows PowerShell and a host that supports document connections.",
+    "zh-CN": "在 Windows 版 Excel 中选中区域，在聊天中选择“连接 Microsoft Excel”并确认工作簿名。可以查看未保存的数值和公式、填写数据、计算合计或设置单元格格式。只选中一个单元格时，读写范围会扩展到周围最多 32 行、16 列。单元格内容和工作表名称可能发送给所选模型。保存由 Excel 负责，自动编辑可能清空撤销历史。\n\n无需打开 Excel 即可读取本地 XLSX 区域、新建工作簿或编辑副本，不会覆盖已有文件。宿主提供 Python 3.13 和 Node.js 20 或更高版本，安装插件时自动下载并校验 openpyxl 及其依赖。实时编辑需要支持动态数组的桌面版 Excel、Windows PowerShell 和支持文档连接的宿主。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/excel-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "excel-files",
+      "path": "mcp/excel-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "excel",
+      "path": "mcp/excel.json"
+    },
+    {
+      "kind": "skill",
+      "id": "sheets",
+      "path": "skills/sheets"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}

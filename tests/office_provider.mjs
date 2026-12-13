@@ -7,12 +7,18 @@ import { createInterface } from 'node:readline';
 
 export async function verifyProvider(plugin, application, format) {
   const root = resolve('src/plugins', plugin, process.argv[2]);
-  const descriptor = JSON.parse(readFileSync(join(root, 'mcp/document-provider.json')));
+  const manifest = JSON.parse(readFileSync(join('catalog/plugins', plugin, process.argv[2] + '.json')));
+  const connector = manifest.capabilities.find(cap => cap.kind === 'connector');
+  const { mcpServer } = JSON.parse(readFileSync(join(root, connector.path)));
+  const split = mcpServer !== 'document-provider';
+  const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
+  const descriptor = JSON.parse(readFileSync(join(root, liveServer.path)));
   assert.deepEqual(descriptor.runtime, { type: 'node', version: '>=20', dependencies: [] });
-  const files = JSON.parse(readFileSync(join(root, 'mcp', plugin + '.json')));
+  const fileServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id !== mcpServer);
+  const files = JSON.parse(readFileSync(join(root, fileServer.path)));
   assert.equal(files.runtime.type, 'python');
   assert.equal(files.runtime.version, '~3.13.0');
-  assert.deepEqual(files.runtime.dependencies.map(dep => dep.name).sort(), plugin === 'sheets'
+  assert.deepEqual(files.runtime.dependencies.map(dep => dep.name).sort(), plugin === 'docs' ? ['lxml', 'python-docx', 'typing-extensions'] : plugin === 'sheets'
     ? ['et-xmlfile', 'openpyxl']
     : ['lxml', 'pillow', 'python-pptx', 'typing-extensions', 'xlsxwriter']);
   for (const { name, artifacts } of files.runtime.dependencies) {
@@ -46,13 +52,74 @@ export async function verifyProvider(plugin, application, format) {
     child.stdin.write(encode('initialize', { protocolVersion: '2025-06-18' }) + encode('tools/list', {}));
     assert.deepEqual((await receive()).serverInfo, { name: plugin + '-provider', version: process.argv[2] });
     const { tools } = await receive();
-    assert.equal(tools.length, 1);
+    if (!split) assert.equal(tools.length, 1);
     assert.deepEqual(tools[0]._meta.ui.visibility, ['app']);
     assert.equal((await call({ action: 'describe' })).name, application);
     const doc = await call({ action: 'connect' });
     assert.equal(doc.name, '测试');
     assert.match(doc.id, /^[0-9a-f]{64}$/u);
     const { id } = doc;
+    if (split) {
+      const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
+      const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
+      assert.equal(tools.length - 1, { docs: 24, sheets: 4, slides: 5 }[plugin]);
+      assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
+      const names = new Set();
+      for (const tool of tools.slice(1)) {
+        assert.match(tool.name, /^[a-z]+(_[a-z]+)+$/);
+        assert.ok(!names.has(tool.name));
+        names.add(tool.name);
+        assert.deepEqual(tool._meta.ui.visibility, ['model']);
+        const { properties, additionalProperties, required } = tool.inputSchema;
+        assert.equal(additionalProperties, false);
+        for (const key of ['id', 'name', 'input', 'action']) assert.ok(!(key in properties));
+        for (const field of Object.values(properties)) assert.ok(field.type);
+        if (!tool.annotations.readOnlyHint) assert.ok(required.includes('revision'));
+      }
+      const live = (name, args = {}, handle = id) => encode('tools/call', {
+        name, arguments: args, _meta: { 'ash/document': handle },
+      });
+      const run = async (...args) => {
+        child.stdin.write(live(...args));
+        const reply = await receive();
+        const text = reply.content[0].text;
+        assert.ok(!text.includes(id));
+        const data = JSON.parse(text);
+        assert.equal(reply.isError, !['text', 'comments', 'revisions', 'applied'].includes(data.kind));
+        return data;
+      };
+      assert.equal((await run(read)).kind, 'unavailable');
+      assert.equal((await call({ action: 'bind', id })).kind, 'bound');
+      assert.equal((await run(read, {}, 'wrong')).kind, 'unavailable');
+      assert.equal((await run(read, { id })).kind, 'invalid');
+      assert.equal((await call({ action: 'read', id, offset: 0 })).kind, 'invalid');
+      child.stdin.write(live(read) + live(read));
+      const pages = [await result(), await result()];
+      assert.deepEqual(pages.map(p => p.kind).sort(), ['busy', 'text']);
+      const first = pages.find(p => p.kind === 'text');
+      assert.equal(first.next_offset, 29999);
+      assert.equal(first.operations, undefined);
+      const { revision } = first;
+      assert.equal((await run(read, { offset: first.next_offset, revision })).content, '🍐末尾');
+      assert.equal((await run(edit, { ...format, revision: '0'.repeat(64) })).kind, 'conflict');
+      assert.equal((await run(edit, { ...format, revision, bold: 1 })).kind, 'invalid');
+      assert.equal((await run(edit, { ...format, revision, id })).kind, 'invalid');
+      assert.deepEqual(await run(edit, { ...format, revision }), { kind: 'applied', saved: false });
+      assert.equal((await run(edit, { ...format, revision })).kind, 'conflict');
+      if (plugin === 'docs') {
+        for (const key of ['comments', 'revisions']) assert.equal((await run('list_' + key)).kind, key);
+        for (const [tool, input] of [
+          ['replace_text', { target: '末尾', text: 'end' }], ['delete_text', { target: '末尾' }],
+          ['append_text', { text: 'more' }], ['batch_edit_text', { changes: [{ start: 30001, end: 30003, text: 'end' }] }],
+        ]) {
+          const page = await run(read);
+          assert.equal((await run(tool, { revision: page.revision, ...input })).kind, 'applied');
+        }
+      }
+      assert.equal((await call({ action: 'disconnect', id })).kind, 'disconnected');
+      assert.equal((await run(read)).kind, 'unavailable');
+      return;
+    }
     const read = { action: 'read', id, offset: 0 };
     child.stdin.write(invoke(read) + invoke(read));
     const responses = [await result(), await result()];

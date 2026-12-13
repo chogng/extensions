@@ -41,20 +41,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        if: matrix.plugin == 'sheets' || matrix.plugin == 'slides'
+        if: matrix.plugin == 'docs' || matrix.plugin == 'sheets' || matrix.plugin == 'slides'
         with:
           python-version: '3.13'
       - name: Test with the plugin's locked wheels
-        if: matrix.plugin == 'sheets' || matrix.plugin == 'slides'
+        if: matrix.plugin == 'docs' || matrix.plugin == 'sheets' || matrix.plugin == 'slides'
         env:
           PLUGIN: ${{ matrix.plugin }}
         run: |
           python3 -m venv "$RUNNER_TEMP/office"
+          case "$PLUGIN" in
+            docs) lock=0.7.0/mcp/word-files.json ;;
+            sheets) lock=0.2.0/mcp/excel-files.json ;;
+            slides) lock=0.2.0/mcp/powerpoint-files.json ;;
+          esac
           jq -er '.runtime.dependencies[] | .artifacts
             | map(select(.target == "any" or .target == "x86_64-unknown-linux-gnu"))
             | if length == 1 then .[0] else error("Missing or ambiguous Linux wheel") end
             | "https://files.pythonhosted.org/packages/\(.wheel) --hash=sha256:\(.sha256)"' \
-            "src/plugins/$PLUGIN/0.1.0/mcp/$PLUGIN.json" > "$RUNNER_TEMP/wheels.txt"
+            "src/plugins/$PLUGIN/$lock" > "$RUNNER_TEMP/wheels.txt"
           "$RUNNER_TEMP/office/bin/python" -m pip install --no-index --no-deps --only-binary=:all: \
             --require-hashes -r "$RUNNER_TEMP/wheels.txt"
           "$RUNNER_TEMP/office/bin/python" -m pip check

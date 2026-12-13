@@ -15,6 +15,12 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/docs/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/docs" / VERSION
+if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}:
+    FILE_SERVER = "docs"
+    READ, CREATE, EDIT_COPY = "docs_read", "docs_create", "docs_edit_copy"
+else:
+    FILE_SERVER = "word-files"
+    READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
@@ -32,12 +38,12 @@ def document(path, body):
 
 
 def call(**arguments):
-    return "tools/call", {"name": "docs_read", "arguments": arguments}
+    return "tools/call", {"name": READ, "arguments": arguments}
 
 
 def run_server(*requests):
     entry = next(
-        c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == "docs"
+        c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == FILE_SERVER
     )
     server = json.loads((PACKAGE / entry["path"]).read_bytes())
     command = [str(PACKAGE / server["command"]), *server["args"]]
@@ -107,7 +113,7 @@ class DocsPluginTests(unittest.TestCase):
                 "id": entry["id"],
                 "displayName": "Local Word document" if legacy else "Microsoft Word",
                 "authentication": "none",
-                **({"mcpServer": expected} if provider else {}),
+                **({"mcpServer": "word" if VERSION == "0.7.0" else expected} if provider else {}),
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
@@ -115,11 +121,11 @@ class DocsPluginTests(unittest.TestCase):
         self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
 
     @unittest.skipIf(VERSION in {"0.1.0", "0.2.0"}, "Before the packaged provider")
-    def test_local_provider_is_app_only_and_never_reads_an_unknown_binding(self):
+    def test_connection_is_app_only_and_never_reads_an_unknown_binding(self):
         capability = next(
             c
             for c in CATALOG["capabilities"]
-            if c["kind"] == "mcp" and c["id"] == "document-provider"
+            if c["kind"] == "mcp" and c["id"] == ("word" if VERSION == "0.7.0" else "document-provider")
         )
         server = json.loads((PACKAGE / capability["path"]).read_bytes())
         self.assertEqual(server["transport"], "stdio")
@@ -140,7 +146,7 @@ class DocsPluginTests(unittest.TestCase):
                     "arguments": {"action": "read", "id": "d" * 64, "offset": 0},
                 },
             ),
-            ("tools/call", {"name": "docs_read", "arguments": {}}),
+            ("tools/call", {"name": "unknown_tool", "arguments": {}}),
         ]
         data = "".join(
             json.dumps({"jsonrpc": "2.0", "id": i, "method": method, "params": params})
@@ -159,10 +165,13 @@ class DocsPluginTests(unittest.TestCase):
             obj["id"]: obj for obj in map(json.loads, result.stdout.splitlines())
         }
         self.assertEqual(replies[0]["result"]["serverInfo"]["version"], SERVER_VERSION)
-        (tool,) = replies[1]["result"]["tools"]
+        tool = replies[1]["result"]["tools"][0]
         self.assertEqual(tool["name"], "document_provider")
         self.assertEqual(tool["_meta"]["ui"]["visibility"], ["app"])
-        if ADVANCED:
+        if VERSION == "0.7.0":
+            names = {entry["name"] for entry in replies[1]["result"]["tools"]}
+            self.assertTrue({"accept_revision", "format_text", "read_document"} <= names)
+        elif ADVANCED:
             properties = tool["inputSchema"]["properties"]
             self.assertIn("apply", properties["action"]["enum"])
             self.assertIn("acceptRevision", properties["name"]["enum"])
@@ -180,7 +189,7 @@ class DocsPluginTests(unittest.TestCase):
     def test_supported_windows(self):
         self.assertEqual(CATALOG["uiTargets"], ["ide", "agents"])
 
-    @unittest.skipUnless(VERSION == "0.6.0", "Managed runtime release")
+    @unittest.skipUnless(VERSION in {"0.6.0", "0.7.0"}, "Managed runtime release")
     def test_managed_runtime_locks(self):
         self.assertEqual(CATALOG["developer"], "Ash")
         self.assertEqual(CATALOG["updatedAt"], "2026-12-13")
@@ -188,9 +197,9 @@ class DocsPluginTests(unittest.TestCase):
         def runtime(name):
             return json.loads((PACKAGE / f"mcp/{name}.json").read_bytes())["runtime"]
 
-        provider = runtime("document-provider")
+        provider = runtime("word" if VERSION == "0.7.0" else "document-provider")
         self.assertEqual(provider, {"type": "node", "version": ">=20", "dependencies": []})
-        lock = runtime("docs")
+        lock = runtime(FILE_SERVER)
         self.assertEqual(lock["type"], "python")
         self.assertEqual(lock["version"], "~3.13.0")
         self.assertEqual(
@@ -236,9 +245,9 @@ class DocsPluginTests(unittest.TestCase):
         )
         self.assertEqual(init["result"]["protocolVersion"], "2025-06-18")
         self.assertEqual(
-            init["result"]["serverInfo"], {"name": "docs", "version": SERVER_VERSION}
+            init["result"]["serverInfo"], {"name": FILE_SERVER, "version": SERVER_VERSION}
         )
-        self.assertEqual(tools["result"]["tools"][0]["name"], "docs_read")
+        self.assertEqual(tools["result"]["tools"][0]["name"], READ)
         self.assertEqual(first["id"], 3)
         head = content(first)
         self.assertEqual(head["sha256"], digest)
@@ -296,7 +305,7 @@ class DocsPluginTests(unittest.TestCase):
 
     @unittest.skipUnless(ADVANCED, "Before independent DOCX writing")
     def test_isolated_reader_without_python_packages(self):
-        entry = json.loads((PACKAGE / "mcp/docs.json").read_bytes())["command"]
+        entry = json.loads((PACKAGE / f"mcp/{FILE_SERVER}.json").read_bytes())["command"]
         document(self.file, "<w:p/>")
         requests = [
             {"jsonrpc": "2.0", "id": i, "method": method, "params": params}
@@ -312,7 +321,7 @@ class DocsPluginTests(unittest.TestCase):
             timeout=10,
         )
         tools, read = map(json.loads, result.stdout.splitlines())
-        self.assertEqual([t["name"] for t in tools["result"]["tools"]], ["docs_read"])
+        self.assertEqual([t["name"] for t in tools["result"]["tools"]], [READ])
         self.assertEqual(content(read)["blocks"][0]["paragraph"], 1)
 
     @unittest.skipUnless(
@@ -328,7 +337,7 @@ class DocsPluginTests(unittest.TestCase):
         tools, created = run_server(
             ("tools/list", {}),
             write(
-                "docs_create",
+                CREATE,
                 output=self.path,
                 operations=[
                     {"type": "append", "text": "项目周报", "level": 1},
@@ -347,8 +356,11 @@ class DocsPluginTests(unittest.TestCase):
         )
         self.assertEqual(
             [t["name"] for t in tools["result"]["tools"]],
-            ["docs_read", "docs_create", "docs_edit_copy"],
+            [READ, CREATE, EDIT_COPY],
         )
+        if VERSION == "0.7.0":
+            for tool in tools["result"]["tools"]:
+                self.assertEqual(tool["_meta"]["ash/toolNamespace"], "word")
         digest = content(created)["sha256"]
         source = self.file.read_bytes()
         self.assertEqual(hashlib.sha256(source).hexdigest(), digest)
@@ -356,7 +368,7 @@ class DocsPluginTests(unittest.TestCase):
 
         def revise(ops, sha=digest):
             return write(
-                "docs_edit_copy",
+                EDIT_COPY,
                 path=self.path,
                 output=str(output),
                 expected_sha256=sha,

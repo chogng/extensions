@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "transport": "stdio",
+  "command": "server/slides.py",
+  "args": [],
+  "runtime": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": [
+      {
+        "name": "python-pptx",
+        "version": "1.0.2",
+        "artifacts": [
+          {
+            "target": "any",
+            "sha256": "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba",
+            "wheel": "d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/python_pptx-1.0.2-py3-none-any.whl"
+          }
+        ]
+      },
+      {
+        "name": "typing-extensions",
+        "version": "4.16.0",
+        "artifacts": [
+          {
+            "target": "any",
+            "sha256": "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8",
+            "wheel": "49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+          }
+        ]
+      },
+      {
+        "name": "lxml",
+        "version": "6.2.1",
+        "artifacts": [
+          {
+            "target": "x86_64-pc-windows-msvc",
+            "sha256": "312dcab1b25318de631490c7ba849bf4fcaa93715a3f79ac1ef05c4f2835a368",
+            "wheel": "44/6b/c168017b37756c556810023f65fb3cb19ee7ec2fdf06dd40801d1e7c899a/lxml-6.2.1-cp313-cp313-win_amd64.whl"
+          },
+          {
+            "target": "aarch64-pc-windows-msvc",
+            "sha256": "5b432241fc61f00e72593a8c7395d571d43c5bf10057875925e53086f6e6df14",
+            "wheel": "6c/bd/8a5f8e01cebcf48c35ffb27149759eb1e5b10b21fdbeca43c9f8dd660d87/lxml-6.2.1-cp313-cp313-win_arm64.whl"
+          },
+          {
+            "target": "x86_64-apple-darwin",
+            "sha256": "037c8cf26067d6be2cd4c43eed07b32fe8e3dc3b110ecc94500671f1b290750e",
+            "wheel": "55/a7/03a5af5e694676c1ed131a73bcd2bc5bdf3fc090f2b539b4e9889b5e1f86/lxml-6.2.1-cp313-cp313-macosx_10_13_x86_64.whl"
+          },
+          {
+            "target": "aarch64-apple-darwin",
+            "sha256": "759d057e3e59f5aace82069c7855016f5a0cb86e2fef517db1e64492efcd4bed",
+            "wheel": "f0/33/04f722cbf7151ed8867ac11617b3b88b2cd29d47dc1951c0b87f64233fde/lxml-6.2.1-cp313-cp313-macosx_10_13_universal2.whl"
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "sha256": "e4f933b8cd9364790f72a2492e67d3b72eb41ec551d2833ba08b3d6473b28f71",
+            "wheel": "58/60/6379b410d1788c44765e32364fd9ffb3374b07df1331fad214b01fec48d5/lxml-6.2.1-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+          },
+          {
+            "target": "aarch64-unknown-linux-gnu",
+            "sha256": "733a303e951317f7219a790ee840b5dc944113ebc099712fb4ca8a1205c66c08",
+            "wheel": "64/c9/5f7561281060741baa188bbf1d8fae1be54a7e23e3d3a00c5f4177c240ea/lxml-6.2.1-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+          },
+          {
+            "target": "x86_64-unknown-linux-musl",
+            "sha256": "2a111450235b6519cb0e27c1d2507f048b607a32c4eb5fd2861094c63e9c21d4",
+            "wheel": "35/c9/013115917e4db72518cbae18135fd392ffeba3ef10f7481147cc4cf474a4/lxml-6.2.1-cp313-cp313-musllinux_1_2_x86_64.whl"
+          },
+          {
+            "target": "aarch64-unknown-linux-musl",
+            "sha256": "cd9523246b15ecc0319a0ee469d23ead2d399117532701e266fb1c9ae9badad8",
+            "wheel": "70/07/936fcbbfeb069fae75ef34936de4a4337ee0f8468d9295749f8ab2fc7073/lxml-6.2.1-cp313-cp313-musllinux_1_2_aarch64.whl"
+          }
+        ]
+      },
+      {
+        "name": "pillow",
+        "version": "12.3.0",
+        "artifacts": [
+          {
+            "target": "x86_64-pc-windows-msvc",
+            "sha256": "1cca606cd25738df4ed873d5ad46bbdb3d83b5cbca291f6b4ff13a4df6b0bbe8",
+            "wheel": "a6/9b/7a58e61d62be561da3a356fe2384d4059a6345fc130e23ef1c36a5b81d24/pillow-12.3.0-cp313-cp313-win_amd64.whl"
+          },
+          {
+            "target": "aarch64-pc-windows-msvc",
+            "sha256": "b629de27fda84b42cde7edef0d85f13b958b47f6e9bbcbba9b673c562a89bd8b",
+            "wheel": "aa/b0/c4ed4f0ef8f8fa5ee8351537db6650bb8189f7e118842978dd6589065692/pillow-12.3.0-cp313-cp313-win_arm64.whl"
+          },
+          {
+            "target": "x86_64-apple-darwin",
+            "sha256": "7a743ff716f746fc19a9557f60dab1600d4613255f8a7aeb3cdde4db7eb15a66",
+            "wheel": "42/92/2fc3ffad878ae8dd5469ec1bc8eb83b71f48e13efdf68f02709003982a32/pillow-12.3.0-cp313-cp313-macosx_10_13_x86_64.whl"
+          },
+          {
+            "target": "aarch64-apple-darwin",
+            "sha256": "d69141514cc30b774ceea5e3ed3a6635c8d8a96edf664689b890f4089111fb35",
+            "wheel": "10/76/8803c13605b763d33d156c4678fc77f8443389c0c51c8aef707bb02015f4/pillow-12.3.0-cp313-cp313-macosx_11_0_arm64.whl"
+          },
+          {
+            "target": "x86_64-unknown-linux-gnu",
+            "sha256": "0847a763afefb695bc912d7c131e7e0632d4edc1d8698f58ddabec8e46b8b6d3",
+            "wheel": "f7/62/de5bdd77d935331f4f802edc11e4d82950f642caad6cb2f949837b8560e2/pillow-12.3.0-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl"
+          },
+          {
+            "target": "aarch64-unknown-linux-gnu",
+            "sha256": "f7401aebd7f581d7f83a439d87d474999317ee099218e5ad25d125290990ba65",
+            "wheel": "1f/01/e18aff37cb0b4aac47ac90f016d347a49aca667ef97f190b06ac2aabc928/pillow-12.3.0-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+          },
+          {
+            "target": "x86_64-unknown-linux-musl",
+            "sha256": "756c768d0c9c2955feb7a56c37ea24aea2e369f8d36a88da270b6a9f19e62b5e",
+            "wheel": "6b/1d/f13de01a553988ab895ba1c722e06cf3144d4f57656fd5b81b6d881f1179/pillow-12.3.0-cp313-cp313-musllinux_1_2_x86_64.whl"
+          },
+          {
+            "target": "aarch64-unknown-linux-musl",
+            "sha256": "571b9fcb07b97ef3a492028fb3d2dc0993ca23a06138b0315286566d29ef718a",
+            "wheel": "70/4d/105627a13300c5e0df1d174230b32fd1273062c96f7745fd552b945d1e1d/pillow-12.3.0-cp313-cp313-musllinux_1_2_aarch64.whl"
+          }
+        ]
+      },
+      {
+        "name": "xlsxwriter",
+        "version": "3.2.9",
+        "artifacts": [
+          {
+            "target": "any",
+            "sha256": "9a5db42bc5dff014806c58a20b9eae7322a134abb6fce3c92c181bfb275ec5b3",
+            "wheel": "3a/0c/3662f4a66880196a590b202f0db82d919dd2f89e99a27fadef91c4a33d41/xlsxwriter-3.2.9-py3-none-any.whl"
+          }
+        ]
+      }
+    ]
+  }
+}

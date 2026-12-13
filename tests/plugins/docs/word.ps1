@@ -2,9 +2,10 @@ $ProgressPreference='SilentlyContinue'
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 if (Get-Process -Name WINWORD -ErrorAction SilentlyContinue) { throw 'Skipping test because Word is already in use' }
-function Call-Provider($arg) {
+function Call-Provider($arg, $tool='document_provider') {
     $script:seq++
-    $msg = @{jsonrpc='2.0'; id=$script:seq; method='tools/call'; params=@{name='document_provider'; arguments=$arg}}
+    $msg = @{jsonrpc='2.0'; id=$script:seq; method='tools/call'; params=@{name=$tool; arguments=$arg}}
+    if ($tool -ne 'document_provider') { $msg.params['_meta']=@{'ash/document'=$binding.id} }
     $bytes = [Text.Encoding]::UTF8.GetBytes(($msg | ConvertTo-Json -Depth 10 -Compress) + [char]10)
     $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
     $proc.StandardInput.BaseStream.Flush()
@@ -16,12 +17,12 @@ function Call-Provider($arg) {
     [Console]::WriteLine("$($arg.action) => $($result.kind)")
     return $result
 }
-function Read-Test { Call-Provider @{action='read';id=$binding.id;offset=0} }
-function Edit-Test($snap, $changes) { Call-Provider @{action='edit';id=$binding.id;revision=$snap.revision;changes=@($changes)} }
+function Read-Test { Call-Provider @{} 'read_document' }
+function Edit-Test($snap, $changes) { Call-Provider @{revision=$snap.revision;changes=@($changes)} 'batch_edit_text' }
 function Test-Operation($name, $payload, $expected = 'applied') {
     $before=Read-Test
     if ($before.kind -ne 'text') { throw "Failed to read for $name" }
-    $result=Call-Provider @{action='apply';id=$binding.id;revision=$before.revision;name=$name;input=$payload}
+    $result=Call-Provider (@{revision=$before.revision} + $payload) $name
     [Console]::WriteLine("$name => $($result.kind)")
     if ($result.kind -ne $expected -or $result.saved) { throw "Unexpected result from $name" }
 }
@@ -40,7 +41,7 @@ try {
     if (!$attached -or ![object]::ReferenceEquals($attached.ActiveDocument,$doc)) { throw 'Cannot confirm test doc through COM' }
     $proc = New-Object System.Diagnostics.Process
     $proc.StartInfo.FileName=(Get-Command node.exe).Source
-    $proc.StartInfo.Arguments='src/plugins/docs/0.6.0/server/provider.cjs'
+    $proc.StartInfo.Arguments='src/plugins/docs/0.7.0/server/provider.cjs'
     $proc.StartInfo.RedirectStandardInput=$true
     $proc.StartInfo.RedirectStandardOutput=$true
     $proc.StartInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
@@ -49,6 +50,7 @@ try {
     [void]$proc.Start()
     $info=Call-Provider @{action='describe'}
     $binding=Call-Provider @{action='connect'}
+    if ((Call-Provider @{action='bind';id=$binding.id}).kind -ne 'bound') { throw 'Binding failed' }
     if ($binding.kind -ne 'document' -or $binding.name -ne $doc.Name) { throw 'Test document did not connect' }
     $snap=Read-Test
     if ($snap.content -cne "Hello Docs 123`n第二段") { throw 'initial read mismatch' }
@@ -85,42 +87,42 @@ try {
     if ((Read-Test).content -cne $snap.content) { throw 'Undo mismatch' }
     $doc.Content.Text=('z' * 29999) + [char]::ConvertFromUtf32(128512) + '中文'
     $first=Read-Test
-    $second=Call-Provider @{action='read';id=$binding.id;offset=$first.content.Length;revision=$first.revision}
+    $second=Call-Provider @{offset=$first.next_offset;revision=$first.revision} 'read_document'
     if (!$first.more -or $second.more -or ($first.content + $second.content) -cne $doc.Content.Text.TrimEnd([char]13)) { throw 'Paging failed' }
     $doc.Content.Text="Hello Docs 123`r第二段"
     $snapshot=Read-Test
     $doc.Range(1,2).Font.Bold=-1
-    $stale=Call-Provider @{action='apply';id=$binding.id;revision=$snapshot.revision;name='format';input=@{target='Docs';bold=$true}}
+    $stale=Call-Provider @{revision=$snapshot.revision;target='Docs';bold=$true} 'format_text'
     if ($stale.kind -ne 'conflict') { throw 'Missed format-only change' }
-    Test-Operation format @{target='Docs';bold='yes'} invalid
-    Test-Operation format @{target='Docs';bold=$true;path='not allowed'} invalid
-    Test-Operation format @{target='Docs';bold=$true;italic=$true;underline=$true;color='#125598';font='Arial';size=14}
+    Test-Operation format_text @{target='Docs';bold='yes'} invalid
+    Test-Operation format_text @{target='Docs';bold=$true;path='not allowed'} invalid
+    Test-Operation format_text @{target='Docs';bold=$true;italic=$true;underline=$true;color='#125598';font='Arial';size=14}
     $styled=Read-Test
     if ($styled.details.lastFormat.bold -ne -1 -or $doc.Range(6,10).Font.Color -ne 9983250 -or
         $doc.Range(6,10).Font.Size -ne 14) { throw 'Wrong font' }
-    Test-Operation style @{target='Hello';level=1}
+    Test-Operation set_paragraph_style @{target='Hello';level=1}
     if ($doc.Paragraphs.Item(1).OutlineLevel -ne 1) { throw 'Heading style not applied' }
-    Test-Operation header @{section=1;text='Header'}
-    Test-Operation footer @{section=1;text='Footer'}
-    Test-Operation comment @{target='Docs';text='Check'}
+    Test-Operation set_header @{section=1;text='Header'}
+    Test-Operation set_footer @{section=1;text='Footer'}
+    Test-Operation add_comment @{target='Docs';text='Check'}
     $review=Read-Test
     if ($review.details.comments[0].text -ne 'Check' -or $review.details.comments[0].target -ne 'Docs') { throw 'Comment mismatch' }
-    Test-Operation deleteComment @{index=1}
-    Test-Operation trackChanges @{enabled=$true}
+    Test-Operation delete_comment @{index=1}
+    Test-Operation track_changes @{enabled=$true}
     if (!$doc.TrackRevisions -or $doc.Comments.Count) { throw 'Tracking/comment mismatch' }
-    Test-Operation trackChanges @{enabled=$false}
-    Test-Operation suggest @{target='123';text='XYZ'}
+    Test-Operation track_changes @{enabled=$false}
+    Test-Operation suggest_edit @{target='123';text='XYZ'}
     if ($doc.Revisions.Count -ne 2 -or $doc.TrackRevisions) { throw 'Suggestion did not preserve tracking' }
-    Test-Operation rejectRevision @{index=1}
-    Test-Operation acceptRevision @{index=1}
+    Test-Operation reject_revision @{index=1}
+    Test-Operation accept_revision @{index=1}
     if ($doc.Revisions.Count) { throw 'Revision count mismatch' }
-    Test-Operation insertTable @{rows=@(@('A','B'),@('C','D'))}
-    Test-Operation setCell @{table=1;row=2;column=1;text='Changed'}
-    Test-Operation addRow @{table=1}
-    Test-Operation addColumn @{table=1}
-    Test-Operation deleteRow @{table=1;row=3}
-    Test-Operation deleteColumn @{table=1;column=3}
-    Test-Operation insertImage @{png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';width=16}
+    Test-Operation insert_table @{rows=@(@('A','B'),@('C','D'))}
+    Test-Operation set_cell @{table=1;row=2;column=1;text='Changed'}
+    Test-Operation add_row @{table=1}
+    Test-Operation add_column @{table=1}
+    Test-Operation delete_row @{table=1;row=3}
+    Test-Operation delete_column @{table=1;column=3}
+    Test-Operation insert_image @{png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=';width=16}
     $final=Read-Test
     if ($doc.Tables.Item(1).Cell(2,1).Range.Text.TrimEnd([char]7,[char]13) -ne 'Changed' -or
         $doc.Tables.Item(1).Rows.Count -ne 2 -or $doc.Tables.Item(1).Columns.Count -ne 2 -or

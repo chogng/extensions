@@ -13,6 +13,12 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/sheets" / VERSION
+if VERSION == "0.1.0":
+    FILE_SERVER = "sheets"
+    READ, CREATE, EDIT_COPY = "sheets_read", "sheets_create", "sheets_edit_copy"
+else:
+    FILE_SERVER = "excel-files"
+    READ, CREATE, EDIT_COPY = "read_file", "create_workbook", "edit_copy"
 W = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 
@@ -54,7 +60,7 @@ def fixture(path, text="销售额", target="worksheets/sheet1.xml"):
 
 class Server:
     def __init__(self, case, isolated=False):
-        name = "sheets"
+        name = FILE_SERVER
         cap = next(
             c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == name
         )
@@ -70,6 +76,7 @@ class Server:
         case.addCleanup(self.close)
         self.seq = 0
         info = self.request("initialize", {"protocolVersion": "2025-06-18"})
+        case.assertEqual(info["serverInfo"]["name"], FILE_SERVER)
         case.assertEqual(info["serverInfo"]["version"], VERSION)
         self.proc.stdin.write(
             b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
@@ -117,8 +124,8 @@ class SheetsTests(unittest.TestCase):
         fixture(self.file)
         server = Server(self, isolated=True)
         (tool,) = server.request("tools/list", {})["tools"]
-        self.assertEqual(tool["name"], "sheets_read")
-        first = server.tool("sheets_read", path=self.path, limit=2)
+        self.assertEqual(tool["name"], READ)
+        first = server.tool(READ, path=self.path, limit=2)
         self.assertEqual(first["sheets"], ["Private", "Report"])
         self.assertEqual(first["sheet"], "Report")
         self.assertEqual(
@@ -127,7 +134,7 @@ class SheetsTests(unittest.TestCase):
         )
         self.assertEqual(first["next_start"], 3)
         args = dict(path=self.path, start=3, expected_sha256=first["sha256"])
-        second = server.tool("sheets_read", **args)
+        second = server.tool(READ, **args)
         self.assertEqual(
             second["cells"],
             [
@@ -137,23 +144,23 @@ class SheetsTests(unittest.TestCase):
         )
         self.assertIsNone(second["next_start"])
         private = server.tool(
-            "sheets_read", path=self.path, sheet="Private", range="B2:C3"
+            READ, path=self.path, sheet="Private", range="B2:C3"
         )
         self.assertEqual(private["cells"], [{"address": "B2", "value": "Office"}])
         self.assertEqual(
-            server.tool("sheets_read", path=self.path, range="C1")["cells"],
+            server.tool(READ, path=self.path, range="C1")["cells"],
             second["cells"][:1],
         )
         fixture(self.file, text="changed")
-        server.tool("sheets_read", error=True, **args)
+        server.tool(READ, error=True, **args)
 
     def test_input_and_package_limits(self):
         fixture(self.file, text="甲" * 16000)
         server = Server(self, isolated=True)
-        page = server.tool("sheets_read", path=self.path)
+        page = server.tool(READ, path=self.path)
         self.assertEqual(page["next_start"], 2)
         second = server.tool(
-            "sheets_read", path=self.path, start=2, expected_sha256=page["sha256"]
+            READ, path=self.path, start=2, expected_sha256=page["sha256"]
         )
         self.assertEqual(
             second["cells"][0], dict(address="A1", value="!", offset=16000)
@@ -171,13 +178,13 @@ class SheetsTests(unittest.TestCase):
             {"path": "relative.xlsx"},
             {"path": "//host/share/a.xlsx"},
         ):
-            server.tool("sheets_read", error=True, **{"path": self.path, **args})
+            server.tool(READ, error=True, **{"path": self.path, **args})
         fixture(self.file, target="https://example.org/a.xlsx")
-        server.tool("sheets_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         fixture(self.file, text="<!DOCTYPE bad>")
-        server.tool("sheets_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         self.file.write_bytes(b"invalid")
-        server.tool("sheets_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         server.proc.stdin.write(b"x" * 140000 + b"\n")
         server.proc.stdin.flush()
         self.assertEqual(
@@ -189,10 +196,11 @@ class SheetsTests(unittest.TestCase):
         from openpyxl import load_workbook
 
         server = Server(self)
-        self.assertEqual(
-            [tool["name"] for tool in server.request("tools/list", {})["tools"]],
-            ["sheets_read", "sheets_create", "sheets_edit_copy"],
-        )
+        tools = server.request("tools/list", {})["tools"]
+        self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
+        if VERSION == "0.2.0":
+            for tool in tools:
+                self.assertEqual(tool["_meta"]["ash/toolNamespace"], "excel")
         sheet = "汇总"
         initial = [
             dict(type="addSheet", sheet=sheet),
@@ -205,7 +213,7 @@ class SheetsTests(unittest.TestCase):
             dict(type="setFormula", sheet=sheet, range="B4", formula="=SUM(B2:B3)"),
             dict(type="format", sheet=sheet, range="A1:B1", bold=True, fill="#112233"),
         ]
-        created = server.tool("sheets_create", output=self.path, operations=initial)
+        created = server.tool(CREATE, output=self.path, operations=initial)
         original = self.file.read_bytes()
         self.assertEqual(created["sha256"], hashlib.sha256(original).hexdigest())
         self.assertTrue(created["saved"])
@@ -218,7 +226,7 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(book.active["B1"].fill.fgColor.rgb, "FF112233")
         self.assertTrue(book.active["A1"].font.bold)
         book.close()
-        read = server.tool("sheets_read", path=self.path)
+        read = server.tool(READ, path=self.path)
         self.assertEqual(
             read["cells"][-1],
             {"address": "B4", "value": None, "formula": "=SUM(B2:B3)"},
@@ -243,15 +251,15 @@ class SheetsTests(unittest.TestCase):
         args = dict(
             path=self.path, expected_sha256=read["sha256"], output=str(self.out)
         )
-        server.tool("sheets_create", error=True, output=self.path, operations=initial)
+        server.tool(CREATE, error=True, output=self.path, operations=initial)
         server.tool(
-            "sheets_edit_copy",
+            EDIT_COPY,
             error=True,
             operations=updates,
             **{**args, "expected_sha256": "0" * 64},
         )
         self.assertFalse(self.out.exists())
-        result = server.tool("sheets_edit_copy", operations=updates, **args)
+        result = server.tool(EDIT_COPY, operations=updates, **args)
         self.assertEqual(result["sheets"], [sheet, "Details"])
         self.assertEqual(
             result["sha256"], hashlib.sha256(self.out.read_bytes()).hexdigest()
@@ -264,7 +272,7 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(copy.active["B4"].number_format, "0.00")
         self.assertEqual(copy.active["B4"].value, updates[2]["formula"])
         copy.close()
-        server.tool("sheets_edit_copy", error=True, operations=updates, **args)
+        server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
     def test_write_rejections(self):
         server = Server(self)
@@ -292,12 +300,12 @@ class SheetsTests(unittest.TestCase):
             dict(type="setValues", sheet=sheet, range="A1:B2", values=[[1], [2, 3]]),
         ):
             server.tool(
-                "sheets_create", error=True, output=self.path, operations=[add, op]
+                CREATE, error=True, output=self.path, operations=[add, op]
             )
             self.assertFalse(self.file.exists())
-        server.tool("sheets_create", error=True, output=self.path, operations=[formula])
+        server.tool(CREATE, error=True, output=self.path, operations=[formula])
         server.tool(
-            "sheets_create", error=True, output="relative.xlsx", operations=[add]
+            CREATE, error=True, output="relative.xlsx", operations=[add]
         )
         self.assertFalse(self.file.exists())
 

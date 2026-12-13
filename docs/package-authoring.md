@@ -106,12 +106,37 @@ moving tag such as `latest`. Document the required runtime, package manager, fir
 access, and cache behavior in the package README. Vendor the complete upstream dependency tree only
 when the package explicitly promises offline or fully self-contained execution.
 
+#### Naming MCP tools for Ash
+
+Name tools by application and action. Word is the application domain. DOCX describes a
+file format. Excel and PowerPoint follow the same rule. Use snake_case for actions and
+let Ash build `mcp_{publisher}_{application}_{action}`. Select the actual name advertised
+by the host, including its digest when aliases collide or exceed 64 ASCII characters.
+
+| Package | MCP capability | Remote tool | Usual model name |
+| --- | --- | --- | --- |
+| `ash/docs` | `word` | `read_document` | `mcp_ash_word_read_document` |
+| `ash/docs` | `word-files` | `read_file` | `mcp_ash_word_read_file` |
+| `ash/sheets` | `excel-files` | `create_workbook` | `mcp_ash_excel_create_workbook` |
+| `ash/slides` | `powerpoint` | `add_slide` | `mcp_ash_powerpoint_add_slide` |
+
+Use a separate `<application>-files` server when file processing requires its own runtime.
+Set `_meta["ash/toolNamespace"]` to the application on its file tools. The alias has no effect
+on routing or authorization. Keep upstream names intact for third-party tools.
+
+The `document-provider` connector names its local application server in `mcpServer`.
+Only the app calls `document_provider` to describe, connect, bind and disconnect. Give each
+live operation its own model-visible tool with typed fields. Require the confirmed handle
+from `params._meta["ash/document"]`, check the revision before writing and invalidate
+snapshots after edits. Keep handles out of tool arguments and results. Test discovery and
+calls using the original remote names. Publish contract changes in a new version.
+
 #### Managed Python and Node.js servers
 
 A packaged stdio definition can include a `runtime` lock. Declare one per server so different
 servers in a Plugin can use different environments. Keep the command executable and relative
-to the signed package. See the [Docs Python lock](../src/plugins/docs/0.6.0/mcp/docs.json)
-and [Word provider](../src/plugins/docs/0.6.0/mcp/document-provider.json).
+to the signed package. See the [Docs Python lock](../src/plugins/docs/0.7.0/mcp/word-files.json)
+and [Word provider](../src/plugins/docs/0.7.0/mcp/word.json).
 
 ```json
 {
@@ -169,8 +194,8 @@ machine, run the first command to download pinned files. The second command demo
 rebuilding from an existing archive directory with no downloads.
 
 ```sh
-python tools/bundle_mcp_dependencies.py plugins/docs/0.6.0 dist/offline/docs --download
-python tools/bundle_mcp_dependencies.py plugins/docs/0.6.0 dist/rebuilt/docs --archives dist/offline/docs/mcp-dependencies
+python tools/bundle_mcp_dependencies.py plugins/docs/0.7.0 dist/offline/docs --download
+python tools/bundle_mcp_dependencies.py plugins/docs/0.7.0 dist/rebuilt/docs --archives dist/offline/docs/mcp-dependencies
 ```
 
 The output is an unsigned staging directory. Review redistribution licenses, notices and

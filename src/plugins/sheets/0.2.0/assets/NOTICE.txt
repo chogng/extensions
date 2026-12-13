@@ -1,0 +1,2 @@
+Spreadsheet icon from docs/assets/icons/excel.svg in chogng/extensions.
+Microsoft Excel is a trademark of Microsoft Corporation.

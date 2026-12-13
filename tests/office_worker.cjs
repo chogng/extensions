@@ -1,4 +1,4 @@
-// Preload only in the child running an app-only provider. No Office process
+// Preload only in the child running a live provider. No Office process
 // or existing user document participates in these transport tests.
 const { EventEmitter } = require('node:events');
 const { PassThrough } = require('node:stream');
@@ -24,6 +24,12 @@ require('node:child_process').spawn = (command, args, options) => {
     if (request.action === 'read') {
       respond({ kind: 'text', content, stamp, details: { count: 1 } });
     } else {
+      if (request.action === 'edit') {
+        assert.equal(request.expected, content);
+        assert.equal(request.stamp, stamp);
+        assert.equal(request.changes.length, 1);
+        return respond({ kind: 'applied' });
+      }
       assert.equal(request.action, 'apply');
       assert.equal(request.expected, content);
       assert.equal(request.stamp, stamp);

@@ -14,6 +14,13 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/slides/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/slides" / VERSION
+LIVE = "document-provider" if VERSION == "0.1.0" else "powerpoint"
+if VERSION == "0.1.0":
+    FILE_SERVER = "slides"
+    READ, CREATE, EDIT_COPY = "slides_read", "slides_create", "slides_edit_copy"
+else:
+    FILE_SERVER = "powerpoint-files"
+    READ, CREATE, EDIT_COPY = "read_file", "create_presentation", "edit_copy"
 P = "http://schemas.openxmlformats.org/presentationml/2006/main"
 A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -53,7 +60,7 @@ def fixture(path, text="甲乙", target="slides/slide2.xml"):
 
 class Server:
     def __init__(self, case, provider=False, package=PACKAGE, isolated=False):
-        name = "document-provider" if provider else "slides"
+        name = LIVE if provider else FILE_SERVER
         cap = next(
             c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == name
         )
@@ -71,6 +78,8 @@ class Server:
         case.addCleanup(self.close)
         self.seq = 0
         info = self.request("initialize", {"protocolVersion": "2025-06-18"})
+        if not provider:
+            case.assertEqual(info["serverInfo"]["name"], FILE_SERVER)
         case.assertEqual(info["serverInfo"]["version"], VERSION)
         self.proc.stdin.write(
             b'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
@@ -124,13 +133,13 @@ class SlidesTests(unittest.TestCase):
                 "id": "document-provider",
                 "displayName": "Microsoft PowerPoint",
                 "authentication": "none",
-                "mcpServer": connector["id"],
+                "mcpServer": LIVE,
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
         self.assertTrue((PACKAGE / skill["path"] / "SKILL.md").is_file())
         server = Server(self, provider=True)
-        (tool,) = server.request("tools/list", {})["tools"]
+        tool = server.request("tools/list", {})["tools"][0]
         self.assertEqual(tool["name"], "document_provider")
         self.assertEqual(tool["_meta"]["ui"]["visibility"], ["app"])
         self.assertEqual(
@@ -147,9 +156,9 @@ class SlidesTests(unittest.TestCase):
     def test_order_table_and_versioned_read_without_site_packages(self):
         fixture(self.file)
         server = Server(self, isolated=True)
-        (tool,) = server.request("tools/list", {})["tools"]
-        self.assertEqual(tool["name"], "slides_read")
-        result = server.tool("slides_read", path=self.path, limit=1)
+        tool = server.request("tools/list", {})["tools"][0]
+        self.assertEqual(tool["name"], READ)
+        result = server.tool(READ, path=self.path, limit=1)
         self.assertEqual(result["slide_count"], 2)
         self.assertEqual(
             result["blocks"],
@@ -157,7 +166,7 @@ class SlidesTests(unittest.TestCase):
         )
         self.assertEqual(result["next_start"], 2)
         args = dict(path=self.path, start=2, expected_sha256=result["sha256"])
-        second = server.tool("slides_read", **args)
+        second = server.tool(READ, **args)
         self.assertEqual(
             second["blocks"],
             [
@@ -173,16 +182,16 @@ class SlidesTests(unittest.TestCase):
         )
         self.assertIsNone(second["next_start"])
         fixture(self.file, "different")
-        server.tool("slides_read", error=True, **args)
-        server.tool("slides_read", error=True, path=self.path, start=2)
+        server.tool(READ, error=True, **args)
+        server.tool(READ, error=True, path=self.path, start=2)
 
     def test_read_boundaries(self):
         server = Server(self, isolated=True)
         fixture(self.file, "x" * 16000 + "尾")
-        page = server.tool("slides_read", path=self.path)
+        page = server.tool(READ, path=self.path)
         self.assertEqual(page["next_start"], 2)
         next_page = server.tool(
-            "slides_read", path=self.path, start=2, expected_sha256=page["sha256"]
+            READ, path=self.path, start=2, expected_sha256=page["sha256"]
         )
         self.assertEqual(next_page["blocks"][0]["offset"], 16000)
         self.assertEqual(next_page["blocks"][0]["text"], "尾")
@@ -192,13 +201,13 @@ class SlidesTests(unittest.TestCase):
             {"path": self.path, "start": True},
             {"path": self.path, "limit": 100},
         ):
-            server.tool("slides_read", error=True, **args)
+            server.tool(READ, error=True, **args)
         fixture(self.file, target="https://example.org/slides/slide1.xml")
-        server.tool("slides_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         fixture(self.file, "<!DOCTYPE bad>")
-        server.tool("slides_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         self.file.write_bytes(b"invalid")
-        server.tool("slides_read", error=True, path=self.path)
+        server.tool(READ, error=True, path=self.path)
         server.proc.stdin.write(b"x" * 140000 + b"\n")
         server.proc.stdin.flush()
         self.assertEqual(
@@ -210,10 +219,11 @@ class SlidesTests(unittest.TestCase):
         from pptx import Presentation
 
         server = Server(self)
-        self.assertEqual(
-            [tool["name"] for tool in server.request("tools/list", {})["tools"]],
-            ["slides_read", "slides_create", "slides_edit_copy"],
-        )
+        tools = server.request("tools/list", {})["tools"]
+        self.assertEqual([tool["name"] for tool in tools], [READ, CREATE, EDIT_COPY])
+        if VERSION == "0.2.0":
+            for tool in tools:
+                self.assertEqual(tool["_meta"]["ash/toolNamespace"], "powerpoint")
         edits = [
             {"type": "addSlide", "title": "Start 中文", "body": "第一行\n第二行"},
             {"type": "addSlide", "title": "End"},
@@ -227,11 +237,11 @@ class SlidesTests(unittest.TestCase):
                 "height": 50,
             },
         ]
-        created = server.tool("slides_create", output=self.path, operations=edits)
+        created = server.tool(CREATE, output=self.path, operations=edits)
         original = self.file.read_bytes()
         self.assertEqual(created["sha256"], hashlib.sha256(original).hexdigest())
         self.assertTrue(created["saved"])
-        read = server.tool("slides_read", path=self.path)
+        read = server.tool(READ, path=self.path)
         self.assertEqual(
             [block["text"] for block in read["blocks"]],
             ["Start 中文", "第一行\n第二行", "End", "2026"],
@@ -252,9 +262,9 @@ class SlidesTests(unittest.TestCase):
         args = dict(
             path=self.path, expected_sha256=created["sha256"], output=str(self.out)
         )
-        server.tool("slides_create", error=True, output=self.path, operations=edits)
+        server.tool(CREATE, error=True, output=self.path, operations=edits)
         server.tool(
-            "slides_edit_copy",
+            EDIT_COPY,
             error=True,
             operations=ops,
             **{**args, "expected_sha256": "f" * 64},
@@ -267,14 +277,14 @@ class SlidesTests(unittest.TestCase):
             {**ops[0], "extra": 1},
             {**edits[-1], "width": 2000},
         ):
-            server.tool("slides_edit_copy", error=True, operations=[op], **args)
+            server.tool(EDIT_COPY, error=True, operations=[op], **args)
             self.assertFalse(self.out.exists())
-        result = server.tool("slides_edit_copy", operations=ops, **args)
+        result = server.tool(EDIT_COPY, operations=ops, **args)
         self.assertEqual(
             result["sha256"], hashlib.sha256(self.out.read_bytes()).hexdigest()
         )
         self.assertEqual(
-            server.tool("slides_read", path=str(self.out))["blocks"][0]["text"],
+            server.tool(READ, path=str(self.out))["blocks"][0]["text"],
             "New 中文",
         )
         deck = Presentation(self.out)
@@ -291,7 +301,7 @@ class SlidesTests(unittest.TestCase):
             ("Arial", 36, True, False, "112233"),
         )
         self.assertEqual(self.file.read_bytes(), original)
-        server.tool("slides_edit_copy", error=True, operations=ops, **args)
+        server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
     @unittest.skipUnless(sys.platform == "win32", "Requires Windows PowerShell")
     def test_worker_with_simulated_presentation(self):
@@ -312,7 +322,23 @@ class SlidesTests(unittest.TestCase):
         binding = server.tool("document_provider", action="connect")
         self.assertEqual(binding["name"], "Mock.pptx")
 
+        if LIVE == "powerpoint":
+            bound = server.tool("document_provider", action="bind", id=binding["id"])
+            self.assertEqual(bound["kind"], "bound")
+
         def call(action, **kwargs):
+            if LIVE == "powerpoint" and action in {"read", "apply"}:
+                name = "read_presentation"
+                if action == "apply":
+                    name = {
+                        "format": "format_text", "addSlide": "add_slide",
+                        "addTextBox": "add_text_box", "replaceText": "replace_text",
+                    }[kwargs.pop("name")]
+                    kwargs.update(kwargs.pop("input"))
+                reply = server.request("tools/call", {
+                    "name": name, "arguments": kwargs, "_meta": {"ash/document": binding["id"]},
+                })
+                return json.loads(reply["content"][0]["text"])
             return server.tool(
                 "document_provider", action=action, id=binding["id"], **kwargs
             )

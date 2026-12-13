@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/slides",
+  "version": "0.2.0",
+  "displayName": "Slides",
+  "description": {
+    "en": "Read and edit an open PowerPoint presentation in Chat, create a PPTX or revise a local copy.",
+    "zh-CN": "在聊天中读写 PowerPoint 正在打开的演示文稿，新建 PPTX 或修改本地副本。"
+  },
+  "overview": {
+    "en": "Bring the presentation forward in desktop PowerPoint on Windows. Choose Connect Microsoft PowerPoint in Chat and confirm the name. Read unsaved slide text, replace a phrase, format a text box or add slides. PowerPoint controls saving. The selected model can receive slide text, including hidden slides. Live editing requires Windows PowerShell and a host that supports document connections.\n\nSeparate local PPTX tools read slide text in presentation order. Create a new deck or edit a copy without overwriting existing files. The host provides Python 3.13 and Node.js 20 or later. It downloads and verifies python-pptx and its dependencies during installation. Tools run locally without a separate account.",
+    "zh-CN": "在 Windows 桌面版 PowerPoint 中切到目标演示文稿，在聊天中选择“连接 Microsoft PowerPoint”并确认名称。可以读取未保存的幻灯片文字，替换短语，设置文本框字体，或添加幻灯片。保存由 PowerPoint 负责。幻灯片文字（包括隐藏页）可能发送给所选模型。实时编辑需要 Windows PowerShell 和支持文档连接的宿主。\n\n独立文件工具可按演示文稿中的页序读取本地 PPTX，创建演示文稿或编辑副本，不覆盖现有文件。宿主提供 Python 3.13 和 Node.js 20 或更高版本，安装插件时自动下载并校验 python-pptx 及其依赖。工具在本机运行，无需额外账号。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/powerpoint-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "powerpoint-files",
+      "path": "mcp/powerpoint-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "powerpoint",
+      "path": "mcp/powerpoint.json"
+    },
+    {
+      "kind": "skill",
+      "id": "slides",
+      "path": "skills/slides"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}
