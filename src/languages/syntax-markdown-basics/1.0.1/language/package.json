@@ -1,0 +1,63 @@
+{
+  "name": "syntax-markdown-basics",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "markdown",
+        "aliases": [
+          "Markdown",
+          "markdown"
+        ],
+        "extensions": [
+          ".md",
+          ".mkd",
+          ".mkdn",
+          ".mdwn",
+          ".mdown",
+          ".markdown",
+          ".markdn",
+          ".mdtxt",
+          ".mdtext",
+          ".litcoffee",
+          ".ron",
+          ".ronn",
+          ".workbook"
+        ],
+        "filenamePatterns": [
+          "**/.cursor/**/*.mdc"
+        ],
+        "mimetypes": [
+          "text/markdown",
+          "text/x-markdown"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "markdown",
+        "wasm": "grammars/markdown.wasm.gz",
+        "highlights": "queries/markdown.highlights.scm",
+        "tags": "queries/markdown.tags.scm",
+        "folds": "queries/markdown.folds.scm",
+        "injections": "queries/markdown.injections.scm"
+      },
+      {
+        "language": "markdown_inline",
+        "wasm": "grammars/markdown-inline.wasm.gz",
+        "highlights": "queries/markdown-inline.highlights.scm",
+        "tags": "queries/markdown-inline.tags.scm",
+        "folds": "queries/markdown-inline.folds.scm",
+        "injections": "queries/markdown-inline.injections.scm"
+      }
+    ]
+  }
+}

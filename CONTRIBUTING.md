@@ -30,7 +30,7 @@
 
 每个版本的市场信息都写在同一份 [catalog 清单](templates/plugin/catalog.json) 中。
 新发布的官方插件填写开发者名称 `developer` 和该版本的更新日期 `updatedAt`（`YYYY-MM-DD`）。
-Ash 维护的插件和技能使用 `ash/<name>` 和 `"developer": "Ash"`。认证状态由客户端根据签名和来源策略判断。
+Ash 维护的所有类型的扩展包都使用 `ash/<name>` 和 `"developer": "Ash"`。认证状态由客户端根据签名和来源策略判断。
 重新分发上游技能时保留 `source: thirdParty`、原作者信息和许可证。
 更换发布者时新建版本，将旧包 ID 加入 [不再展示的包](policy/unlisted-packages.txt)。旧版本保留原始清单和文件。
 

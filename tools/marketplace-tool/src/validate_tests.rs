@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::validate_repository;
 use crate::model::PackageManifest;
+use crate::model::PackageSource;
 
 #[test]
 fn canonical_repository_passes_without_linking_a_consumer() {
@@ -82,37 +83,26 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 }
 
 #[test]
-fn ash_plugins_and_skills_have_one_discoverable_identity_and_retain_historical_targets() {
+fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let releases = validate_repository(&root).unwrap().submissions;
-    for name in [
-        "github",
-        "linear",
-        "docs",
-        "chatgpt-web",
-        "chronicle",
-        "claude-frontend-design",
-        "code-review",
-        "codex-superpowers-verification",
-        "commit",
-        "playwright",
-        "playwright-interactive",
-        "plugin-starter",
-        "xai-cloudflare-workers",
-    ] {
+    for release in releases.iter().filter(|s| !s.revoked && !s.unlisted) {
+        let manifest = &release.manifest;
+        if manifest.source == PackageSource::Official {
+            assert_eq!(manifest.id.publisher(), "ash", "{}", manifest.id);
+            assert_eq!(
+                release.signed_metadata()["marketplaceListing"]["developer"],
+                "Ash"
+            );
+        }
+    }
+    for release in releases.iter().filter(|s| s.unlisted && !s.revoked) {
+        let name = release.manifest.id.name();
         let current = format!("ash/{name}");
-        let historical = format!("marketplace/{name}");
         assert!(releases.iter().any(|s| s.manifest.id.to_string() == current
             && !s.revoked
             && !s.unlisted
             && s.signed_metadata()["marketplaceListing"]["developer"] == "Ash"));
-        let previous: Vec<_> = releases
-            .iter()
-            .filter(|s| s.manifest.id.to_string() == historical && !s.revoked)
-            .collect();
-        assert!(!previous.is_empty());
-        for release in previous {
-            assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
-        }
+        assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
     }
 }

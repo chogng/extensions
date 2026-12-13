@@ -1,0 +1,44 @@
+{
+  "name": "syntax-clojure",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "clojure",
+        "aliases": [
+          "Clojure",
+          "clojure",
+          "clj",
+          "cljs",
+          "edn"
+        ],
+        "extensions": [
+          ".clj",
+          ".cljs",
+          ".cljc",
+          ".cljx",
+          ".clojure",
+          ".edn",
+          ".bb"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "clojure",
+        "wasm": "grammars/clojure.wasm.gz",
+        "highlights": "queries/clojure.highlights.scm",
+        "tags": "queries/clojure.tags.scm",
+        "folds": "queries/clojure.folds.scm"
+      }
+    ]
+  }
+}

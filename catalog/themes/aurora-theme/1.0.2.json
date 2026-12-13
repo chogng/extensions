@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 2,
+  "packageType": "theme",
+  "source": "official",
+  "id": "ash/aurora-theme",
+  "version": "1.0.2",
+  "displayName": "Aurora Theme",
+  "description": {
+    "en": "A focused portable dark color theme.",
+    "zh-CN": "适合编辑代码的深色主题。"
+  },
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "theme-assets",
+      "path": "theme"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "overview": {
+    "en": "Choose Aurora Dark as the color theme to apply its palette to the workbench and editor.",
+    "zh-CN": "选择 Aurora Dark 颜色主题，将这套配色应用到工作台和编辑器。"
+  },
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}

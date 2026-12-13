@@ -1,0 +1,38 @@
+{
+  "name": "syntax-toml",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "toml",
+        "aliases": [
+          "TOML"
+        ],
+        "extensions": [
+          ".toml"
+        ],
+        "filenames": [
+          "Cargo.lock",
+          "uv.lock"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "toml",
+        "wasm": "grammars/toml.wasm.gz",
+        "highlights": "queries/toml.highlights.scm",
+        "tags": "queries/toml.tags.scm",
+        "folds": "queries/toml.folds.scm"
+      }
+    ]
+  }
+}

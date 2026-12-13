@@ -1,0 +1,5 @@
+{
+  "displayName": "Git Base Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for Git Base.",
+  "overview": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks."
+}

@@ -44,7 +44,14 @@ fn language_index_groups_packages_by_language() {
         }]),
     );
 
-    let index = String::from_utf8(language_index_bytes(&[second, first]).unwrap()).unwrap();
+    let mut unlisted = submission(
+        "legacy/rust-tools",
+        "1.0.0",
+        json!([{"id":"rust","displayName":"Rust","fileExtensions":[".legacy"]}]),
+    );
+    unlisted.unlisted = true;
+    let index =
+        String::from_utf8(language_index_bytes(&[second, first, unlisted]).unwrap()).unwrap();
     let value: serde_json::Value = serde_json::from_str(&index).unwrap();
 
     assert_eq!(value["schemaVersion"], 2);

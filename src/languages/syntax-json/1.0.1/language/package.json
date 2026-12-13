@@ -1,0 +1,124 @@
+{
+  "name": "syntax-json",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "json",
+        "aliases": [
+          "JSON",
+          "json"
+        ],
+        "extensions": [
+          ".json"
+        ],
+        "filenames": [
+          "composer.lock",
+          ".watchmanconfig"
+        ],
+        "mimetypes": [
+          "application/json",
+          "application/manifest+json"
+        ]
+      },
+      {
+        "id": "jsonc",
+        "aliases": [
+          "JSON with Comments"
+        ],
+        "extensions": [
+          ".jsonc",
+          ".ash-workspace",
+          ".code-workspace",
+          ".eslintrc",
+          ".eslintrc.json",
+          ".jsfmtrc",
+          ".jshintrc",
+          ".swcrc",
+          ".hintrc",
+          ".babelrc"
+        ],
+        "filenames": [
+          "settings.json",
+          "keybindings.json",
+          "tasks.json",
+          "launch.json",
+          "extensions.json",
+          "argv.json",
+          "babel.config.json",
+          "bun.lock",
+          ".babelrc.json",
+          ".ember-cli",
+          "typedoc.json"
+        ],
+        "filenamePatterns": [
+          "**/.github/hooks/*.json"
+        ]
+      },
+      {
+        "id": "jsonl",
+        "aliases": [
+          "%jsonl.alias%",
+          "jsonl"
+        ],
+        "extensions": [
+          ".jsonl",
+          ".ndjson"
+        ]
+      },
+      {
+        "id": "snippets",
+        "aliases": [
+          "%snippets.alias%",
+          "snippets"
+        ],
+        "extensions": [
+          ".code-snippets"
+        ],
+        "filenamePatterns": [
+          "**/User/snippets/*.json",
+          "**/User/profiles/*/snippets/*.json",
+          "**/snippets*.json"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "json",
+        "wasm": "grammars/json.wasm.gz",
+        "highlights": "queries/json.highlights.scm",
+        "tags": "queries/json.tags.scm",
+        "folds": "queries/json.folds.scm"
+      },
+      {
+        "language": "jsonc",
+        "wasm": "grammars/json.wasm.gz",
+        "highlights": "queries/json.highlights.scm",
+        "tags": "queries/json.tags.scm",
+        "folds": "queries/json.folds.scm"
+      },
+      {
+        "language": "jsonl",
+        "wasm": "grammars/json.wasm.gz",
+        "highlights": "queries/json.highlights.scm",
+        "tags": "queries/json.tags.scm",
+        "folds": "queries/json.folds.scm"
+      },
+      {
+        "language": "snippets",
+        "wasm": "grammars/json.wasm.gz",
+        "highlights": "queries/json.highlights.scm",
+        "tags": "queries/json.tags.scm",
+        "folds": "queries/json.folds.scm"
+      }
+    ]
+  }
+}

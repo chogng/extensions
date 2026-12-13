@@ -41,7 +41,7 @@ struct LanguagePackageRef<'a> {
 
 pub(crate) fn language_index_bytes(submissions: &[Submission]) -> Result<Vec<u8>, String> {
     let mut languages = BTreeMap::new();
-    for submission in submissions.iter().filter(|s| !s.revoked) {
+    for submission in submissions.iter().filter(|s| !s.revoked && !s.unlisted) {
         for language in &submission.manifest.languages {
             let entry =
                 languages
