@@ -15,6 +15,18 @@ manifest. The ID includes the publisher namespace.
 Static hosts receive both TUF's percent-encoded delegated metadata filename and an identical nested path alias.
 The alias is transport compatibility only; the signed role remains `publishers/<publisher>`.
 
+For MCP packages the signed ZIP target also carries `marketplaceMcpDownloads`. Each
+entry lists one dependency's alternative artifacts with `target`, `sha256` and optional
+`sizeBytes`. A consumer selects its platform or `any`, counts a digest once, and adds
+only missing archives to the signed ZIP length. An empty array means no extra managed
+downloads. Missing metadata, unsupported platforms or unknown missing lengths do not
+justify displaying the ZIP length as a complete download estimate. Bundled archives
+are already in the ZIP. These hints never authorize a download or replace a runtime lock.
+
+To record a new length in `policy/mcp-archive-sizes.json`, measure the exact compressed
+archive and verify its SHA-256 against the lock before adding the digest and byte count.
+The publisher reads this index offline and never runs a plugin or fetches its dependencies.
+
 The top-level signed target `marketplace/languages/index.json` is the browseable language index. It is generated
 from `language` catalog `languages[]` declarations, so it lists only languages actually provided by
 published Language packages and cannot drift from the signed package metadata.

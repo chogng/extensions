@@ -142,9 +142,20 @@ pub(crate) struct PackageFileStats {
     pub(crate) total_bytes: u64,
 }
 
+/// Signed metadata for one platform choice of a separately downloaded dependency.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct DownloadArtifact {
+    pub(crate) target: String,
+    pub(crate) sha256: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) size_bytes: Option<u64>,
+}
+
 /// Result of validating and scanning one package payload.
 #[derive(Clone, Debug)]
 pub(crate) struct PackageSnapshot {
+    pub(crate) mcp_downloads: Vec<Vec<DownloadArtifact>>,
     pub(crate) digest: PackageDigest,
     pub(crate) stats: PackageFileStats,
     pub(crate) consumer_metadata: ConsumerMetadata,

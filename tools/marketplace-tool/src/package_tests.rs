@@ -235,7 +235,15 @@ fn bundled_mcp_requires_verified_archives_for_every_declared_target() {
         fs::write(dir.join(manifest.as_str()), definition.to_string()).unwrap();
     };
     write_definition("registry");
-    validate().unwrap();
+    let downloads = validate().unwrap();
+    let [options] = downloads.as_slice() else {
+        panic!("expected one download group for the sample dependency");
+    };
+    assert_eq!(options.len(), artifacts.len());
+    for artifact in &artifacts {
+        let expected = json!({"target": artifact["target"], "sha256": artifact["sha256"]});
+        assert!(options.iter().any(|option| json!(option) == expected));
+    }
     write_definition("unknown");
     assert!(validate().is_err());
     write_definition("bundled");
@@ -250,7 +258,7 @@ fn bundled_mcp_requires_verified_archives_for_every_declared_target() {
     fs::write(path(1), "modified").unwrap();
     assert!(validate().unwrap_err().contains("SHA-256 mismatch"));
     fs::write(path(1), "win_arm64").unwrap();
-    validate().unwrap();
+    assert!(validate().unwrap().is_empty());
 }
 
 #[test]

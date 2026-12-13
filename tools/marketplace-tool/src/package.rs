@@ -21,6 +21,7 @@ use zip::write::SimpleFileOptions;
 
 use crate::model::CapabilityKind;
 use crate::model::ConsumerMetadata;
+use crate::model::DownloadArtifact;
 use crate::model::PackageDigest;
 use crate::model::PackageFileStats;
 use crate::model::PackageManifest;
@@ -176,10 +177,11 @@ pub(crate) fn load_package(
             .map_err(|error| format!("cannot read icon: {error}"))?;
         validate_icon(&bytes)?;
     }
-    validate_capabilities(&root, manifest, &scanned.entries)?;
+    let mcp_downloads = validate_capabilities(&root, manifest, &scanned.entries)?;
     validate_package_layout(&root, manifest, &scanned.entries)?;
     let consumer_metadata = read_consumer_metadata(&root, manifest, &scanned.entries)?;
     Ok(PackageSnapshot {
+        mcp_downloads,
         digest: scanned.digest,
         stats: scanned.stats,
         consumer_metadata,
@@ -488,7 +490,8 @@ fn validate_capabilities(
     root: &Path,
     manifest: &PackageManifest,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
-) -> Result<(), String> {
+) -> Result<Vec<Vec<DownloadArtifact>>, String> {
+    let mut downloads = Vec::new();
     for capability in &manifest.capabilities {
         match capability.kind {
             CapabilityKind::Skill => {
@@ -508,7 +511,7 @@ fn validate_capabilities(
                     ScannedEntryKind::File,
                     "MCP definition",
                 )?;
-                validate_mcp_manifest(root, &capability.path, entries)?;
+                downloads.extend(validate_mcp_manifest(root, &capability.path, entries)?);
             }
             CapabilityKind::Executable => {
                 require_entry(
@@ -541,7 +544,7 @@ fn validate_capabilities(
             }
         }
     }
-    Ok(())
+    Ok(downloads)
 }
 
 #[cfg(unix)]
@@ -704,7 +707,8 @@ fn validate_mcp_manifest(
     root: &Path,
     manifest_path: &PackagePath,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
-) -> Result<(), String> {
+) -> Result<Vec<Vec<DownloadArtifact>>, String> {
+    let mut downloads = Vec::new();
     let path = root.join(manifest_path.as_str());
     let manifest: McpDefinition = read_json_object(&path, "MCP definition")?;
     match manifest {
@@ -730,6 +734,7 @@ fn validate_mcp_manifest(
                     return Err("MCP runtime definition exceeds 64 KiB".into());
                 }
                 runtime.validate(command.as_str()).map_err(str::to_owned)?;
+                downloads.extend(runtime.downloads());
                 for (relative, digest) in runtime.bundled_archives() {
                     let relative = PackagePath::new(relative)?;
                     require_entry(
@@ -752,7 +757,7 @@ fn validate_mcp_manifest(
                     }
                 }
             }
-            validate_executable_mode(&root.join(command.as_str()), &command)
+            validate_executable_mode(&root.join(command.as_str()), &command)?;
         }
         McpDefinition::Http {
             schema_version,
@@ -764,9 +769,9 @@ fn validate_mcp_manifest(
             if url.len() > 4096 || !(url.starts_with("https://") || url.starts_with("http://")) {
                 return Err("MCP HTTP url must be an http or https URL".into());
             }
-            Ok(())
         }
     }
+    Ok(downloads)
 }
 
 fn validate_localization_layout(

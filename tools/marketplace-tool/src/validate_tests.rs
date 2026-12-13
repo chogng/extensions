@@ -86,6 +86,26 @@ fn canonical_repository_passes_without_linking_a_consumer() {
 fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let releases = validate_repository(&root).unwrap().submissions;
+    for (id, version, count) in [
+        ("ash/docs", "0.10.1", 3),
+        ("ash/sheets", "0.5.1", 2),
+        ("ash/slides", "0.5.1", 5),
+    ] {
+        let package = releases
+            .iter()
+            .find(|s| s.manifest.id.to_string() == id && s.manifest.version.to_string() == version)
+            .unwrap();
+        let signed = package.signed_metadata();
+        let downloads = signed["marketplaceMcpDownloads"].as_array().unwrap();
+        assert_eq!(downloads.len(), count);
+        for options in downloads {
+            for file in options.as_array().unwrap() {
+                assert!(file["sizeBytes"].as_u64().is_some_and(|n| n > 0));
+                assert_eq!(file["sha256"].as_str().unwrap().len(), 64);
+                assert!(file.get("wheel").is_none());
+            }
+        }
+    }
     for release in releases.iter().filter(|s| !s.revoked && !s.unlisted) {
         let manifest = &release.manifest;
         if manifest.source == PackageSource::Official {

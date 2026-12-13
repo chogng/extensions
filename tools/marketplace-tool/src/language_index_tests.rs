@@ -11,6 +11,7 @@ use crate::model::Submission;
 
 fn snapshot() -> PackageSnapshot {
     PackageSnapshot {
+        mcp_downloads: Vec::new(),
         digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
         stats: PackageFileStats {
             file_count: 0,

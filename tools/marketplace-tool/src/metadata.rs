@@ -34,6 +34,16 @@ pub(crate) fn package_metadata(
         }),
     );
 
+    if manifest
+        .capabilities
+        .iter()
+        .any(|c| c.kind == crate::model::CapabilityKind::Mcp)
+    {
+        fields.insert(
+            "marketplaceMcpDownloads".into(),
+            json!(snapshot.mcp_downloads),
+        );
+    }
     let mut catalog = json!({
         "schemaVersion": 1,
         "manifest": manifest,

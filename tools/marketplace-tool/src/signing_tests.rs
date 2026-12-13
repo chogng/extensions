@@ -40,6 +40,7 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
     }))
     .unwrap();
     let snapshot = crate::model::PackageSnapshot {
+        mcp_downloads: Vec::new(),
         digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
         stats: PackageFileStats {
             file_count: 4,

@@ -1,10 +1,13 @@
 //! Signed stdio runtime lock. A flat list includes every transitive dependency.
 //! Registry origins and installation semantics are fixed by the host.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
 
 use semver::VersionReq;
 use serde::Deserialize;
 use serde::Serialize;
+
+use crate::model::DownloadArtifact;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -49,16 +52,43 @@ struct Artifact {
     wheel: Option<String>,
 }
 
+static ARCHIVE_SIZES: LazyLock<BTreeMap<String, u64>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../policy/mcp-archive-sizes.json"))
+        .expect("invalid MCP archive size index")
+});
+
 impl RuntimeLock {
+    fn dependencies_from(&self, source: DependencySource) -> &[Dependency] {
+        if self.dependency_source == source {
+            &self.dependencies
+        } else {
+            &[]
+        }
+    }
+
+    pub(crate) fn downloads(&self) -> impl Iterator<Item = Vec<DownloadArtifact>> {
+        self.dependencies_from(DependencySource::Registry)
+            .iter()
+            .map(|dep| {
+                dep.artifacts
+                    .iter()
+                    .map(|file| DownloadArtifact {
+                        target: file.target.clone(),
+                        sha256: file.sha256.clone(),
+                        size_bytes: ARCHIVE_SIZES.get(&file.sha256).copied(),
+                    })
+                    .collect()
+            })
+    }
+
     /// Check every target at publication, including targets other than the publisher's.
     pub(crate) fn bundled_archives(&self) -> impl Iterator<Item = (String, &str)> {
         let extension = match self.kind {
             RuntimeKind::Python => "whl",
             RuntimeKind::Node => "tgz",
         };
-        self.dependencies
+        self.dependencies_from(DependencySource::Bundled)
             .iter()
-            .filter(|_| self.dependency_source == DependencySource::Bundled)
             .flat_map(|dep| &dep.artifacts)
             .map(move |file| {
                 (
