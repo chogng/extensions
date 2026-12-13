@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/slides",
+  "version": "0.4.0",
+  "displayName": "PowerPoint",
+  "description": {
+    "en": "Edit a presentation open in PowerPoint on Windows, or create and revise local PPTX files.",
+    "zh-CN": "编辑 Windows 版 PowerPoint 中打开的演示文稿，或新建本地 PPTX 文件、修改文件副本。"
+  },
+  "overview": {
+    "en": "Bring the presentation forward in desktop PowerPoint on Windows. Choose Connect Microsoft PowerPoint in Chat and confirm the name. Read unsaved changes, arrange slides, style text and backgrounds, insert shapes, PNG images and editable tables. PowerPoint controls saving. The selected model can receive slide text, tables and object positions, including hidden slides. Live editing requires Windows PowerShell and a host that supports document connections.\n\nLocal PPTX tools also create editable charts and read or replace speaker notes on request. Create a new deck or edit a copy without overwriting existing files. The host provides Python 3.13 and Node.js 20 or later. It downloads and verifies python-pptx and its dependencies during installation. Tools run locally without a separate account.",
+    "zh-CN": "在 Windows 桌面版 PowerPoint 中切到目标演示文稿，在聊天中选择“连接 Microsoft PowerPoint”并确认名称。可以读取未保存的改动、调整页序、设置文字和背景样式、插入图形、PNG 图片和可编辑表格。保存由 PowerPoint 负责。幻灯片文字、表格和对象位置（包括隐藏页）可能发送给所选模型。实时编辑需要 Windows PowerShell 和支持文档连接的宿主。\n\n本地 PPTX 工具还可以创建可编辑图表，按需读取或替换演讲备注。新建文件或编辑副本均不会覆盖现有文件。宿主提供 Python 3.13 和 Node.js 20 或更高版本，安装插件时自动下载并校验 python-pptx 及其依赖。工具在本机运行，无需额外账号。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/powerpoint-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "powerpoint-files",
+      "path": "mcp/powerpoint-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "powerpoint-live",
+      "path": "mcp/powerpoint-live.json"
+    },
+    {
+      "kind": "skill",
+      "id": "powerpoint",
+      "path": "skills/powerpoint"
+    }
+  ],
+  "uiTargets": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-13"
+}

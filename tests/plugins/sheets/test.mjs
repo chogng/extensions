@@ -17,7 +17,7 @@ assert.equal(validate('setValues', { ...target, values: [['one', 'two']] }), fal
 assert.equal(validate('format', { ...target, range: 'A1:Z300', italic: true }), false);
 assert.equal(validate('format', { ...target, fill: 'invalid' }), false);
 
-if (process.argv[2] === '0.3.0') {
+if (['0.3.0', '0.4.0'].includes(process.argv[2])) {
   const area = { sheet: '预算', range: 'D2:D3' };
   assert.ok(validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=A3*2']] }));
   assert.ok(!validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=INDIRECT(A3)']] }));

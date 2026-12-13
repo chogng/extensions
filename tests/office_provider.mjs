@@ -14,15 +14,16 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  if (process.argv[2] === (plugin === 'docs' ? '0.8.0' : '0.3.0')) {
+  const namedLive = process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
+  if (namedLive || process.argv[2] === (plugin === 'docs' ? '0.8.0' : '0.3.0')) {
     const name = application.slice('Microsoft '.length);
     assert.equal(manifest.displayName, name);
-    assert.equal(connector.id, name.toLowerCase());
-    assert.equal(mcpServer, connector.id);
+    assert.equal(connector.id, namedLive ? 'document-provider' : name.toLowerCase());
+    assert.equal(mcpServer, name.toLowerCase() + (namedLive ? '-live' : ''));
     const skills = manifest.capabilities.filter(cap => cap.kind === 'skill');
-    assert.deepEqual(skills, [{ kind: 'skill', id: connector.id, path: 'skills/' + connector.id }]);
+    assert.deepEqual(skills, [{ kind: 'skill', id: name.toLowerCase(), path: 'skills/' + name.toLowerCase() }]);
     const content = readFileSync(join(root, skills[0].path, 'SKILL.md'), 'utf8');
-    assert.equal(content.split(/\r?\n/)[1], 'name: ' + connector.id);
+    assert.equal(content.split(/\r?\n/)[1], 'name: ' + name.toLowerCase());
   }
   const split = mcpServer !== 'document-provider';
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
@@ -64,7 +65,7 @@ export async function verifyProvider(plugin, application, format) {
   };
   try {
     child.stdin.write(encode('initialize', { protocolVersion: '2025-06-18' }) + encode('tools/list', {}));
-    assert.deepEqual((await receive()).serverInfo, { name: plugin + '-provider', version: process.argv[2] });
+    assert.deepEqual((await receive()).serverInfo, { name: namedLive ? mcpServer : plugin + '-provider', version: process.argv[2] });
     const { tools } = await receive();
     if (!split) assert.equal(tools.length, 1);
     assert.deepEqual(tools[0]._meta.ui.visibility, ['app']);
@@ -76,13 +77,14 @@ export async function verifyProvider(plugin, application, format) {
     if (split) {
       const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
       const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
-      assert.equal(tools.length - 1, { docs: 24, sheets: process.argv[2] === '0.3.0' ? 6 : 4, slides: process.argv[2] === '0.3.0' ? 14 : 5 }[plugin]);
+      assert.equal(tools.length - 1, { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
       assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
       const names = new Set();
       for (const tool of tools.slice(1)) {
         assert.match(tool.name, /^[a-z]+(_[a-z]+)+$/);
         assert.ok(!names.has(tool.name));
         names.add(tool.name);
+        if (namedLive) assert.equal(tool._meta['ash/toolNamespace'], mcpServer.slice(0, -5));
         assert.deepEqual(tool._meta.ui.visibility, ['model']);
         const { properties, additionalProperties, required } = tool.inputSchema;
         assert.equal(additionalProperties, false);

@@ -274,7 +274,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION == "0.3.0", "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 

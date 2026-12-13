@@ -23,6 +23,7 @@ else:
     READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
+LIVE = "word-live" if VERSION == "0.9.0" else "word"
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
@@ -113,11 +114,11 @@ class DocsPluginTests(unittest.TestCase):
                 "id": entry["id"],
                 "displayName": "Local Word document" if legacy else "Microsoft Word",
                 "authentication": "none",
-                **({"mcpServer": "word" if FILE_SERVER == "word-files" else expected} if provider else {}),
+                **({"mcpServer": LIVE if FILE_SERVER == "word-files" else expected} if provider else {}),
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        name = "word" if VERSION == "0.8.0" else "docs"
+        name = "word" if VERSION in {"0.8.0", "0.9.0"} else "docs"
         self.assertEqual(skill["id"], name)
         skill_dir = PACKAGE / skill["path"]
         self.assertEqual(skill_dir.name, name)
@@ -131,7 +132,7 @@ class DocsPluginTests(unittest.TestCase):
         capability = next(
             c
             for c in CATALOG["capabilities"]
-            if c["kind"] == "mcp" and c["id"] == ("word" if FILE_SERVER == "word-files" else "document-provider")
+            if c["kind"] == "mcp" and c["id"] == (LIVE if FILE_SERVER == "word-files" else "document-provider")
         )
         server = json.loads((PACKAGE / capability["path"]).read_bytes())
         self.assertEqual(server["transport"], "stdio")
@@ -203,7 +204,7 @@ class DocsPluginTests(unittest.TestCase):
         def runtime(name):
             return json.loads((PACKAGE / f"mcp/{name}.json").read_bytes())["runtime"]
 
-        provider = runtime("word" if FILE_SERVER == "word-files" else "document-provider")
+        provider = runtime(LIVE if FILE_SERVER == "word-files" else "document-provider")
         self.assertEqual(provider, {"type": "node", "version": ">=20", "dependencies": []})
         lock = runtime(FILE_SERVER)
         self.assertEqual(lock["type"], "python")

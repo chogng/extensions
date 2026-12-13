@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
 CATALOG = json.loads((ROOT / f"catalog/plugins/slides/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/slides" / VERSION
-LIVE = "document-provider" if VERSION == "0.1.0" else "powerpoint"
+LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION == "0.4.0" else "powerpoint")
 if VERSION == "0.1.0":
     FILE_SERVER = "slides"
     READ, CREATE, EDIT_COPY = "slides_read", "slides_create", "slides_edit_copy"
@@ -306,7 +306,7 @@ class SlidesTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), original)
         server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
-    @unittest.skipUnless(VERSION == "0.3.0", "Layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0"}, "Layout tools")
     def test_native_objects_and_order(self):
         from pptx import Presentation
 
@@ -384,12 +384,12 @@ class SlidesTests(unittest.TestCase):
         binding = server.tool("document_provider", action="connect")
         self.assertEqual(binding["name"], "Mock.pptx")
 
-        if LIVE == "powerpoint":
+        if LIVE != "document-provider":
             bound = server.tool("document_provider", action="bind", id=binding["id"])
             self.assertEqual(bound["kind"], "bound")
 
         def call(action, **kwargs):
-            if LIVE == "powerpoint" and action in {"read", "apply"}:
+            if LIVE != "document-provider" and action in {"read", "apply"}:
                 name = "read_presentation"
                 if action == "apply":
                     name = {
@@ -463,7 +463,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", {**box, "height": 600}, "invalid")
         apply("addTextBox", box)
         self.assertEqual(snapshot()["details"]["shapeCount"], 3)
-        if VERSION == "0.3.0":
+        if VERSION in {"0.3.0", "0.4.0"}:
             apply("setBackground", dict(slide=1, color="#FEAB01"))
             apply("format", {**target, "align": "right"})
             frame = dict(slide=1, left=20, top=30, width=200, height=90)
@@ -496,7 +496,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", box, "protected")
         state.write_text("switched")
         apply("addTextBox", box, "inactive")
-        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION == "0.3.0" else 3)
+        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0"} else 3)
         self.assertEqual(call("disconnect")["kind"], "disconnected")
         self.assertEqual(call("read", offset=0)["kind"], "unavailable")
 
