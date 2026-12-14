@@ -30,7 +30,12 @@ manifest. Leave the original published version intact.
 ## Package icons
 
 Any schema 2 catalog may declare `"icon": "assets/icon.svg"` relative to the payload root.
-Use a transparent background with a square `viewBox` and check both light and dark themes.
+Use a transparent background with a square `viewBox`. Review the icon at **32 × 32 CSS pixels**
+next to other catalog entries on both light and dark backgrounds. Aim for a visible long edge
+of about 30 px. Round or open shapes can use the full 32 px. Center the visible artwork by eye
+and keep gaps and strokes distinct at actual size. Adjust the `viewBox` to remove excess padding
+without clipping the artwork.
+
 For brand marks, start with an approved SVG and preserve its paths and proportions.
 Replace the sample attribution in `assets/NOTICE.txt` with the source and applicable notices.
 The static UTF-8 SVG profile allows up to 64 KiB, one SVG root, groups, paths, circles
