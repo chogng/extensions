@@ -5,7 +5,10 @@ if (Get-Process -Name WINWORD -ErrorAction SilentlyContinue) { throw 'Skipping t
 function Call-Provider($arg, $tool='document_provider') {
     $script:seq++
     $msg = @{jsonrpc='2.0'; id=$script:seq; method='tools/call'; params=@{name=$tool; arguments=$arg}}
-    if ($tool -ne 'document_provider') { $msg.params['_meta']=@{'ash/document'=$binding.id} }
+    if ($tool -ne 'document_provider') {
+        $msg.params['_meta']=@{'ash/document'=$binding.id}
+        if ($tool -ne 'edit_documents' -and !$arg.ContainsKey('document')) { $arg.document=$doc.Name }
+    }
     $bytes = [Text.Encoding]::UTF8.GetBytes(($msg | ConvertTo-Json -Depth 10 -Compress) + [char]10)
     $proc.StandardInput.BaseStream.Write($bytes, 0, $bytes.Length)
     $proc.StandardInput.BaseStream.Flush()
@@ -27,6 +30,22 @@ function Test-Operation($name, $payload, $expected = 'applied') {
     if ($result.kind -ne $expected -or $result.saved) { throw "Unexpected result from $name" }
 }
 try {
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo.FileName=(Get-Command node.exe).Source
+    $proc.StartInfo.Arguments='src/plugins/docs/0.12.0/server/provider.cjs'
+    $proc.StartInfo.RedirectStandardInput=$true
+    $proc.StartInfo.RedirectStandardOutput=$true
+    $proc.StartInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
+    $proc.StartInfo.UseShellExecute=$false
+    $proc.StartInfo.CreateNoWindow=$true
+    [void]$proc.Start()
+    $info=Call-Provider @{action='describe'}
+    if (!$info.available -or $info.kind -ne 'provider' -or $info.id) { throw 'Word should be available without a document' }
+    if (Get-Process -Name WINWORD -ErrorAction SilentlyContinue) { throw 'Discovery started Word' }
+    $binding=Call-Provider @{action='connect'}
+    if ($binding.kind -ne 'application' -or $binding.name) { throw 'Connection selected a document' }
+    if ((Call-Provider @{action='bind';id=$binding.id}).kind -ne 'bound') { throw 'Binding failed' }
+    if (Get-Process -Name WINWORD -ErrorAction SilentlyContinue) { throw 'Binding started Word' }
     $word=New-Object -ComObject Word.Application
     if ($word.Documents.Count) { throw 'Word already has documents' }
     $word.Visible=$false
@@ -39,19 +58,6 @@ try {
         Start-Sleep -Milliseconds 300
     }
     if (!$attached -or ![object]::ReferenceEquals($attached.ActiveDocument,$doc)) { throw 'Cannot confirm test doc through COM' }
-    $proc = New-Object System.Diagnostics.Process
-    $proc.StartInfo.FileName=(Get-Command node.exe).Source
-    $proc.StartInfo.Arguments='src/plugins/docs/0.10.1/server/provider.cjs'
-    $proc.StartInfo.RedirectStandardInput=$true
-    $proc.StartInfo.RedirectStandardOutput=$true
-    $proc.StartInfo.StandardOutputEncoding=[Text.UTF8Encoding]::new($false)
-    $proc.StartInfo.UseShellExecute=$false
-    $proc.StartInfo.CreateNoWindow=$true
-    [void]$proc.Start()
-    $info=Call-Provider @{action='describe'}
-    $binding=Call-Provider @{action='connect'}
-    if ((Call-Provider @{action='bind';id=$binding.id}).kind -ne 'bound') { throw 'Binding failed' }
-    if ($binding.kind -ne 'document' -or $binding.name -ne $doc.Name) { throw 'Test document did not connect' }
     $snap=Read-Test
     if ($snap.content -cne "Hello Docs 123`n第二段") { throw 'initial read mismatch' }
     [Console]::WriteLine('Read matches unsaved main body')
@@ -60,8 +66,19 @@ try {
     $other.Content.Text='Temporary second document'
     $again=Read-Test
     if ($again.content -cne $snap.content) { throw 'Binding changed' }
-    $inactive=Edit-Test $again $replace
-    if ($inactive.kind -ne 'inactive') { throw 'Inactive write allowed' }
+    $background=Edit-Test $again $replace
+    if ($background.kind -ne 'applied' -or $other.Content.Text.Trim() -ne 'Temporary second document' -or
+        $word.ActiveDocument.Name -ne $other.Name) { throw 'Background write targeted the wrong document' }
+    $first=Read-Test
+    $second=Call-Provider @{document=$other.Name} 'read_document'
+    $batch=Call-Provider @{edits=@(
+        @{document=$doc.Name;revision=$first.revision;target='Word';text='Docs'},
+        @{document=$other.Name;revision=$second.revision;target='Temporary';text='Updated'}
+    )} 'edit_documents'
+    if ($batch.results.Count -ne 2 -or $batch.results[0].kind -ne 'applied' -or
+        $batch.results[1].kind -ne 'applied' -or $other.Content.Text.Trim() -ne 'Updated second document' -or
+        $doc.Content.Text -notlike 'Hello Docs*') { throw 'Batch target mismatch' }
+    [Console]::WriteLine('Background selection and two-document batch verified')
     $doc.Activate()
     $snap=Read-Test
     $edit=Edit-Test $snap $replace

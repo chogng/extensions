@@ -14,7 +14,7 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0'] : ['0.5.1', '0.6.0']).includes(process.argv[2]);
+  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0'] : ['0.5.1', '0.6.0']).includes(process.argv[2]);
   const expanded = agentOnly || process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
   if (expanded) assert.deepEqual(manifest.uiTargets, agentOnly ? ['agents'] : ['ide', 'agents']);
   const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
@@ -29,6 +29,7 @@ export async function verifyProvider(plugin, application, format) {
     assert.equal(content.split(/\r?\n/)[1], 'name: ' + name.toLowerCase());
   }
   const split = mcpServer !== 'document-provider';
+  const targeted = plugin === 'docs' && process.argv[2] === '0.12.0';
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
   const descriptor = JSON.parse(readFileSync(join(root, liveServer.path)));
   assert.deepEqual(descriptor.runtime, { type: 'node', version: '>=20', dependencies: [] });
@@ -72,15 +73,22 @@ export async function verifyProvider(plugin, application, format) {
     const { tools } = await receive();
     if (!split) assert.equal(tools.length, 1);
     assert.deepEqual(tools[0]._meta.ui.visibility, ['app']);
-    assert.equal((await call({ action: 'describe' })).name, application);
+    const info = await call({ action: 'describe' });
+    assert.equal(info.name, application);
+    assert.equal(info.available, true);
+    assert.equal(info.id, undefined);
     const doc = await call({ action: 'connect' });
-    assert.equal(doc.name, '测试');
+    if (targeted) {
+      assert.equal(info.scope, 'application');
+      assert.equal(doc.kind, 'application');
+      assert.equal(doc.name, undefined);
+    } else assert.equal(doc.name, '测试');
     assert.match(doc.id, /^[0-9a-f]{64}$/u);
     const { id } = doc;
     if (split) {
       const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
       const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
-      assert.equal(tools.length - 1, expanded ? { docs: 33, sheets: 19, slides: 25 }[plugin] : { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
+      assert.equal(tools.length - 1, expanded ? { docs: targeted ? 34 : 33, sheets: 19, slides: 25 }[plugin] : { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
       assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
       const names = new Set();
       for (const tool of tools.slice(1)) {
@@ -93,10 +101,16 @@ export async function verifyProvider(plugin, application, format) {
         assert.equal(additionalProperties, false);
         for (const key of ['id', 'name', 'input', 'action']) assert.ok(!(key in properties));
         for (const field of Object.values(properties)) assert.ok(field.type);
-        if (!tool.annotations.readOnlyHint) assert.ok(required.includes('revision'));
+        if (targeted && tool.name === 'edit_documents') {
+          assert.deepEqual(required, ['edits']);
+          assert.deepEqual(properties.edits.items.required, ['document', 'revision', 'target', 'text']);
+        } else {
+          if (targeted) assert.ok(required.includes('document'));
+          if (!tool.annotations.readOnlyHint) assert.ok(required.includes('revision'));
+        }
       }
       const live = (name, args = {}, handle = id) => encode('tools/call', {
-        name, arguments: args, _meta: { 'ash/document': handle },
+        name, arguments: targeted && name !== 'edit_documents' ? { document: '测试', ...args } : args, _meta: { 'ash/document': handle },
       });
       const run = async (...args) => {
         child.stdin.write(live(...args));
@@ -104,7 +118,7 @@ export async function verifyProvider(plugin, application, format) {
         const text = reply.content[0].text;
         assert.ok(!text.includes(id));
         const data = JSON.parse(text);
-        assert.equal(reply.isError, !['items', 'text', 'comments', 'revisions', 'applied'].includes(data.kind));
+        assert.equal(reply.isError, data.kind === 'batch' ? data.results.some(item => item.kind !== 'applied') : !['items', 'text', 'comments', 'revisions', 'applied'].includes(data.kind));
         return data;
       };
       assert.equal((await run(read)).kind, 'unavailable');
@@ -119,6 +133,17 @@ export async function verifyProvider(plugin, application, format) {
       assert.equal(first.next_offset, 29999);
       assert.equal(first.operations, undefined);
       const { revision } = first;
+      if (targeted) {
+        assert.equal((await run(read, { document: undefined })).kind, 'invalid');
+        const other = await run(read, { document: '另一个' });
+        assert.notEqual(other.revision, revision);
+        const replace = { document: '另一个', target: '末尾', text: 'changed', revision };
+        assert.equal((await run('replace_text', replace)).kind, 'conflict');
+        const batch = await run('edit_documents', { edits: [
+          { ...replace, revision: other.revision }, { ...replace, document: '测试', revision: other.revision },
+        ] });
+        assert.deepEqual(batch.results.map(item => item.kind), ['applied', 'conflict']);
+      }
       assert.equal((await run(read, { offset: first.next_offset, revision })).content, '🍐末尾');
       assert.equal((await run(edit, { ...format, revision: '0'.repeat(64) })).kind, 'conflict');
       assert.equal((await run(edit, { ...format, revision, bold: 1 })).kind, 'invalid');

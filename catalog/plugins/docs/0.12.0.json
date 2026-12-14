@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 2,
+  "packageType": "plugin",
+  "source": "official",
+  "id": "ash/docs",
+  "version": "0.12.0",
+  "displayName": "Word",
+  "description": {
+    "en": "Read and edit one or more Word documents in chat, including unsaved changes and closed DOCX files.",
+    "zh-CN": "在聊天中指定一份或多份 Word 文档，读取和编辑未保存的内容或已关闭的 DOCX 文件。"
+  },
+  "overview": {
+    "en": "Specify documents by name or path in chat. Ash checks each target and uses the open version in Word, including unsaved changes, or the saved DOCX for closed files. When names are ambiguous, specify the full path. Multiple documents can be edited in one request. Each result is reported separately.\n\nWord controls saving and undo for open documents. File tools can update a closed DOCX in place, create a new document or write a separate copy. Document text and review previews may be sent to the selected model.\n\nLive editing requires a connected Windows desktop Word installation and Windows PowerShell. The host prepares Node.js 20+ and Python 3.13 and downloads missing DOCX dependencies from PyPI during installation.",
+    "zh-CN": "在聊天中说出要修改的文档名称或路径，可一次指定多份。Ash 会逐份检查状态。已打开的文档直接在 Word 中编辑，保留未保存的更改。已关闭的 DOCX 可直接修改原文件，也可另存副本。同名文档可用完整路径区分。每份文档单独报告处理结果。\n\n实时编辑由 Word 管理保存和撤销。正文和审阅预览可能发送给所选模型。\n\n实时编辑需要连接 Windows 桌面版 Word，并使用 Windows PowerShell。安装时宿主会准备 Node.js 20 或更高版本和 Python 3.13，并从 PyPI 下载尚未缓存的 DOCX 依赖。"
+  },
+  "capabilities": [
+    {
+      "kind": "connector",
+      "id": "document-provider",
+      "path": "connectors/word-app.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word-files",
+      "path": "mcp/word-files.json"
+    },
+    {
+      "kind": "mcp",
+      "id": "word-live",
+      "path": "mcp/word-live.json"
+    },
+    {
+      "kind": "skill",
+      "id": "word",
+      "path": "skills/word"
+    }
+  ],
+  "uiTargets": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "developer": "Ash",
+  "updatedAt": "2026-12-14"
+}

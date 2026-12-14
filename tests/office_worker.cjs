@@ -7,6 +7,13 @@ const assert = require('node:assert/strict');
 
 Object.defineProperty(process, 'platform', { value: 'win32' });
 process.env.SystemRoot ||= '/test';
+require('node:child_process').execFile = (command, args, options, done) => {
+  assert.ok(command.endsWith('powershell.exe'));
+  assert.equal(options.windowsHide, true);
+  assert.match(args.at(-1), /GetTypeFromProgID\('Word.Application'\)/);
+  assert.doesNotMatch(args.at(-1), /ActiveDocument|GetActiveObject|New-Object/);
+  setImmediate(() => done(null));
+};
 require('node:child_process').spawn = (command, args, options) => {
   assert.ok(command.endsWith('powershell.exe'));
   assert.ok(args.includes('-STA'));
@@ -18,9 +25,11 @@ require('node:child_process').spawn = (command, args, options) => {
   const respond = reply => setImmediate(() => worker.stdout.write(JSON.stringify(reply) + '\n'));
   let content = 'a'.repeat(29999) + '🍐末尾';
   const stamp = 'version-1';
-  respond({ kind: 'document', name: '测试' });
+  const targeted = args.at(-1).includes('Find-WordDocument');
+  if (!targeted) respond({ kind: 'document', name: '测试' });
   createInterface({ input: worker.stdin }).on('line', line => {
     const request = JSON.parse(line);
+    if (targeted && request.document) return respond({ kind: 'document', name: request.document });
     if (request.action === 'read') {
       respond({ kind: 'text', content, stamp, details: { count: 1 } });
     } else {
