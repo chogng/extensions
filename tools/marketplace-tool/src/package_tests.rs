@@ -776,6 +776,7 @@ fn declared_skill_icon_must_be_present_and_is_extracted_from_the_verified_zip() 
         root: root.path().to_owned(),
         revoked: false,
         unlisted: false,
+        recommendation_rank: None,
         snapshot: load_package(root.path(), &manifest).unwrap(),
         manifest: manifest.clone(),
     };

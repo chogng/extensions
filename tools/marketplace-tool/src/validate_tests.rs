@@ -13,6 +13,25 @@ fn canonical_repository_passes_without_linking_a_consumer() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let repository = validate_repository(&root).unwrap();
     let submissions = repository.submissions;
+    let mut ranked: Vec<_> = submissions
+        .iter()
+        .filter_map(|entry| {
+            entry.recommendation_rank.inspect(|&rank| {
+                assert_eq!(
+                    entry.signed_metadata()["marketplaceListing"]["recommendationRank"],
+                    rank
+                );
+            })
+        })
+        .collect();
+    ranked.sort_unstable();
+    assert_eq!(ranked, (1..=ranked.len() as u32).collect::<Vec<_>>());
+    assert!(
+        super::apply_recommendations("ash/example\nash/example", &mut [])
+            .unwrap_err()
+            .contains("duplicate")
+    );
+    assert!(super::apply_recommendations("ash/missing", &mut []).is_err());
     let catalog = crate::homepage::catalog_data_bytes(&submissions);
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 

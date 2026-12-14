@@ -1,0 +1,7 @@
+# Editorial order for discovery. One listed package ID per line, highest priority first.
+ash/github
+ash/code-review
+ash/chatgpt-web
+ash/chronicle
+ash/linear
+ash/commit

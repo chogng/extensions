@@ -152,6 +152,7 @@ fn language_index_exposes_the_language_server_capability_reference() {
         root: PathBuf::from("package"),
         revoked: false,
         unlisted: false,
+        recommendation_rank: None,
         manifest,
         snapshot: snapshot(),
     };
@@ -186,6 +187,7 @@ fn submission(id: &str, version: &str, languages: serde_json::Value) -> Submissi
         root: PathBuf::from("package"),
         revoked: false,
         unlisted: false,
+        recommendation_rank: None,
         manifest,
         snapshot: snapshot(),
     }

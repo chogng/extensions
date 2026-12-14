@@ -169,6 +169,7 @@ pub(crate) struct Submission {
     pub(crate) snapshot: PackageSnapshot,
     pub(crate) revoked: bool,
     pub(crate) unlisted: bool,
+    pub(crate) recommendation_rank: Option<u32>,
 }
 
 /// Portable package-relative path used by a capability or consumer adapter.

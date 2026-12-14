@@ -10,6 +10,12 @@ use crate::model::Submission;
 impl Submission {
     pub(crate) fn signed_metadata(&self) -> HashMap<String, Value> {
         let mut fields = package_metadata(&self.manifest, &self.snapshot);
+        if let Some(rank) = self.recommendation_rank {
+            let listing = fields
+                .get_mut("marketplaceListing")
+                .expect("validated recommendation");
+            listing["recommendationRank"] = json!(rank);
+        }
         if self.unlisted {
             fields.insert("marketplaceUnlisted".into(), Value::Bool(true));
         }

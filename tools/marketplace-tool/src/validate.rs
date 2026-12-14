@@ -16,6 +16,40 @@ use crate::model::Submission;
 use crate::package::load_package;
 use crate::revocation::validate_revocation_source;
 
+// Editorial order belongs to the registry, outside the immutable version manifests.
+fn apply_recommendations(contents: &str, submissions: &mut [Submission]) -> Result<(), String> {
+    let mut ranks = BTreeMap::new();
+    for id in contents
+        .lines()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.starts_with('#'))
+    {
+        let id = PackageId::new(id)?;
+        let rank = u32::try_from(ranks.len() + 1).map_err(|_| "too many recommendations")?;
+        if ranks.insert(id.clone(), rank).is_some() {
+            return Err(format!("duplicate recommendation '{id}'"));
+        }
+    }
+    for submission in submissions.iter_mut().rev() {
+        if submission.revoked || submission.unlisted {
+            continue;
+        }
+        if let Some(rank) = ranks.remove(&submission.manifest.id) {
+            if submission.manifest.overview.is_none() {
+                return Err(format!(
+                    "recommended package '{}' needs a localized listing",
+                    submission.manifest.id
+                ));
+            }
+            submission.recommendation_rank = Some(rank);
+        }
+    }
+    if let Some(id) = ranks.keys().next() {
+        return Err(format!("unknown or unavailable recommendation '{id}'"));
+    }
+    Ok(())
+}
+
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
 
 /// Discovery and signed targets use the same validated revocation snapshot.
@@ -110,6 +144,14 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         for submission in &mut submissions {
             submission.unlisted = unlisted.contains(&submission.manifest.id);
         }
+    }
+    let recommendations = repository_root.join("policy/recommended-packages.txt");
+    if recommendations
+        .try_exists()
+        .map_err(|error| error.to_string())?
+    {
+        let contents = fs::read_to_string(recommendations).map_err(|error| error.to_string())?;
+        apply_recommendations(&contents, &mut submissions)?;
     }
     let language_index = crate::language_index::language_index_bytes(&submissions)?;
     println!(
@@ -261,6 +303,7 @@ fn validate_release(
         root: version_root,
         revoked: false,
         unlisted: false,
+        recommendation_rank: None,
         manifest,
         snapshot,
     })

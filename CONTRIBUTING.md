@@ -150,3 +150,12 @@ package(example/code-review): publish 1.0.0
 
 PR 应列出能力、[所需权限与副作用](policy/permissions.md)、验证结果和版本不可变性声明。
 Marketplace 签名只证明来源和内容完整性，不代表 consumer 自动授予运行权限。
+
+## 6. 维护发现页排序
+
+目录维护者可在 [推荐清单](policy/recommended-packages.txt) 中按优先级填写包 ID，每行一个。空行和以 `#` 开头的行会被忽略。
+发布工具将从 1 开始的顺位写入对应包最新上架且未撤销版本的签名字段 `marketplaceListing.recommendationRank`。
+推荐包必须有本地化介绍。未入选的包省略该字段。顺位仅在当前目录内有效，与下载量、使用次数和开发者认证无关。
+
+客户端可按签名字段 `marketplaceListing.updatedAt`（YYYY-MM-DD）从新到旧排序，缺少日期的条目排在最后。
+调整推荐顺位无需修改已发布的安装包或更新日期，重新发布签名目录后生效。

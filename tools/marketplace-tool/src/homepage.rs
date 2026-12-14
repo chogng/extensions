@@ -258,6 +258,7 @@ mod tests {
             root: PathBuf::new(),
             revoked: false,
             unlisted: false,
+            recommendation_rank: None,
             manifest,
             snapshot: PackageSnapshot {
                 mcp_downloads: Vec::new(),
