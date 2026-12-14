@@ -1,3 +1,6 @@
+# Registry digests cover the exact catalog and payload bytes on every host.
+catalog/** -text
+src/** -text
 src/plugins/docs/*/server/*.py text eol=lf
 **/mcp-dependencies/*.whl binary
 **/mcp-dependencies/*.tgz binary
