@@ -11,10 +11,13 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
 VERSION = sys.argv.pop(1)
-CATALOG = json.loads((ROOT / f"catalog/plugins/sheets/{VERSION}.json").read_bytes())
 PACKAGE = ROOT / "src/plugins/sheets" / VERSION
-EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1", "0.6.0"} else []
-if VERSION == "0.6.0":
+sys.path.insert(0, str(ROOT / "tests"))
+from release import release, server_definition
+
+CATALOG = release(PACKAGE)
+EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1", "0.6.0", "0.6.1"} else []
+if VERSION in {"0.6.0", "0.6.1"}:
     EXTRA_READS += ['find_file_duplicates', 'list_file_errors']
 if VERSION == "0.1.0":
     FILE_SERVER = "sheets"
@@ -67,7 +70,7 @@ class Server:
         cap = next(
             c for c in CATALOG["capabilities"] if c["kind"] == "mcp" and c["id"] == name
         )
-        desc = json.loads((PACKAGE / cap["path"]).read_bytes())
+        desc = server_definition(PACKAGE, cap)
         cmd = [desc["command"], *desc["args"]]
         if sys.platform == "win32" or isolated:
             cmd[:0] = [sys.executable, "-I", "-B", "-X", "utf8"] + (
@@ -134,7 +137,7 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(server.tool("find_in_file", path=self.path, query="销售")["cells"][0]["address"], "A1")
         server.tool("find_in_file", path=self.path, query="", error=True)
         server.tool("list_file_formulas", path=self.path, expected_sha256="0" * 64, error=True)
-        if VERSION == "0.6.0":
+        if VERSION in {"0.6.0", "0.6.1"}:
             from openpyxl import Workbook
 
             book = Workbook()
@@ -323,7 +326,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}, "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 

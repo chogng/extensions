@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+
+const transportArguments = ["--node-ipc", "--socket", "--stdio"];
+
+if (!process.argv.some((argument) => transportArguments.includes(argument))) {
+  process.argv.push("--stdio");
+}
+
+const {
+  createConnection,
+  ProposedFeatures,
+  TextDocuments,
+  TextDocumentSyncKind,
+} = require("./runtime/node_modules/vscode-languageserver/lib/node/main.js");
+const {
+  getCSSLanguageService,
+  getLESSLanguageService,
+  getSCSSLanguageService,
+} = require("./runtime/node_modules/vscode-css-languageservice");
+const {
+  TextDocument,
+} = require("./runtime/node_modules/vscode-languageserver-textdocument");
+
+const connection = createConnection(ProposedFeatures.all);
+const documents = new TextDocuments(TextDocument);
+const services = {
+  css: getCSSLanguageService(),
+  less: getLESSLanguageService(),
+  scss: getSCSSLanguageService(),
+};
+
+function documentState(uri) {
+  const document = documents.get(uri);
+  if (!document) {
+    return undefined;
+  }
+  const service = services[document.languageId] || services.css;
+  return { document, service, stylesheet: service.parseStylesheet(document) };
+}
+
+function withDocument(uri, callback, fallback = null) {
+  const state = documentState(uri);
+  return state ? callback(state) : fallback;
+}
+
+connection.onInitialize(() => ({
+  capabilities: {
+    textDocumentSync: TextDocumentSyncKind.Incremental,
+    completionProvider: {
+      resolveProvider: false,
+      triggerCharacters: ["/", "-", ":"],
+    },
+    hoverProvider: true,
+    documentSymbolProvider: true,
+    documentFormattingProvider: true,
+    documentRangeFormattingProvider: true,
+  },
+  serverInfo: {
+    name: "marketplace-css-language-server",
+    version: "1.0.0",
+  },
+}));
+
+documents.onDidChangeContent(({ document }) => {
+  const service = services[document.languageId] || services.css;
+  const stylesheet = service.parseStylesheet(document);
+  connection.sendDiagnostics({
+    uri: document.uri,
+    diagnostics: service.doValidation(document, stylesheet),
+  });
+});
+
+documents.onDidClose(({ document }) => {
+  connection.sendDiagnostics({ uri: document.uri, diagnostics: [] });
+});
+
+connection.onCompletion(({ textDocument, position }) =>
+  withDocument(textDocument.uri, ({ document, service, stylesheet }) =>
+    service.doComplete(document, position, stylesheet),
+  ),
+);
+
+connection.onHover(({ textDocument, position }) =>
+  withDocument(textDocument.uri, ({ document, service, stylesheet }) =>
+    service.doHover(document, position, stylesheet),
+  ),
+);
+
+connection.onDocumentSymbol(({ textDocument }) =>
+  withDocument(
+    textDocument.uri,
+    ({ document, service, stylesheet }) =>
+      service.findDocumentSymbols2(document, stylesheet),
+    [],
+  ),
+);
+
+connection.onDocumentFormatting(({ textDocument, options }) =>
+  withDocument(
+    textDocument.uri,
+    ({ document, service }) => service.format(document, undefined, options),
+    [],
+  ),
+);
+
+connection.onDocumentRangeFormatting(({ textDocument, range, options }) =>
+  withDocument(
+    textDocument.uri,
+    ({ document, service }) => service.format(document, range, options),
+    [],
+  ),
+);
+
+documents.listen(connection);
+connection.listen();

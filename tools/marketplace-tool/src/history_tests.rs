@@ -66,7 +66,7 @@ fn malformed_release_paths_are_rejected() {
 }
 
 #[test]
-fn only_published_releases_can_keep_a_catalog_license() {
+fn unregistered_catalogs_cannot_be_submitted_as_archives() {
     let root = test_repo();
     let repo = root.path();
     let add_legacy = |name| {
@@ -81,14 +81,18 @@ fn only_published_releases_can_keep_a_catalog_license() {
     let old = add_legacy("published");
     git(repo, &["add", "."]);
     git(repo, &["commit", "-m", "published with a catalog license"]);
-    validate_selected(repo, &[old]).unwrap();
-    add_skill(repo, "current");
+    assert!(
+        validate_selected(repo, &[old])
+            .unwrap_err()
+            .contains("immutable archive")
+    );
+    add_agent_skill(repo, "current");
     validate_changed(repo, "HEAD").unwrap();
 
     let draft = add_legacy("draft");
     let error = validate_changed(repo, "HEAD").unwrap_err();
     assert!(
-        error.contains(&draft.catalog) && error.contains("omit license"),
+        error.contains(&draft.catalog) && error.contains("require plugin.json"),
         "{error}"
     );
     git(repo, &["add", "."]);
@@ -97,7 +101,7 @@ fn only_published_releases_can_keep_a_catalog_license() {
         &["commit", "-m", "new release with a catalog license"],
     );
     let error = check_release_history(repo, "HEAD^", TrustedRootChange::Reject).unwrap_err();
-    assert!(error.contains("omit license"), "{error}");
+    assert!(error.contains("require plugin.json"), "{error}");
 }
 
 #[test]
@@ -106,8 +110,14 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     let repo = root.path();
     let catalog = repo.join("catalog/plugins/example-integration");
     fs::create_dir_all(&catalog).unwrap();
-    let mut manifest: serde_json::Value =
-        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    let mut manifest: serde_json::Value = serde_json::to_value(
+        crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/plugin/package/plugin.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
     manifest["source"] = serde_json::json!("official");
     let mut legacy = manifest.clone();
     legacy["version"] = serde_json::json!("0.0.1");
@@ -120,10 +130,19 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     git(repo, &["commit", "-m", "legacy"]);
     let base = git(repo, &["rev-parse", "HEAD"]);
 
-    let path = catalog.join("0.1.0.json");
+    let path = repo.join("src/plugins/example-integration/0.1.0/plugin.json");
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
+    let mut manifest: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../templates/plugin/package/plugin.json"
+    ))
+    .unwrap();
+    manifest["extensions"][crate::agent::NAMESPACE]["source"] = serde_json::json!("official");
     let mut english = manifest.clone();
-    for field in ["description", "overview"] {
-        english[field].as_object_mut().unwrap().remove("zh-CN");
+    for field in ["translations", "overview"] {
+        english["extensions"][crate::agent::NAMESPACE][field]
+            .as_object_mut()
+            .unwrap()
+            .remove("zh-CN");
     }
     fs::write(&path, english.to_string()).unwrap();
     assert!(
@@ -206,26 +225,16 @@ fn stdio_submission() -> tempfile::TempDir {
 }
 
 #[test]
-fn only_the_declared_stdio_command_can_gain_execute_permission() {
+fn published_commands_are_read_only_even_for_mode_changes() {
     let root = stdio_submission();
     let repo = root.path();
-    let check = || check_release_history(repo, "HEAD^", TrustedRootChange::Reject);
     git(repo, &["update-index", "--chmod=+x", ENTRY]);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(repo.join(ENTRY), fs::Permissions::from_mode(0o755)).unwrap();
-    }
-    validate_changed(repo, "HEAD").unwrap();
-    git(repo, &["commit", "-m", "fix mode"]);
-    check().unwrap();
-    validate_changed(repo, "HEAD^").unwrap();
-    git(repo, &["update-index", "--chmod=+x", README]);
-    git(repo, &["commit", "-m", "unrelated mode"]);
-    assert!(check().unwrap_err().contains("cannot be overwritten"));
-    git(repo, &["update-index", "--chmod=-x", ENTRY]);
-    git(repo, &["commit", "-m", "remove executable mode"]);
-    assert!(check().unwrap_err().contains("cannot be overwritten"));
+    git(repo, &["commit", "-m", "change mode"]);
+    assert!(
+        check_release_history(repo, "HEAD^", TrustedRootChange::Reject)
+            .unwrap_err()
+            .contains("cannot be overwritten")
+    );
 }
 
 #[test]
@@ -341,8 +350,8 @@ fn history_allows_deleting_only_after_an_exact_revocation() {
         TrustedRootChange::AllowReviewedRotation,
     )
     .unwrap();
-    // Restoring identical bytes must not resurrect a removed release.
-    add_skill(root.path(), "review");
+    // Switching to plugin.json cannot resurrect the same revoked identity.
+    add_agent_skill(root.path(), "review");
     assert!(
         validate_changed(root.path(), "HEAD")
             .unwrap_err()
@@ -414,7 +423,7 @@ fn add_skill(repo: &Path, name: &str) -> ReleasePaths {
 fn one_release_ignores_unrelated_drafts_but_checks_policy_and_identity() {
     let root = test_repo();
     let repo = root.path();
-    let selected = add_skill(repo, "selected");
+    let selected = add_agent_skill(repo, "selected");
     let unfinished = add_skill(repo, "unfinished");
     fs::remove_file(repo.join(unfinished.catalog)).unwrap();
     let check = || validate_selected(repo, std::slice::from_ref(&selected));
@@ -422,13 +431,9 @@ fn one_release_ignores_unrelated_drafts_but_checks_policy_and_identity() {
     fs::write(repo.join("policy/allowed-publishers.txt"), "another").unwrap();
     assert!(check().unwrap_err().contains("not allowed"));
     fs::write(repo.join("policy/allowed-publishers.txt"), "marketplace").unwrap();
-    let path = repo.join(&selected.catalog);
+    let path = repo.join(&selected.source).join("plugin.json");
     let manifest = fs::read_to_string(&path).unwrap();
-    fs::write(
-        path,
-        manifest.replace("marketplace/selected", "marketplace/other"),
-    )
-    .unwrap();
+    fs::write(path, manifest.replace("selected", "other")).unwrap();
     assert!(check().unwrap_err().contains("identity"));
 }
 
@@ -436,12 +441,18 @@ fn one_release_ignores_unrelated_drafts_but_checks_policy_and_identity() {
 fn scoped_validation_rejects_colliding_targets_and_reused_revocations() {
     let root = test_repo();
     let repo = root.path();
-    let selected = add_skill(repo, "review");
+    let selected = add_agent_skill(repo, "review");
     let check = || validate_selected(repo, std::slice::from_ref(&selected));
     let other = repo.join("catalog/plugins/review/1.0.0.json");
     fs::create_dir_all(other.parent().unwrap()).unwrap();
-    let mut manifest: serde_json::Value =
-        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    let mut manifest: serde_json::Value = serde_json::to_value(
+        crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/plugin/package/plugin.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
     manifest["id"] = serde_json::json!("marketplace/review");
     manifest["version"] = serde_json::json!("1.0.0");
     fs::write(&other, manifest.to_string()).unwrap();
@@ -482,6 +493,20 @@ fn scoped_validation_rejects_symlink_parents_on_either_side() {
     }
 }
 
+fn add_agent_skill(repo: &Path, name: &str) -> ReleasePaths {
+    let paths = ReleasePaths::from_selector(&format!("skills/{name}/1.0.0")).unwrap();
+    let root = repo.join(&paths.source);
+    fs::create_dir_all(root.join("skills/review")).unwrap();
+    fs::write(root.join("skills/review/SKILL.md"), "# Review").unwrap();
+    fs::write(root.join("README.md"), "Review").unwrap();
+    fs::write(root.join("LICENSE"), "MIT").unwrap();
+    fs::write(root.join("plugin.json"),serde_json::json!({
+        "$schema":crate::agent::SCHEMA,"name":name,"version":"1.0.0","description":"Reviews changes.",
+        "extensions":{(crate::agent::NAMESPACE):{"publisher":"marketplace","displayName":"Review","packageType":"skill","source":"thirdParty"}}
+    }).to_string()).unwrap();
+    paths
+}
+
 #[test]
 fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     let root = test_repo();
@@ -490,14 +515,14 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     git(repo, &["commit", "-m", "base"]);
     validate_changed(repo, "HEAD").unwrap();
     let check = || validate_changed(repo, "HEAD^");
-    let committed = add_skill(repo, "committed");
+    let committed = add_agent_skill(repo, "committed");
     fs::remove_file(repo.join(&committed.source).join("LICENSE")).unwrap();
     git(repo, &["add", "."]);
     git(repo, &["commit", "-m", "incomplete payload"]);
-    let staged = add_skill(repo, "staged");
+    let staged = add_agent_skill(repo, "staged");
     fs::remove_file(repo.join(&staged.source).join("LICENSE")).unwrap();
     git(repo, &["add", "."]);
-    let untracked = add_skill(repo, "untracked");
+    let untracked = add_agent_skill(repo, "untracked");
     fs::remove_file(repo.join(&untracked.source).join("LICENSE")).unwrap();
     let error = check().unwrap_err();
     assert!(error.contains("LICENSE"), "{error}");
@@ -506,22 +531,19 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
         fs::write(repo.join(release.source).join("LICENSE"), "MIT").unwrap();
     }
     check().unwrap();
-    let path = repo.join("catalog/skills/committed/1.0.0.json");
+    let path = repo.join("src/skills/committed/1.0.0/plugin.json");
     let manifest = fs::read_to_string(&path).unwrap();
     fs::write(
         &path,
-        manifest.replace(
-            "\"schemaVersion\": 2",
-            r#""schemaVersion": 1, "license": "MIT""#,
-        ),
+        manifest.replace("1.0.0/plugin.schema.json", "2.0.0/plugin.schema.json"),
     )
     .unwrap();
-    assert!(check().unwrap_err().contains("schemaVersion 2"));
+    assert!(check().unwrap_err().contains("$schema"));
     fs::write(path, manifest).unwrap();
-    let orphan = add_skill(repo, "orphan");
-    fs::remove_dir_all(repo.join(orphan.source)).unwrap();
+    let orphan = add_agent_skill(repo, "orphan");
+    fs::remove_file(repo.join(&orphan.source).join("plugin.json")).unwrap();
     assert!(check().unwrap_err().contains("orphan"));
-    fs::remove_file(repo.join(orphan.catalog)).unwrap();
+    fs::remove_dir_all(repo.join(orphan.source)).unwrap();
     fs::write(
         repo.join("policy/allowed-publishers.txt"),
         "marketplace\nother",
@@ -535,28 +557,28 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
 fn selected_release_honors_reserved_publisher_and_developer_together() {
     let root = test_repo();
     let repo = root.path();
-    let release = add_skill(repo, "selected");
+    let release = add_agent_skill(repo, "selected");
     fs::write(
         repo.join("policy/allowed-publishers.txt"),
         "studio=Studio\nmarketplace",
     )
     .unwrap();
-    let path = repo.join(&release.catalog);
+    let path = repo.join(&release.source).join("plugin.json");
     let mut manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
-    manifest["developer"] = serde_json::json!("Studio");
-    manifest["description"] = serde_json::json!({"en": "Reviews changes."});
-    manifest["overview"] = serde_json::json!({"en": "Ask for a review."});
+    manifest["author"]["name"] = serde_json::json!("Studio");
+    manifest["extensions"][crate::agent::NAMESPACE]["overview"] =
+        serde_json::json!({"en": "Ask for a review."});
     let check = |value: &serde_json::Value| {
         fs::write(&path, value.to_string()).unwrap();
         validate_selected(repo, std::slice::from_ref(&release))
     };
     assert!(check(&manifest).unwrap_err().contains("reserved publisher"));
-    manifest["id"] = serde_json::json!("studio/selected");
+    manifest["extensions"][crate::agent::NAMESPACE]["publisher"] = serde_json::json!("studio");
     // A distributor can also maintain a skill with third-party provenance.
     check(&manifest).unwrap();
-    manifest["source"] = serde_json::json!("official");
+    manifest["extensions"][crate::agent::NAMESPACE]["source"] = serde_json::json!("official");
     check(&manifest).unwrap();
-    manifest["developer"] = serde_json::json!("Other");
+    manifest["author"]["name"] = serde_json::json!("Other");
     assert!(check(&manifest).unwrap_err().contains("requires developer"));
 }

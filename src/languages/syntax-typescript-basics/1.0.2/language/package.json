@@ -1,0 +1,76 @@
+{
+  "name": "syntax-typescript-basics",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "typescript",
+        "aliases": [
+          "TypeScript",
+          "ts",
+          "typescript"
+        ],
+        "extensions": [
+          ".ts",
+          ".cts",
+          ".mts"
+        ],
+        "firstLine": "^#!.*\\b(deno|bun|ts-node)\\b"
+      },
+      {
+        "id": "typescriptreact",
+        "aliases": [
+          "TypeScript JSX",
+          "TypeScript React",
+          "tsx"
+        ],
+        "extensions": [
+          ".tsx"
+        ]
+      },
+      {
+        "id": "jsonc",
+        "filenames": [
+          "tsconfig.json",
+          "jsconfig.json"
+        ],
+        "filenamePatterns": [
+          "tsconfig.*.json",
+          "jsconfig.*.json",
+          "tsconfig-*.json",
+          "jsconfig-*.json"
+        ]
+      },
+      {
+        "id": "json",
+        "extensions": [
+          ".tsbuildinfo"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "typescript",
+        "wasm": "grammars/typescript.wasm.gz",
+        "highlights": "queries/typescript.highlights.scm",
+        "tags": "queries/typescript.tags.scm",
+        "folds": "queries/typescript.folds.scm"
+      },
+      {
+        "language": "typescriptreact",
+        "wasm": "grammars/tsx.wasm.gz",
+        "highlights": "queries/tsx.highlights.scm",
+        "tags": "queries/tsx.tags.scm",
+        "folds": "queries/tsx.folds.scm"
+      }
+    ]
+  }
+}

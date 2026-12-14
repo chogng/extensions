@@ -6,11 +6,9 @@ use std::process::Command;
 
 use crate::layout::REVOCATIONS_SOURCE;
 use crate::layout::ReleasePaths;
-use crate::model::CapabilityKind;
 use crate::model::ExactPackageRef;
 use crate::model::PackageManifest;
 use crate::model::PackagePath;
-use crate::package::McpDefinition;
 use crate::package::load_package;
 use crate::revocation::parse_revocations;
 
@@ -35,7 +33,6 @@ pub(crate) fn check_release_history(
     check_changes(
         repository_root,
         base_revision,
-        Some("HEAD"),
         &changed,
         trusted_root_change,
     )?;
@@ -77,7 +74,6 @@ pub(crate) fn validate_changed(repository_root: &Path, base_revision: &str) -> R
     let releases = check_changes(
         repository_root,
         base_revision,
-        None,
         &changed,
         TrustedRootChange::Reject,
     )?;
@@ -96,10 +92,15 @@ pub(crate) fn validate_changed(repository_root: &Path, base_revision: &str) -> R
 fn check_changes(
     repository_root: &Path,
     base_revision: &str,
-    target_revision: Option<&str>,
     changed: &BTreeSet<String>,
     trusted_root_change: TrustedRootChange,
 ) -> Result<Vec<ReleasePaths>, String> {
+    let archive_policy = "policy/archived-releases.sha256";
+    if changed.contains(archive_policy)
+        && path_exists_at_revision(repository_root, base_revision, archive_policy)?
+    {
+        return Err("the historical archive index is read-only".into());
+    }
     let mut releases = BTreeSet::new();
     for path in changed {
         if let Some(release) = ReleasePaths::from_git_path(path)? {
@@ -116,33 +117,24 @@ fn check_changes(
                 require_revoked_deletion(repository_root, base_revision, &source, &catalog)?;
                 continue;
             }
-            if !is_stdio_mode_repair(
-                repository_root,
-                base_revision,
-                target_revision,
-                changed,
-                &source,
-                &catalog,
-            )? {
-                return Err(format!(
-                    "published release '{source}' and '{catalog}' cannot be overwritten; create a new SemVer release"
-                ));
-            }
+            return Err(format!(
+                "published release '{source}' cannot be overwritten. Create a new SemVer release"
+            ));
         }
-        let manifest = crate::validate::read_manifest(&repository_root.join(&catalog))?;
+        if repository_root.join(&catalog).exists() {
+            return Err(format!(
+                "{catalog}: archived catalogs are read-only. New versions require plugin.json"
+            ));
+        }
+        let manifest =
+            crate::validate::read_manifest(&repository_root.join(&source).join("plugin.json"))?;
         if prior_revocations
             .iter()
             .any(|revoked| (&revoked.id, &revoked.version) == manifest.identity())
         {
             return Err(format!(
-                "{catalog}: a removed, revoked version cannot be reused"
+                "{source}: a removed, revoked version cannot be reused"
             ));
-        }
-        // A mode-only repair preserves the original manifest, including legacy fields.
-        if !exists_in_base {
-            manifest
-                .validate_new_release()
-                .map_err(|error| format!("{catalog}: {error}"))?;
         }
         additions.push(ReleasePaths { source, catalog });
     }
@@ -154,62 +146,6 @@ fn check_changes(
         );
     }
     Ok(additions)
-}
-
-// A non-executable stdio command cannot pass the Linux publisher. Only allow
-// that exact blob to become executable, with no other change to this release.
-// Look up its declaration in the base to exclude newly designated commands.
-fn is_stdio_mode_repair(
-    root: &Path,
-    base: &str,
-    target: Option<&str>,
-    changed: &BTreeSet<String>,
-    source: &str,
-    catalog: &str,
-) -> Result<bool, String> {
-    let prefix = format!("{source}/");
-    let mut paths = changed.iter().filter(|path| path.starts_with(&prefix));
-    let Some(path) = paths.next() else {
-        return Ok(false);
-    };
-    if changed.contains(catalog) || paths.next().is_some() {
-        return Ok(false);
-    }
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(root)
-        .args(["diff", "--raw", "--no-abbrev", "--no-renames", "-z", base])
-        .args(target)
-        .args(["--", source, catalog])
-        .output()
-        .map_err(|error| format!("git cannot inspect entry point modes: {error}"))?;
-    if !output.status.success() {
-        return Err("git cannot inspect entry point modes".into());
-    }
-    let raw =
-        std::str::from_utf8(&output.stdout).map_err(|_| "invalid Git mode diff".to_owned())?;
-    let Some((header, name)) = raw.split_once('\0') else {
-        return Ok(false);
-    };
-    let fields = header.split_ascii_whitespace().collect::<Vec<_>>();
-    if name != format!("{path}\0")
-        || !matches!(fields.as_slice(), [":100644", "100755", old, new, "M"] if old == new)
-    {
-        return Ok(false);
-    }
-    let manifest: PackageManifest = read_base_json(root, base, catalog)?;
-    manifest.validate()?;
-    let relative = &path[prefix.len()..];
-    for capability in manifest.capabilities {
-        if capability.kind == CapabilityKind::Mcp {
-            let definition = read_base_json(root, base, &format!("{prefix}{}", capability.path))?;
-            if matches!(definition, McpDefinition::Stdio { schema_version: 1, command, .. } if command.as_str() == relative)
-            {
-                return Ok(true);
-            }
-        }
-    }
-    Ok(false)
 }
 
 fn require_revision(repository_root: &Path, revision: &str) -> Result<(), String> {
@@ -273,13 +209,15 @@ fn require_revoked_deletion(
     version_root: &str,
     catalog_manifest: &str,
 ) -> Result<(), String> {
-    let manifest: PackageManifest =
-        read_base_json(repository_root, base_revision, catalog_manifest)?;
-    manifest
-        .validate()
-        .map_err(|error| format!("published catalog manifest is invalid: {error}"))?;
     let package_root =
         materialize_package_at_revision(repository_root, base_revision, version_root)?;
+    let manifest: PackageManifest =
+        if path_exists_at_revision(repository_root, base_revision, catalog_manifest)? {
+            read_base_json(repository_root, base_revision, catalog_manifest)?
+        } else {
+            crate::validate::read_manifest(&package_root.path().join("plugin.json"))?
+        };
+    manifest.validate()?;
     let snapshot = load_package(package_root.path(), &manifest)?;
     let package = ExactPackageRef {
         id: manifest.id,

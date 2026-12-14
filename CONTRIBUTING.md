@@ -3,67 +3,26 @@
 ## 1. 创建不可变版本
 
 从[包类型与目录对照表](docs/package-authoring.md)选择模板和对应的 `<family>`。
-插件作者也可以使用 [Plugin Starter](docs/package-authoring.md#plugin)。
-以 [Skill 模板](templates/skill/)为例，复制文件时按下表放置。
+将模板的 `package/` 内容复制到 `src/<family>/<name>/<version>/`。包根目录保留 `README.md` 和适用的 `LICENSE`。
+版本目录名和清单的 `version` 使用相同的 SemVer。旧版 `catalog/` 和对应的已发布文件只读，下载地址保持不变。更新时创建新版本，已撤销的版本号不能复用。
 
-| 模板内容 | 目标路径 | 示例 |
-| --- | --- | --- |
-| `package/` 内的文件和目录 | `src/<family>/<name>/<version>/` | `src/skills/example-workflow/0.1.0/` |
-| `catalog.json` | `catalog/<family>/<name>/<version>.json` | `catalog/skills/example-workflow/0.1.0.json` |
+### 从本地插件投稿
 
-将 `id` 中的 `example` 替换为[已获准的 publisher](policy/allowed-publishers.txt)。
-在包根目录提供 `README.md` 和 `LICENSE`，将模板中的许可文本替换为适用于该包的条款。
-更新时为包目录和清单选用同一个新 SemVer，并同步填写 `version`。保留已发布版本，不得复用已撤销的版本号。
-从旧版清单复制时，删除新清单中的 `license` 字段。
+本地目录、ZIP、Git 和市场投稿共用根目录的 [Agent Plugins 1.0](https://agent-plugins.org/specification) 清单 `plugin.json`。
+已有插件只需在同一清单里补齐发布信息，并检查[对应类型的规则](docs/package-authoring.md#family-rules)。
+发布工具从 `skills/<名称>/SKILL.md` 和 `mcp.json` 自动识别技能和 MCP 服务。
 
-## 2. 填写 catalog
+## 2. 填写 plugin.json
 
-每个版本使用一份 Schema 2 清单。填写 `packageType`、`id`（`<publisher>/<name>`）、`version`、
-`displayName`、`description` 和 `capabilities`。用 `source` 标记来源（`official` 或
-`thirdParty`）。publisher 和来源都不增加目录层级。
-
-按实际适用窗口填写 `uiTargets`（`ide`、`agents` 或二者）。每项能力使用小写连字符 ID 和包内相对路径。
-各类包的能力约束见[类型规则](docs/package-authoring.md#family-rules)。新清单使用 `schemaVersion: 2`，
-不得声明 `consumers` 或添加 `.marketplace/consumers/`。
+根字段填写 `$schema`、`name`、`version` 和英文 `description`。发布用的名称只含小写字母、数字和单连字符，最长 64 个字符。
+`extensions["io.github.chogng.extensions"]` 中填写 `packageType`、[获准的 publisher](policy/allowed-publishers.txt)、`source`（`official` 或 `thirdParty`）、`displayName` 和 `uiTargets`（`ide`、`agents` 或二者）。发布工具生成 `<publisher>/<name>` 和签名目录。
+`capabilities` 只列出连接器、资源和可执行文件。重新分发的上游技能保留原作者信息和许可证，来源用 `thirdParty`。
 
 ### 简介与正文
 
-每个版本的市场信息都写在同一份 [catalog 清单](templates/plugin/catalog.json) 中。
-新发布的官方插件填写开发者名称 `developer` 和该版本的更新日期 `updatedAt`（`YYYY-MM-DD`）。
-Ash 维护的所有类型的扩展包都使用 `ash/<name>` 和 `"developer": "Ash"`。认证状态由客户端根据签名和来源策略判断。
-重新分发上游技能时保留 `source: thirdParty`、原作者信息和许可证。
-更换发布者时新建版本，将旧包 ID 加入 [不再展示的包](policy/unlisted-packages.txt)。旧版本保留原始清单和文件。
+[插件模板](templates/plugin/package/plugin.json) 展示了双语清单。英文简介写在根字段 `description`，其他语言的简介写在市场扩展的 `translations`。`overview` 为每种语言提供正文，包括 `en`，最多 32 种语言。每条简介为单行，最多 120 个字符，正文最多 4096 个 UTF-8 字节。只有英文简介时可省略正文和翻译，简介最多 4096 字节。
 
-新发布的官方插件必须在 `description` 和 `overview` 中同时提供 `en` 和 `zh-CN`。
-其他包只有英文简介时，可以直接写 `"description": "Track tasks in Example."` 并省略 `overview`。
-这种字符串写法最多 4096 个 UTF-8 字节。
-需要正文或翻译时，在清单中使用下面两个对象。
-
-| 字段 | 显示位置 | 写法 |
-| --- | --- | --- |
-| 简介 `description` | 发现列表、详情页标题下方 | 用一句话说明主要用途，单行，最多 120 个字符。 |
-| 正文 `overview` | 详情页正文 | 从具体任务或使用示例写起，按需补充账号、运行环境和安装后操作。使用纯文本，段落间空一行，每种语言最多 4096 字节。 |
-
-两个对象使用相同的语言标签，最多 32 种，必须包含默认语言 `en`。
-正文应补充简介，避免逐字重复。完整技术说明放在包内 README。以下为清单片段。
-
-```json
-{
-  "description": {
-    "en": "Track tasks in Example.",
-    "zh-CN": "跟踪 Example 中的任务。"
-  },
-  "overview": {
-    "en": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
-    "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
-  },
-  "homepage": "https://example.com",
-  "showDownloadCount": false
-}
-```
-
-可选的 `homepage` 指向项目主页，使用不含凭据和片段标识符的 HTTPS 链接。网站默认显示下载量，
-只在需要隐藏时写 `"showDownloadCount": false`。修改已发布版本的文案或展示设置需要创建新版本。
+新发布的官方插件要提供英文和简体中文，填写 `author.name` 和 `updatedAt`（YYYY-MM-DD）。Ash 维护的包使用 `publisher` 值 `ash` 和作者名 `Ash`。可选的根字段 `homepage` 使用无凭据和片段的 HTTPS 地址。`showDownloadCount` 设为 `false` 时隐藏下载量。
 
 ## 3. 编写 capability
 
@@ -71,10 +30,10 @@ Ash 维护的所有类型的扩展包都使用 `ash/<name>` 和 `"developer": "A
 每个 `executable` 都必须声明 `runtime` 为 `direct` 或 `node`。
 
 - **Plugin** 至少声明一个 `connector` 或 `mcp`，可以附带 Skill。
-- **Skill** 独立成包时只声明一个指向 `skill/` 的能力，入口为 `skill/SKILL.md`。
+- **Skill** 独立成包时只提供一个技能，入口为 `skills/<名称>/SKILL.md`。
   市场简介取自版本清单。宿主解释 `SKILL.md` 的正文和 frontmatter，仓库只检查入口文件是否存在。
-  `skill/assets/` 等配套文件随 Skill 分发。
-- **MCP** 支持本地 stdio 命令或远程 HTTP 端点。公共软件源已有权威上游时，优先使用固定精确版本的薄启动器，
+  `skills/<名称>/assets/` 等配套文件随 Skill 分发。
+- **MCP** 支持本地 stdio 命令或远程 HTTPS 端点。公共软件源已有权威上游时，优先使用固定精确版本的薄启动器，
   禁止使用 `latest` 等浮动标签。README 必须说明运行时、包管理器、首次联网要求和缓存行为。
   只有明确要求离线或完全自包含运行时，才打包完整上游依赖。
 - **Language** 将 `language/` 声明为 `asset`，包含 `language/package.json`。
@@ -92,7 +51,7 @@ Ash 维护的所有类型的扩展包都使用 `ash/<name>` 和 `"developer": "A
 
 ### 按插件开发与测试
 
-一个插件的日常改动集中在 `src/plugins/<name>/`、`catalog/plugins/<name>/` 和可选的
+一个插件的日常改动集中在 `src/plugins/<name>/` 和可选的
 `tests/plugins/<name>/`。不同插件可以各自开分支、提交和评审。同一台机器上同时开发时，
 可以用 `git worktree add -b feature/github ../extensions-github origin/main` 创建独立工作区。
 同一插件的同一版本仍需协调，选择未发布且未撤销的版本号。

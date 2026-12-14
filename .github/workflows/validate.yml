@@ -51,11 +51,11 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/office"
           case "$PLUGIN" in
-            docs) lock=0.12.0/mcp/word-files.json ;;
-            sheets) lock=0.6.0/mcp/excel-files.json ;;
-            slides) lock=0.6.0/mcp/powerpoint-files.json ;;
+            docs) lock=0.12.1/plugin.json; server=word-files ;;
+            sheets) lock=0.6.1/plugin.json; server=excel-files ;;
+            slides) lock=0.6.1/plugin.json; server=powerpoint-files ;;
           esac
-          jq -er '.runtime.dependencies[] | .artifacts
+          jq -er --arg server "$server" '.extensions["io.github.chogng.extensions"].mcpRuntimes[$server].dependencies[] | .artifacts
             | map(select(.target == "any" or .target == "x86_64-unknown-linux-gnu"))
             | if length == 1 then .[0] else error("Missing or ambiguous Linux wheel") end
             | "https://files.pythonhosted.org/packages/\(.wheel) --hash=sha256:\(.sha256)"' \

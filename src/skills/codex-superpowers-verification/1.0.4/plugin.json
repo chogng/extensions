@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "codex-superpowers-verification",
+  "version": "1.0.4",
+  "description": "Check that a change works before reporting completion.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "Codex official · superpowers · verification-before-completion",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Use the verification-before-completion skill from Superpowers to select and run checks and review their output before reporting results.",
+        "zh-CN": "使用 Superpowers 中的 verification-before-completion 技能选择并执行检查，核对输出后再报告结果。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "在报告完成前验证改动是否生效。"
+      }
+    }
+  }
+}

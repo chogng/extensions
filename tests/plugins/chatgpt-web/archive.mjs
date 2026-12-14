@@ -1,3 +1,4 @@
+import { release } from '../../release.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -32,14 +33,14 @@ function convert(value) {
 }
 
 test('the declared command provides a local app-only MCP archive reader and consumes exported JSON', () => {
-  const manifest = JSON.parse(readFileSync(new URL(`../../../catalog/plugins/chatgpt-web/${version}.json`, import.meta.url)));
+  const manifest = release('chatgpt-web', version);
   assert.equal(manifest.id, version === '1.1.0' ? 'marketplace/chatgpt-web' : 'ash/chatgpt-web');
   assert.equal(manifest.version, version);
   assert.deepEqual(manifest.uiTargets, ['agents']);
   assert.deepEqual(manifest.capabilities.map(c => [c.kind, c.id]), [['mcp', 'chat-archive'], ['mcp', 'chat-session'],
-    ...(version === '1.2.0' ? [['mcp', 'chat-search']] : [])]);
+    ...(['1.2.0', '1.2.1'].includes(version) ? [['mcp', 'chat-search']] : [])]);
   const [entry] = manifest.capabilities;
-  const { command, args } = JSON.parse(readFileSync(new URL(entry.path, root)));
+  const { command, args } = entry.server ?? JSON.parse(readFileSync(new URL(entry.path, root)));
   const transferId = randomUUID();
   const call = (id, input) => ({ id, method: 'tools/call', params: { name: 'chat_archive', arguments: input } });
   const requests = [
@@ -142,7 +143,7 @@ test('page order, UTF-8 byte boundaries, cancellation and concurrent readers are
   assert.equal(convert([conversation]).sessions.length, 1);
 });
 
-if (version === '1.2.0') test('export search isolates current branch, paginates and rejects other files', async t => {
+if (['1.2.0', '1.2.1'].includes(version)) test('export search isolates current branch, paginates and rejects other files', async t => {
   const { exercise } = await import('../../local_analysis.mjs');
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

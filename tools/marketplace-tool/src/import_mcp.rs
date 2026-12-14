@@ -8,8 +8,10 @@ use std::process::Command;
 use serde::Deserialize;
 use serde::Serialize;
 use serde_json::Value;
+use serde_json::json;
 use url::Url;
 
+use crate::agent::{MCP_SCHEMA, NAMESPACE, SCHEMA};
 use crate::layout::ReleasePaths;
 use crate::model::Capability;
 use crate::model::CapabilityKind;
@@ -22,8 +24,6 @@ use crate::model::PackageType;
 use crate::model::PackageVersion;
 use crate::model::UpstreamReference;
 use crate::model::UpstreamRegistry;
-use crate::package::MCP_DEFINITION_PATH;
-use crate::package::McpDefinition;
 
 const REGISTRY_BASE: &str = "https://registry.modelcontextprotocol.io";
 
@@ -180,7 +180,6 @@ fn registry_record_url(server_name: &str, version: &str) -> Result<String, Strin
 struct PreparedImport {
     catalog_path: PathBuf,
     package_root: PathBuf,
-    catalog: Vec<u8>,
     files: Vec<(PathBuf, Vec<u8>, bool)>,
     package_id: PackageId,
     upstream_name: String,
@@ -209,11 +208,7 @@ impl PreparedImport {
                 set_executable(&path)?;
             }
         }
-        if let Some(parent) = self.catalog_path.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
-        }
-        write_new_file(&self.catalog_path, &self.catalog)
+        Ok(())
     }
 }
 
@@ -281,7 +276,7 @@ fn prepare_import(
         capabilities: vec![Capability {
             kind: CapabilityKind::Mcp,
             id: package_name.clone(),
-            path: PackagePath::new(MCP_DEFINITION_PATH)?,
+            path: PackagePath::new("mcp.json")?,
             runtime: None,
         }],
         languages: Vec::new(),
@@ -290,8 +285,23 @@ fn prepare_import(
     };
     manifest.validate()?;
 
-    let catalog = json_bytes(&manifest)?;
+    let plugin = json!({
+        "$schema": SCHEMA,
+        "name": package_name,
+        "version": version,
+        "description": manifest.description,
+        "extensions": {
+            (NAMESPACE): {
+                "publisher": publisher,
+                "packageType": manifest.package_type,
+                "source": manifest.source,
+                "displayName": manifest.display_name,
+                "upstream": manifest.upstream
+            }
+        }
+    });
     let mut files = vec![
+        (PathBuf::from("plugin.json"), json_bytes(&plugin)?, false),
         (
             PathBuf::from("LICENSE"),
             mit_license().as_bytes().to_vec(),
@@ -304,10 +314,7 @@ fn prepare_import(
         ),
     ];
     let definition = match transport {
-        ImportTransport::Http { url } => McpDefinition::Http {
-            schema_version: 1,
-            url,
-        },
+        ImportTransport::Http { url } => json!({"type":"streamable-http","url":url}),
         ImportTransport::Npm {
             identifier,
             version,
@@ -323,24 +330,21 @@ fn prepare_import(
                 third_party_notice(&identifier, &version, repository_url.as_deref()).into_bytes(),
                 false,
             ));
-            McpDefinition::Stdio {
-                schema_version: 1,
-                command,
-                args: Vec::new(),
-                runtime: None,
-            }
+            json!({"type":"stdio","command":format!("./{command}")})
         }
     };
     files.push((
-        PathBuf::from(MCP_DEFINITION_PATH),
-        json_bytes(&definition)?,
+        PathBuf::from("mcp.json"),
+        json_bytes(&json!({
+            "$schema": MCP_SCHEMA,
+            "mcpServers": { (package_name.clone()): definition }
+        }))?,
         false,
     ));
     let paths = ReleasePaths::new(manifest.package_type, &package_name, &version);
     Ok(PreparedImport {
         catalog_path: repository_root.join(paths.catalog),
         package_root: repository_root.join(paths.source),
-        catalog,
         files,
         package_id,
         upstream_name: response.server.name,

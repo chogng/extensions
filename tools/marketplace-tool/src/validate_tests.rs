@@ -145,3 +145,63 @@ fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
         assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
     }
 }
+
+#[test]
+fn agent_plugins_discover_fixed_components_and_reject_duplicate_declarations() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("plugin.json");
+    let mut plugin = json!({
+        "$schema":crate::agent::SCHEMA, "name":"sample","version":"1.2.3",
+        "description":"A sample plugin.", "license":"MIT",
+        "extensions":{(crate::agent::NAMESPACE):{
+            "publisher":"marketplace","packageType":"plugin","source":"thirdParty","displayName":"Sample"
+        }}
+    });
+    std::fs::write(&path, plugin.to_string()).unwrap();
+    for file in ["README.md", "LICENSE"] {
+        std::fs::write(root.join(file), "Sample").unwrap();
+    }
+    std::fs::create_dir_all(root.join("skills/sample")).unwrap();
+    std::fs::write(root.join("skills/sample/SKILL.md"), "Sample").unwrap();
+    std::fs::write(
+        root.join("mcp.json"),
+        json!({
+            "$schema":crate::agent::MCP_SCHEMA,
+            "mcpServers":{"second":{"type":"streamable-http","url":"https://example.org/two"},
+                          "first":{"type":"streamable-http","url":"https://example.org/one"}}
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let manifest = super::read_manifest(&path).unwrap();
+    assert_eq!(manifest.id.to_string(), "marketplace/sample");
+    assert_eq!(
+        manifest
+            .capabilities
+            .iter()
+            .map(|c| (c.id.as_str(), c.path.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            ("sample", "skills/sample"),
+            ("first", "mcp.json"),
+            ("second", "mcp.json")
+        ]
+    );
+    crate::package::load_package(root, &manifest).unwrap();
+    plugin["extensions"][crate::agent::NAMESPACE]["capabilities"] =
+        json!([{"kind":"mcp","id":"other","path":"other.json"}]);
+    std::fs::write(&path, plugin.to_string()).unwrap();
+    assert!(
+        super::read_manifest(&path)
+            .unwrap_err()
+            .contains("discovered")
+    );
+    plugin["schemaVersion"] = json!(2);
+    std::fs::write(&path, plugin.to_string()).unwrap();
+    assert!(
+        super::read_manifest(&path)
+            .unwrap_err()
+            .contains("schemaVersion")
+    );
+}

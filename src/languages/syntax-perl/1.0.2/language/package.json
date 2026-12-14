@@ -1,0 +1,40 @@
+{
+  "name": "syntax-perl",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "perl",
+        "aliases": [
+          "Perl",
+          "perl"
+        ],
+        "extensions": [
+          ".pl",
+          ".pm",
+          ".pod",
+          ".t",
+          ".psgi"
+        ],
+        "firstLine": "^#!.*\\bperl\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "perl",
+        "wasm": "grammars/perl.wasm.gz",
+        "highlights": "queries/perl.highlights.scm",
+        "tags": "queries/perl.tags.scm",
+        "folds": "queries/perl.folds.scm"
+      }
+    ]
+  }
+}

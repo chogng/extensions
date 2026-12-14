@@ -50,6 +50,7 @@ fn apply_recommendations(contents: &str, submissions: &mut [Submission]) -> Resu
     Ok(())
 }
 
+const ARCHIVE_INDEX: &str = include_str!("../../../policy/archived-releases.sha256");
 const MAX_CATALOG_MANIFEST_BYTES: u64 = 1024 * 1024;
 
 /// Discovery and signed targets use the same validated revocation snapshot.
@@ -64,7 +65,13 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         .map_err(|error| format!("repository root is unavailable: {error}"))?;
     let allowed_publishers = read_allowed_publishers(&repository_root)?;
     let mut catalogs = BTreeSet::new();
-    collect_catalog_files(&repository_root.join("catalog"), &mut catalogs)?;
+    if repository_root
+        .join("catalog")
+        .try_exists()
+        .map_err(|e| e.to_string())?
+    {
+        collect_catalog_files(&repository_root.join("catalog"), &mut catalogs)?;
+    }
     let mut submissions = Vec::new();
     for package_type in PackageType::all() {
         let template = repository_root
@@ -91,18 +98,16 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
                 let version = PackageVersion::new(filename(&version_root)?)?;
                 let paths = ReleasePaths::new(package_type, package_name, &version);
                 let catalog_path = repository_root.join(&paths.catalog);
-                if !catalogs.remove(&catalog_path) {
-                    return Err(format!(
-                        "{} is missing its matching catalog {}",
-                        version_root.display(),
-                        catalog_path.display()
-                    ));
+                catalogs.remove(&catalog_path);
+                // Five pre-migration submissions never reached the signed registry.
+                // Their replacements ship exclusively as Agent Plugins.
+                if ARCHIVE_INDEX.lines().any(|entry| {
+                    entry.strip_prefix("unpublished  ") == Some(paths.catalog.as_str())
+                }) {
+                    continue;
                 }
-                submissions.push(validate_release(
-                    &repository_root,
-                    &paths,
-                    &allowed_publishers,
-                )?);
+                let release = validate_release(&repository_root, &paths, &allowed_publishers)?;
+                submissions.push(release);
             }
         }
     }
@@ -236,21 +241,36 @@ fn check_other_families(root: &Path, manifest: &PackageManifest) -> Result<(), S
             continue;
         }
         let other = ReleasePaths::new(kind, manifest.id.name(), &manifest.version);
-        let path = root.join(&other.catalog);
+        check_parents(root, &format!("{}/plugin.json", other.source))?;
+        check_parents(root, &other.catalog)?;
+        let path = manifest_path(root, &other)?;
         if path
             .try_exists()
             .map_err(|error| format!("{}: {error}", path.display()))?
+            && read_manifest(&path)?.identity() == manifest.identity()
         {
-            check_parents(root, &other.catalog)?;
-            if read_manifest(&path)?.identity() == manifest.identity() {
-                return Err(format!(
-                    "package identity {}@{} is duplicated across package types",
-                    manifest.id, manifest.version
-                ));
-            }
+            return Err(format!(
+                "package identity {}@{} is duplicated across package types",
+                manifest.id, manifest.version
+            ));
         }
     }
     Ok(())
+}
+
+fn manifest_path(root: &Path, paths: &ReleasePaths) -> Result<PathBuf, String> {
+    let path = root.join(&paths.source).join("plugin.json");
+    let archive = root.join(&paths.catalog);
+    if archive.try_exists().map_err(|e| e.to_string())? {
+        if path.try_exists().map_err(|e| e.to_string())? {
+            return Err(format!(
+                "{} cannot also have an archived catalog",
+                path.display()
+            ));
+        }
+        return Ok(archive);
+    }
+    Ok(path)
 }
 
 fn validate_release(
@@ -258,12 +278,17 @@ fn validate_release(
     paths: &ReleasePaths,
     publishers: &BTreeMap<String, Option<String>>,
 ) -> Result<Submission, String> {
-    let manifest = read_manifest(&root.join(&paths.catalog))?;
+    check_parents(root, &format!("{}/plugin.json", paths.source))?;
+    let path = manifest_path(root, paths)?;
+    let manifest = read_manifest(&path)?;
     let expected = ReleasePaths::new(manifest.package_type, manifest.id.name(), &manifest.version);
     if &expected != paths {
         return Err(format!(
             "{}: packageType and identity {}@{} require {}",
-            paths.catalog, manifest.id, manifest.version, expected.source
+            path.display(),
+            manifest.id,
+            manifest.version,
+            expected.source
         ));
     }
     let publisher = manifest.id.publisher();
@@ -289,6 +314,20 @@ fn validate_release(
     let version_root = root.join(&paths.source);
     let snapshot = load_package(&version_root, &manifest)
         .map_err(|error| format!("{}: {error}", paths.source))?;
+    if path == root.join(&paths.catalog) {
+        use sha2::{Digest, Sha256};
+        // Each archive entry pins SHA-256(catalog bytes || canonical payload digest).
+        let mut hash = Sha256::new();
+        hash.update(read_regular(&path, MAX_CATALOG_MANIFEST_BYTES)?);
+        hash.update(snapshot.digest.to_string());
+        let seal = format!("{:x}  {}", hash.finalize(), paths.catalog);
+        if !ARCHIVE_INDEX.lines().any(|entry| entry == seal) {
+            return Err(format!(
+                "{} is not an immutable archive. New releases require plugin.json",
+                paths.catalog
+            ));
+        }
+    }
     println!(
         "validated {} {}@{} {} ({} files, {} bytes; {} consumer adapter(s))",
         manifest.package_type,
@@ -310,10 +349,10 @@ fn validate_release(
 }
 
 fn validate_template(template_root: &Path, expected_type: PackageType) -> Result<(), String> {
-    let manifest = read_manifest(&template_root.join("catalog.json"))?;
-    manifest
-        .validate_new_release()
-        .map_err(|error| format!("{}: {error}", template_root.display()))?;
+    if template_root.join("catalog.json").exists() {
+        return Err("templates must use package/plugin.json only".into());
+    }
+    let manifest = read_manifest(&template_root.join("package/plugin.json"))?;
     if manifest.package_type != expected_type {
         return Err(format!(
             "{} must declare packageType '{}'",
@@ -325,22 +364,26 @@ fn validate_template(template_root: &Path, expected_type: PackageType) -> Result
     Ok(())
 }
 
-pub(crate) fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
+pub(crate) fn read_regular(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
     let metadata = fs::symlink_metadata(path)
         .map_err(|error| format!("{} is required: {error}", path.display()))?;
-    if metadata.file_type().is_symlink()
-        || !metadata.is_file()
-        || metadata.len() > MAX_CATALOG_MANIFEST_BYTES
-    {
+    if metadata.file_type().is_symlink() || !metadata.is_file() || metadata.len() > limit {
         return Err(format!(
-            "{} must be a regular file under 1 MiB",
+            "{} must be a regular file up to {limit} bytes",
             path.display()
         ));
     }
-    let manifest: PackageManifest = serde_json::from_slice(
-        &fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-    )
-    .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
+    fs::read(path).map_err(|error| format!("{} cannot be read: {error}", path.display()))
+}
+
+pub(crate) fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
+    let bytes = read_regular(path, MAX_CATALOG_MANIFEST_BYTES)?;
+    if path.file_name().is_some_and(|name| name == "plugin.json") {
+        return crate::agent::parse(path.parent().unwrap(), &bytes)
+            .map_err(|error| format!("{}: {error}", path.display()));
+    }
+    let manifest: PackageManifest = serde_json::from_slice(&bytes)
+        .map_err(|error| format!("{} is invalid: {error}", path.display()))?;
     manifest
         .validate()
         .map_err(|error| format!("{}: {error}", path.display()))?;

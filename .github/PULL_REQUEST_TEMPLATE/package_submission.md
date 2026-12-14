@@ -17,12 +17,11 @@
 ## Supply-chain checklist
 
 - [ ] I used the matching template and family directory in `docs/package-authoring.md`.
-- [ ] The payload at `src/<family>/<name>/<version>/` matches the schema 2 manifest at
-      `catalog/<family>/<name>/<version>.json`.
+- [ ] The release has one Agent Plugins 1.0 manifest at `src/<family>/<name>/<version>/plugin.json`.
 - [ ] I checked `packageType`, publisher, `source`, `uiTargets` and capabilities against the actual package.
 - [ ] A Plugin declares a `connector` or `mcp`. Standalone workflows use the Skill family.
 - [ ] The version manifest contains all Marketplace copy and display settings. For official Plugins
-      both `description` and `overview` include `en` and `zh-CN`.
+      the English `description`, Chinese `translations.zh-CN` and bilingual `overview` are present.
 - [ ] I preserved published versions and used a fresh version that has never been revoked.
 - [ ] The package contains no token, cookie, private key, credential, or user data.
 - [ ] Every capability path is package-relative and every permission is necessary.

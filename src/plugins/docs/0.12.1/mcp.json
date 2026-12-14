@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "word-files": {
+      "type": "stdio",
+      "command": "./server/docs.py",
+      "args": []
+    },
+    "word-live": {
+      "type": "stdio",
+      "command": "./server/provider.cjs",
+      "args": []
+    }
+  }
+}

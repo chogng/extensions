@@ -48,21 +48,18 @@ fn prepares_remote_registry_package_with_fixed_provenance() {
     )
     .unwrap();
     prepared.write().unwrap();
-    let manifest = crate::validate::read_manifest(&prepared.catalog_path).unwrap();
+    let manifest =
+        crate::validate::read_manifest(&prepared.package_root.join("plugin.json")).unwrap();
     crate::package::load_package(&prepared.package_root, &manifest).unwrap();
 
     let catalog =
-        fs::read_to_string(repository.path().join("catalog/mcp/docs-mcp/1.2.3.json")).unwrap();
+        fs::read_to_string(repository.path().join("src/mcp/docs-mcp/1.2.3/plugin.json")).unwrap();
     assert!(catalog.contains("\"registry\": \"officialMcp\""));
     assert!(catalog.contains("ac.example/docs-mcp"));
     assert!(!catalog.contains("\"license\""));
     assert!(prepared.package_root.join("LICENSE").is_file());
-    let definition = fs::read_to_string(
-        repository
-            .path()
-            .join("src/mcp/docs-mcp/1.2.3/mcp/package.json"),
-    )
-    .unwrap();
+    let definition =
+        fs::read_to_string(repository.path().join("src/mcp/docs-mcp/1.2.3/mcp.json")).unwrap();
     assert!(definition.contains("https://docs.example.com/mcp"));
 }
 
@@ -81,7 +78,8 @@ fn prepares_exact_npm_launcher_and_refuses_overwrite() {
     )
     .unwrap();
     prepared.write().unwrap();
-    let manifest = crate::validate::read_manifest(&prepared.catalog_path).unwrap();
+    let manifest =
+        crate::validate::read_manifest(&prepared.package_root.join("plugin.json")).unwrap();
     crate::package::load_package(&prepared.package_root, &manifest).unwrap();
 
     let launcher = fs::read_to_string(

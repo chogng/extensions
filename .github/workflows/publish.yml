@@ -78,8 +78,10 @@ jobs:
           RESET_DOWNLOAD_COUNT: ${{ inputs.reset_download_count }}
         run: |
           reset_matched=false
-          for catalog_path in catalog/*/*/*.json; do
-            package_id="$(jq -r '.id' "$catalog_path")"
+          shopt -s nullglob
+          for catalog_path in catalog/*/*/*.json src/*/*/*/plugin.json; do
+            if grep -Fxq "unpublished  $catalog_path" policy/archived-releases.sha256; then continue; fi
+            package_id="$(jq -er '.id // (.extensions["io.github.chogng.extensions"].publisher + "/" + .name)' "$catalog_path")"
             version="$(jq -r '.version' "$catalog_path")"
             release_key="${package_id//\//--}"
             release_tag="package-${release_key}-v${version}"
@@ -89,6 +91,10 @@ jobs:
             package_ref="${package_id}@${version}"
             reset_requested=false
             if [[ -n "$RESET_DOWNLOAD_COUNT" && "$RESET_DOWNLOAD_COUNT" == "$package_ref" ]]; then
+              if [[ "$catalog_path" == catalog/* ]]; then
+                echo "Archived releases are read-only" >&2
+                exit 1
+              fi
               reset_requested=true
               reset_matched=true
             fi
@@ -157,10 +163,12 @@ jobs:
           done < policy/allowed-publishers.txt
           check_marketplace_path "targets/marketplace/revocations.json"
           check_marketplace_path "targets/marketplace/languages/index.json"
-          for catalog_path in catalog/*/*/*.json; do
-            package_path="$(jq -r '"\(.id)/\(.version)"' "$catalog_path")"
+          shopt -s nullglob
+          for catalog_path in catalog/*/*/*.json src/*/*/*/plugin.json; do
+            if grep -Fxq "unpublished  $catalog_path" policy/archived-releases.sha256; then continue; fi
+            package_path="$(jq -er '(.id // (.extensions["io.github.chogng.extensions"].publisher + "/" + .name)) + "/" + .version' "$catalog_path")"
             check_marketplace_path "targets/packages/${package_path}.zip"
-            if jq -e '.icon != null' "$catalog_path" >/dev/null; then
+            if jq -e '(.icon // .extensions["io.github.chogng.extensions"].icon) != null' "$catalog_path" >/dev/null; then
               check_marketplace_path "targets/packages/${package_path}/icon.svg"
             fi
           done

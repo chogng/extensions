@@ -1,3 +1,4 @@
+import { release } from '../../release.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -9,9 +10,9 @@ const root = new URL('../../../src/plugins/chatgpt-web/' + version + '/', import
 const { live } = await import(new URL('server/live.mjs', root));
 
 test('marketplace live MCP is app-only and returns a declarative page binding', () => {
-  const manifest = JSON.parse(readFileSync(new URL('../../../catalog/plugins/chatgpt-web/' + version + '.json', import.meta.url)));
+  const manifest = release('chatgpt-web', version);
   const entry = manifest.capabilities.find(item => item.id === 'chat-session');
-  const { command, args } = JSON.parse(readFileSync(new URL(entry.path, root)));
+  const { command, args } = entry.server ?? JSON.parse(readFileSync(new URL(entry.path, root)));
   const call = (id, input, name = 'chat_session') => ({ id, method: 'tools/call', params: { name, arguments: input } });
   const input = [
     { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },

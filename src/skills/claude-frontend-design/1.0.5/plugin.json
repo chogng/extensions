@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "claude-frontend-design",
+  "version": "1.0.5",
+  "description": "Design and build web interfaces.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "Claude official · frontend-design · frontend-design",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Use the frontend-design skill from the Claude plugin catalog to build pages, components and applications. The package includes only this skill and its supporting files.",
+        "zh-CN": "使用 Claude 插件目录中的 frontend-design 技能构建页面、组件和应用。软件包只包含该技能及其配套文件。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "设计和构建网页界面。"
+      }
+    }
+  }
+}

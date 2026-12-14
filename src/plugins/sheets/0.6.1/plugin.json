@@ -1,0 +1,71 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "sheets",
+  "version": "0.6.1",
+  "description": "Find duplicates, summarize columns, sort and format ranges in Excel, or work with local XLSX copies.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Excel",
+      "overview": {
+        "en": "Select a range in Excel for Windows. Choose Connect Microsoft Excel in Agent Chat and confirm the workbook name. Inspect unsaved values and formulas, enter data, write a grid of formulas, clear contents or format cells. Selecting one cell includes up to 32 rows by 16 columns around it. The selected model can receive cell contents and worksheet names. Excel controls saving. Automation can clear undo history. Find duplicates, summarize numeric columns, sort rows by a key and fit column widths or row heights. In saved files, search values, list formulas and summarize a range without recalculating.\n\nRead local XLSX ranges, set column widths, freeze panes, add filter controls, create workbooks or edit copies without opening Excel or overwriting existing files. The host provides Python 3.13 and Node.js 20 or later. It downloads and verifies openpyxl and its dependency during installation. Live editing requires desktop Excel with dynamic arrays, Windows PowerShell and a host that supports document connections. Find repeated values and cached errors in XLSX ranges.",
+        "zh-CN": "在 Windows 版 Excel 中选中区域，在 Agent 窗口的聊天中选择“连接 Microsoft Excel”并确认工作簿名。可以查看未保存的数值和公式、填写数据、批量写入公式、清空内容或设置单元格格式。只选中一个单元格时，读写范围会扩展到周围最多 32 行、16 列。单元格内容和工作表名称可能发送给所选模型。保存由 Excel 负责，自动编辑可能清空撤销历史。支持查重、按列汇总、按指定列排序和自动调整行高列宽。对已保存的文件，可以搜索数值、列出公式并汇总指定区域，计算使用文件中的缓存值。\n\n无需打开 Excel 即可读取本地 XLSX 区域、新建工作簿或编辑副本，不会覆盖已有文件。文件工具还支持调整列宽、冻结窗格和添加筛选按钮。宿主提供 Python 3.13 和 Node.js 20 或更高版本，安装插件时自动下载并校验 openpyxl 及其依赖。实时编辑需要支持动态数组的桌面版 Excel、Windows PowerShell 和支持文档连接的宿主。可查找 XLSX 区域内的重复值和缓存错误。"
+      },
+      "uiTargets": [
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "在 Excel 中查重、按列汇总、排序和排版，也可新建 XLSX 或编辑文件副本。"
+      },
+      "capabilities": [
+        {
+          "kind": "connector",
+          "id": "document-provider",
+          "path": "connectors/excel-app.json"
+        }
+      ],
+      "mcpRuntimes": {
+        "excel-files": {
+          "type": "python",
+          "version": "~3.13.0",
+          "dependencies": [
+            {
+              "name": "openpyxl",
+              "version": "3.1.5",
+              "artifacts": [
+                {
+                  "target": "any",
+                  "sha256": "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2",
+                  "wheel": "c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl"
+                }
+              ]
+            },
+            {
+              "name": "et-xmlfile",
+              "version": "2.0.0",
+              "artifacts": [
+                {
+                  "target": "any",
+                  "sha256": "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa",
+                  "wheel": "c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl"
+                }
+              ]
+            }
+          ]
+        },
+        "excel-live": {
+          "type": "node",
+          "version": ">=20",
+          "dependencies": []
+        }
+      }
+    }
+  }
+}

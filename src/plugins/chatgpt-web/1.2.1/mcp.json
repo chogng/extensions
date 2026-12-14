@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "chat-archive": {
+      "type": "stdio",
+      "command": "./server/chatgpt-web.mjs",
+      "args": []
+    },
+    "chat-session": {
+      "type": "stdio",
+      "command": "./server/chatgpt-web.mjs",
+      "args": [
+        "--live"
+      ]
+    },
+    "chat-search": {
+      "type": "stdio",
+      "command": "./server/chatgpt-web.mjs",
+      "args": [
+        "--search"
+      ]
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "xai-cloudflare-workers",
+  "version": "1.0.5",
+  "description": "Build and review Cloudflare Workers applications.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "xAI official · cloudflare · workers-best-practices",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Use the workers-best-practices skill from Cloudflare to review application code, configuration and deployment choices for Workers.",
+        "zh-CN": "使用 Cloudflare 的 workers-best-practices 技能审查 Workers 应用的代码、配置和部署方案。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "构建和审查 Cloudflare Workers 应用。"
+      }
+    }
+  }
+}

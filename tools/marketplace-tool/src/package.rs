@@ -511,7 +511,12 @@ fn validate_capabilities(
                     ScannedEntryKind::File,
                     "MCP definition",
                 )?;
-                downloads.extend(validate_mcp_manifest(root, &capability.path, entries)?);
+                downloads.extend(validate_mcp_manifest(
+                    root,
+                    &capability.path,
+                    &capability.id,
+                    entries,
+                )?);
             }
             CapabilityKind::Executable => {
                 require_entry(
@@ -574,6 +579,10 @@ fn validate_package_layout(
     match manifest.package_type {
         PackageType::Plugin => Ok(()),
         PackageType::Skill | PackageType::Mcp => {
+            if entries.contains_key(&PackagePath::new("plugin.json")?) {
+                // The Agent Plugins reader derived these capabilities from fixed paths.
+                return Ok(());
+            }
             let expected = if manifest.package_type == PackageType::Skill {
                 "skill"
             } else {
@@ -706,11 +715,16 @@ fn require_language_asset_file(
 fn validate_mcp_manifest(
     root: &Path,
     manifest_path: &PackagePath,
+    id: &str,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<Vec<Vec<DownloadArtifact>>, String> {
     let mut downloads = Vec::new();
     let path = root.join(manifest_path.as_str());
-    let manifest: McpDefinition = read_json_object(&path, "MCP definition")?;
+    let manifest: McpDefinition = if manifest_path.as_str() == "mcp.json" {
+        crate::agent::definition(root, id)?
+    } else {
+        read_json_object(&path, "archived MCP definition")?
+    };
     match manifest {
         McpDefinition::Stdio {
             schema_version,

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "github",
+  "version": "0.2.1",
+  "description": "Manage issues and pull requests, and check CI status.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "GitHub",
+      "overview": {
+        "en": "Share a pull request link in chat to review code changes, read feedback, or find out which checks failed. You can also create issues, add labels, and post comments in repositories your connected GitHub account can access. Group supplied CI checks by outcome locally with Node.js 20+.",
+        "zh-CN": "在聊天中粘贴拉取请求链接，即可查看代码改动、审阅意见和未通过的检查。还可以在已连接的 GitHub 账号有权访问的仓库中创建议题、添加标签和发表评论。可用 Node.js 20+ 在本地按结果汇总提供的 CI 检查。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "管理议题和拉取请求，查看持续集成状态。"
+      },
+      "mcpRuntimes": {
+        "github-checks": {
+          "type": "node",
+          "version": ">=20",
+          "dependencies": []
+        }
+      },
+      "capabilities": [
+        {
+          "kind": "connector",
+          "id": "github",
+          "path": "connectors/github.json"
+        }
+      ]
+    }
+  }
+}

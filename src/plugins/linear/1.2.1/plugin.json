@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "linear",
+  "version": "1.2.1",
+  "description": "Track issues, projects, and cycles in Linear.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Linear",
+      "overview": {
+        "en": "Connect a Linear account to review open issues in the current cycle, find blocked tasks, or summarize project progress. The bundled workflow checks the latest issue details before reassigning work or updating a status. Analyze supplied issue dependencies and cycles locally with Node.js 20+.",
+        "zh-CN": "连接 Linear 账号后，可以查看当前周期内未完成的事项，找出受阻的任务，或汇总项目进展。随插件提供的工作流会先查看事项的最新信息，再重新分配任务或更新状态。可用 Node.js 20+ 在本地梳理所提供事项的依赖并识别循环依赖。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "跟踪 Linear 中的事项、项目和周期。"
+      },
+      "mcpRuntimes": {
+        "linear-dependencies": {
+          "type": "node",
+          "version": ">=20",
+          "dependencies": []
+        }
+      },
+      "capabilities": [
+        {
+          "kind": "connector",
+          "id": "linear",
+          "path": "connectors/linear.json"
+        }
+      ]
+    }
+  }
+}

@@ -534,7 +534,10 @@ impl PackageManifest {
             if !capability_ids.insert((&capability.kind, &capability.id)) {
                 return Err(format!("capability '{}' is duplicated", capability.id));
             }
-            if !capability_paths.insert(&capability.path) {
+            if !capability_paths.insert(&capability.path)
+                && !(capability.kind == CapabilityKind::Mcp
+                    && capability.path.as_str() == "mcp.json")
+            {
                 return Err(format!("capability path '{}' is reused", capability.path));
             }
         }
@@ -680,7 +683,7 @@ pub(crate) enum UpstreamRegistry {
     OfficialMcp,
 }
 
-fn validate_credential_free_https_url(value: &str, label: &str) -> Result<(), String> {
+pub(crate) fn validate_credential_free_https_url(value: &str, label: &str) -> Result<(), String> {
     let parsed = url::Url::parse(value).map_err(|error| format!("{label} is invalid: {error}"))?;
     if value.len() > 4096
         || parsed.scheme() != "https"

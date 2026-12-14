@@ -4,8 +4,14 @@ use super::PackageManifest;
 
 #[test]
 fn legacy_license_is_preserved_only_as_a_valid_string() {
-    let mut value: serde_json::Value =
-        serde_json::from_str(include_str!("../../../templates/skill/catalog.json")).unwrap();
+    let mut value: serde_json::Value = serde_json::to_value(
+        crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/skill/package/plugin.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
     for invalid in [json!(null), json!(42), json!(" "), json!("a".repeat(4097))] {
         value["license"] = invalid;
         if let Ok(manifest) = serde_json::from_value::<PackageManifest>(value.clone()) {
@@ -417,7 +423,7 @@ fn publication_and_deployment_cover_every_package_family() {
     let workflow = include_str!("../../../.github/workflows/publish.yml");
     assert_eq!(
         workflow
-            .matches("for catalog_path in catalog/*/*/*.json; do")
+            .matches("for catalog_path in catalog/*/*/*.json src/*/*/*/plugin.json; do")
             .count(),
         2,
         "release mirrors and deployed targets must both enumerate all version manifests"
@@ -426,8 +432,14 @@ fn publication_and_deployment_cover_every_package_family() {
 
 #[test]
 fn official_plugin_identity_and_calendar_date_are_release_metadata() {
-    let mut example: serde_json::Value =
-        serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+    let mut example: serde_json::Value = serde_json::to_value(
+        crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/plugin/package/plugin.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
     example["source"] = json!("official");
     example["updatedAt"] = json!("2024-02-29");
     let manifest: PackageManifest = serde_json::from_value(example.clone()).unwrap();

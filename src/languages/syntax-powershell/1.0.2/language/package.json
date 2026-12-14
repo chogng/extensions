@@ -1,0 +1,43 @@
+{
+  "name": "syntax-powershell",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "powershell",
+        "aliases": [
+          "PowerShell",
+          "powershell",
+          "ps",
+          "ps1",
+          "pwsh"
+        ],
+        "extensions": [
+          ".ps1",
+          ".psm1",
+          ".psd1",
+          ".pssc",
+          ".psrc"
+        ],
+        "firstLine": "^#!\\s*/.*\\bpwsh\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "powershell",
+        "wasm": "grammars/powershell.wasm.gz",
+        "highlights": "queries/powershell.highlights.scm",
+        "tags": "queries/powershell.tags.scm",
+        "folds": "queries/powershell.folds.scm"
+      }
+    ]
+  }
+}

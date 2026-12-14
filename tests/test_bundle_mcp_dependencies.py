@@ -68,6 +68,17 @@ class OfflineDependenciesTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bundler.stage(self.root, self.selector, self.output, self.archives)
 
+    def test_agent_plugin_bundles_named_runtime_locks_in_one_manifest(self):
+        key = "io.github.chogng.extensions"
+        plugin = {"extensions": {key: {"mcpRuntimes": {"one": self.lock, "two": self.lock}}}}
+        (self.source / "plugin.json").write_text(json.dumps(plugin))
+        count = bundler.stage(self.root, self.selector, self.output, self.archives)
+        self.assertEqual(count, 1)
+        staged = json.loads((self.output / "plugin.json").read_bytes())
+        for lock in staged["extensions"][key]["mcpRuntimes"].values():
+            self.assertEqual(lock["dependencySource"], "bundled")
+        self.assertEqual(json.loads((self.source / "plugin.json").read_bytes()), plugin)
+
     def test_invalid_archive_leaves_no_output(self):
         self.archive.write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "SHA-256"):

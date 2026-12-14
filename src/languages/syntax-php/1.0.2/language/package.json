@@ -1,0 +1,40 @@
+{
+  "name": "syntax-php",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "php",
+        "aliases": [
+          "PHP"
+        ],
+        "extensions": [
+          ".php",
+          ".php4",
+          ".php5",
+          ".phtml",
+          ".ctp"
+        ],
+        "firstLine": "^#!\\s*/.*\\bphp\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "php",
+        "wasm": "grammars/php.wasm.gz",
+        "highlights": "queries/php.highlights.scm",
+        "tags": "queries/php.tags.scm",
+        "folds": "queries/php.folds.scm",
+        "injections": "queries/php.injections.scm"
+      }
+    ]
+  }
+}

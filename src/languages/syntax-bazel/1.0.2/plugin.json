@@ -1,0 +1,64 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "syntax-bazel",
+  "version": "1.0.2",
+  "description": "Tree-sitter highlighting, outline and folding for Bazel.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "language",
+      "source": "official",
+      "displayName": "Bazel Tree-sitter Syntax",
+      "overview": {
+        "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+        "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+      },
+      "uiTargets": [
+        "ide"
+      ],
+      "languages": [
+        {
+          "id": "starlark",
+          "displayName": "Starlark",
+          "aliases": [
+            "Starlark",
+            "Bazel"
+          ],
+          "fileExtensions": [
+            ".BUILD",
+            ".WORKSPACE",
+            ".bazel",
+            ".bzl",
+            ".bzlmod",
+            ".sky",
+            ".star"
+          ]
+        },
+        {
+          "id": "bazelrc",
+          "displayName": "bazelrc",
+          "aliases": [
+            "bazelrc"
+          ],
+          "fileExtensions": [
+            ".bazelrc"
+          ]
+        }
+      ],
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-resources",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

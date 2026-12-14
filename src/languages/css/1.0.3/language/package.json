@@ -1,0 +1,78 @@
+{
+  "name": "css-language-support",
+  "publisher": "ash",
+  "version": "1.0.2",
+  "displayName": "CSS Language Support",
+  "contributes": {
+    "languages": [
+      {
+        "id": "css",
+        "aliases": [
+          "CSS",
+          "css"
+        ],
+        "extensions": [
+          ".css"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "less",
+        "aliases": [
+          "Less",
+          "less"
+        ],
+        "extensions": [
+          ".less"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "scss",
+        "aliases": [
+          "SCSS",
+          "scss"
+        ],
+        "extensions": [
+          ".scss"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "css",
+        "scopeName": "source.css",
+        "path": "./syntaxes/css.tmLanguage.json"
+      },
+      {
+        "language": "less",
+        "scopeName": "source.css.less",
+        "path": "./syntaxes/less.tmLanguage.json"
+      },
+      {
+        "language": "scss",
+        "scopeName": "source.css.scss",
+        "path": "./syntaxes/scss.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "css",
+        "path": "./snippets/css.json"
+      },
+      {
+        "language": "less",
+        "path": "./snippets/css.json"
+      },
+      {
+        "language": "scss",
+        "path": "./snippets/css.json"
+      }
+    ]
+  },
+  "ashUiTargets": [
+    "ide"
+  ],
+  "author": "Ash"
+}

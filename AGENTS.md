@@ -6,15 +6,15 @@
 
 ## Skill
 
-- Supporting files inside `skill/`, including `assets/`, are part of the Skill.
-- A Skill package must expose `skill/SKILL.md`; its contents and frontmatter are consumer-defined
+- Supporting files inside `skills/<name>/`, including `assets/`, are part of the Skill.
+- A Skill package must expose `skills/<name>/SKILL.md`; its contents and frontmatter are consumer-defined
   and are not interpreted by the Marketplace validator.
 - Keep Skill authoring conventions in templates and guidance rather than enforcing them as package
   integrity rules.
 
 ## MCP
 
-- MCP may use a packaged stdio command or a remote HTTP endpoint.
+- MCP may use a packaged stdio command or a remote HTTPS endpoint.
 - When an authoritative upstream MCP is published in a public runtime registry, prefer a thin
   packaged launcher and usage guidance instead of vendoring the upstream dependency tree.
 - Thin launchers must pin an exact upstream version, must not use moving tags such as `latest`, and
@@ -26,9 +26,8 @@
 
 - Use `"packageType": "language"` and declare at least one entry in `languages[]`.
 - Expose `language/` as an `asset` capability.
-- New manifests use `schemaVersion: 2`. An LSP-enabled language declares `languageServer` with the
-  ID of an executable capability below `server/`.
-- Every schema 2 executable declares `runtime: "direct"` or `runtime: "node"`.
+- An LSP-enabled language declares `languageServer` with the ID of an executable capability below `server/`.
+- Every executable declares `runtime: "direct"` or `runtime: "node"`.
 - One package may support multiple languages; do not duplicate it per language.
 
 ## Theme
@@ -38,12 +37,12 @@
 
 ## Shared rules
 
-- Author new catalog manifests with `schemaVersion: 2`; schema 1 remains supported for
-  already-published packages.
-- Every catalog manifest declares `source` as `official` or `thirdParty`. This is provenance, not publisher identity or a directory level.
-- Keep Marketplace copy and website options in the version manifest at
-  `catalog/<family>/<name>/<version>.json`. The publisher generates the signed metadata and web catalog.
-- New official Plugin versions require matching `description` and `overview` maps with `en` and `zh-CN`.
+- New releases use Agent Plugins 1.0 at `src/<family>/<name>/<version>/plugin.json`.
+  Put registry fields in `extensions["io.github.chogng.extensions"]`. The publisher derives
+  identity from `publisher` and `name` and discovers `skills/<id>/SKILL.md` and `mcp.json`.
+- Declare `source` as `official` or `thirdParty`. New official Plugins require `author.name`,
+  `updatedAt`, English `description`, `translations.zh-CN` and matching bilingual `overview`.
+- Keep archived releases downloadable at their original addresses.
   Use `check-history` against the base revision to check committed releases.
 - Published payload directories and catalog manifests cannot be overwritten. A published version may be
   removed only after adding its exact append-only revocation tombstone; removed identities cannot be reused.
@@ -67,5 +66,4 @@
 - Do not add a consumer-specific Manager process, JSONL service, deployment document, local store,
   or product crate to this repository. The remote contract is the signed distribution format.
 - `.marketplace/consumers/*` and product-native package manifests are legacy transition details for
-  already-published compatibility, not deprecated public APIs and not valid structures for new
-  schema 2 packages.
+  already-published compatibility, not deprecated public APIs and not valid structures for new packages.

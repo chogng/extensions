@@ -1,3 +1,4 @@
+import { release } from './release.mjs';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -6,9 +7,9 @@ import { fileURLToPath } from 'node:url';
 export function exercise(plugin, id, name, inputs) {
   const version = process.argv[2];
   const root = new URL('../src/plugins/' + plugin + '/' + version + '/', import.meta.url);
-  const manifest = JSON.parse(readFileSync(new URL('../catalog/plugins/' + plugin + '/' + version + '.json', import.meta.url)));
+  const manifest = release(plugin, version);
   const entry = manifest.capabilities.find(c => c.id === id && c.kind === 'mcp');
-  const config = JSON.parse(readFileSync(new URL(entry.path, root)));
+  const config = entry.server ?? JSON.parse(readFileSync(new URL(entry.path, root)));
   assert.equal(config.runtime.type, 'node');
   const requests = [
     { id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } },

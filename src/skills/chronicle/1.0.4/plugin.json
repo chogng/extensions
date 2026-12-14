@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "chronicle",
+  "version": "1.0.4",
+  "description": "Find recent work in screen history.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "displayName": "Chronicle",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Ask what you were working on or find something you saw earlier. This skill requires a host with Chronicle recording and memory support.",
+        "zh-CN": "可以回顾之前的工作，或查找屏幕上见过的内容。宿主需要支持 Chronicle 录制和记忆功能。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "从屏幕记录中查找最近的工作。"
+      }
+    }
+  }
+}

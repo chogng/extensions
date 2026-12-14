@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "linear-dependencies": {
+      "type": "stdio",
+      "command": "./server/linear-dependencies.mjs",
+      "args": []
+    },
+    "linear": {
+      "type": "streamable-http",
+      "url": "https://mcp.linear.app/mcp"
+    }
+  }
+}

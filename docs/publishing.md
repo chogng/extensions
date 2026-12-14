@@ -4,7 +4,7 @@
 
 | Surface | Source of truth | Published result |
 | --- | --- | --- |
-| Package discovery | `catalog/<family>/<name>/<version>.json` | signed `marketplaceCatalog` and optional `marketplaceListing` |
+| Package discovery | `src/<family>/<name>/<version>/plugin.json` | signed `marketplaceCatalog` and optional `marketplaceListing` |
 | Package payload | `src/<family>/<name>/<version>/` | `targets/packages/<manifest-id>/<version>.zip` |
 | Web catalog | latest listed, non-revoked manifest per ID | `catalog-data.json` |
 | Language index | `language` `languages[]` declarations | signed `targets/marketplace/languages/index.json` |
@@ -73,7 +73,7 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main
 
 Run this after committing on the PR branch. Replace `origin/main` with the actual base revision. The gate selects
 changed paths using `<base-revision>...HEAD`, so a new uncommitted release is outside the comparison.
-For new releases it requires schema 2 and rejects the legacy `license` field. For new
+New releases require Agent Plugins 1.0. Full validation verifies the archived catalog bytes and payload digests against `policy/archived-releases.sha256`. For new
 official plugins it checks that the localized summary and overview include `en` and
 `zh-CN`. Run `validate .` as well to check all source files, including uncommitted work.
 
@@ -85,8 +85,7 @@ valid.
 
 ## CI release
 
-On pull requests, [the validation workflow](../.github/workflows/validate.yml) selects checks from both
-halves of each release. Package changes run history checks and scoped validation. Language changes
+On pull requests, [the validation workflow](../.github/workflows/validate.yml) selects checks from source and archived paths. Package changes run history checks and scoped validation. Language changes
 also need the complete registry to detect conflicts with unchanged language declarations. Site changes
 build the web assets and test catalog rendering. Each affected plugin with tests runs in a separate
 read-only job. The publisher never invokes plugin tests.

@@ -1,0 +1,69 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "syntax-git-base",
+  "version": "1.0.2",
+  "description": "Tree-sitter highlighting, outline and folding for Git Base.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "language",
+      "source": "official",
+      "displayName": "Git Base Tree-sitter Syntax",
+      "overview": {
+        "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+        "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+      },
+      "uiTargets": [
+        "ide"
+      ],
+      "languages": [
+        {
+          "id": "git-commit",
+          "displayName": "Git Commit Message",
+          "aliases": [
+            "Git Commit Message",
+            "git-commit"
+          ],
+          "fileExtensions": []
+        },
+        {
+          "id": "git-rebase",
+          "displayName": "Git Rebase Message",
+          "aliases": [
+            "Git Rebase Message",
+            "git-rebase"
+          ],
+          "fileExtensions": []
+        },
+        {
+          "id": "ignore",
+          "displayName": "Ignore",
+          "aliases": [
+            "Ignore",
+            "ignore",
+            "gitignore"
+          ],
+          "fileExtensions": [
+            ".gitignore_global",
+            ".gitignore",
+            ".git-blame-ignore-revs"
+          ]
+        }
+      ],
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-resources",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

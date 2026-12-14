@@ -1,0 +1,18 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example-workflow",
+  "version": "0.1.0",
+  "description": "A minimal independently installable Skill package.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "Example Workflow",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ]
+    }
+  }
+}

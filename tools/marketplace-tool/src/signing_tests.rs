@@ -75,7 +75,7 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
 #[test]
 fn localized_manifest_generates_a_v1_summary_and_the_signed_translations() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../templates/plugin");
-    let mut manifest = crate::validate::read_manifest(&root.join("catalog.json")).unwrap();
+    let mut manifest = crate::validate::read_manifest(&root.join("package/plugin.json")).unwrap();
     manifest.show_download_count = Some(false);
     let snapshot = crate::package::load_package(&root.join("package"), &manifest).unwrap();
     let fields = package_metadata(&manifest, &snapshot);

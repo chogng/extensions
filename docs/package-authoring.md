@@ -13,23 +13,20 @@ metadata. Start with the template for your package type.
 | [Theme](../templates/theme/) | `themes` | Static color theme assets |
 | [Localization](../templates/localization/) | `localizations` | Static locale catalogs for a consuming product's UI |
 
-Copy the contents of `package/` to `src/<family>/<name>/<version>/` and `catalog.json` to
-`catalog/<family>/<name>/<version>.json`. Replace the template's `example` publisher with an
-[allowed namespace](../policy/allowed-publishers.txt). The manifest ID is `<publisher>/<name>`.
-Keep both the publisher and the `source` value out of the directory hierarchy.
-A policy entry of the form `namespace=developer` binds the namespace and the named package
-developer to each other. Keep the original provenance in `source` for redistributed Skills. New official plugins require
-a plain `developer` name of 1–128 UTF-8 bytes and a calendar date in `updatedAt` (YYYY-MM-DD).
-Both fields belong to the localized listing. Use the date of this release. Consumers determine
-developer verification from their own trust policies.
+Copy `package/` into `src/<family>/<name>/<version>/`. The root [Agent Plugins 1.0](https://agent-plugins.org/specification)
+manifest is `plugin.json`. Use the canonical `$schema`, a registry name of up to 64 lowercase
+letters, digits and single separating hyphens, a SemVer `version` and an English `description`.
+Include `README.md` and the full `LICENSE`. The optional `license` string identifies the license.
 
-Include `README.md` and `LICENSE` at the package root. Replace the template license with the
-terms for your package. Omit `license` from new catalogs, including when copying an older
-manifest. Leave the original published version intact.
+Place registry fields under `extensions["io.github.chogng.extensions"]`. Choose an
+[allowed publisher](../policy/allowed-publishers.txt). The publisher derives `<publisher>/<name>`.
+Reserved namespaces bind `publisher` to `author.name`. Official Plugins require that name,
+a release date in `updatedAt` (YYYY-MM-DD), and English and Simplified Chinese copy.
+Archived releases keep their original source, metadata and download addresses.
 
 ## Package icons
 
-Any schema 2 catalog may declare `"icon": "assets/icon.svg"` relative to the payload root.
+The registry extension may declare `"icon": "assets/icon.svg"` relative to the payload root.
 Use a transparent background with a square `viewBox`. Review the icon at **32 × 32 CSS pixels**
 next to other catalog entries on both light and dark backgrounds. Aim for a visible long edge
 of about 30 px. Round or open shapes can use the full 32 px. Center the visible artwork by eye
@@ -45,12 +42,12 @@ references, animation, comments, DTDs and XML declarations. Include any required
 Remove the sample files and icon declaration if unused.
 
 The image is package metadata and needs no capability. A standalone Skill may reuse an SVG
-under `skill/assets/` by naming that exact path. The publisher never infers artwork from
+under `skills/<id>/assets/` by naming that exact path. The publisher never infers artwork from
 Skill frontmatter. Changes to the artwork or declaration require a new package version.
 
 ## Family rules
 
-Capability paths are package-relative, unique, and backed by real payload entries. Paths must not
+Capability paths are package-relative and backed by real payload entries. Named MCP servers share the root `mcp.json`. Other capability paths must be unique. Paths must not
 contain absolute paths, `..`, backslashes, symlinks, or hard links.
 
 Every new package should explicitly declare its intended product windows in the signed catalog:
@@ -64,46 +61,34 @@ signed declaration. See the [audited package classifications](ui-targets-audit.m
 
 ### Plugin
 
-Plugin catalogs use `"packageType": "plugin"`. A Plugin must declare a `connector` or `mcp`
-capability and may bundle Skills. For guided scaffolding use
-[Plugin Starter](../src/skills/plugin-starter/1.1.2/skill/SKILL.md). The bundled template
-is a snapshot of `templates/plugin/`. When updating the starter, copy the current template
-into `skill/assets/plugin-template/` in the new Skill version and keep published snapshots intact.
+A `plugin` provides at least one connector or MCP server. Add connectors to `capabilities`
+in the registry extension. The publisher discovers bundled Skills and servers from the files below.
+See the [Plugin template](../templates/plugin/package/plugin.json).
 
 ### Skill
 
-Skill catalogs use `"packageType": "skill"` and declare exactly one `skill` capability at `skill/`:
-
-```text
-skill/SKILL.md
-```
-
-Marketplace verifies that the declared directory and `SKILL.md` exist, but does not parse or
-constrain Skill frontmatter. The host interprets instructions and trigger descriptions.
-The Marketplace displays the [catalog fields](#catalog-fields) independently.
-Authors should follow the target host's conventions without turning them into registry integrity
-requirements.
+A `skill` release contains one `skills/<id>/SKILL.md` with any supporting files alongside it.
+Each immediate child directory with a regular `SKILL.md` contributes a Skill named by that directory.
+The consuming host interprets its frontmatter and instructions.
 
 ### MCP
 
-MCP catalogs use `"packageType": "mcp"` and declare exactly one `mcp` capability at
-`mcp/package.json`. The definition may use an HTTP endpoint:
+A standalone `mcp` release exposes one server. Plugins can include multiple named servers.
+The root `mcp.json` uses the Agent Plugins schema. The registry accepts credential-free HTTPS
+and packaged stdio commands with fixed arguments. Custom headers, environment overrides, working-directory overrides and placeholder expansion are outside this publishing profile. Each key supplies a capability ID. Example for a Plugin
 
 ```json
-{"schemaVersion": 1, "transport": "http", "url": "https://example.com/mcp"}
-```
-
-Or a packaged stdio executable:
-
-```json
-{"schemaVersion": 1, "transport": "stdio", "command": "server/example", "args": []}
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "remote": { "type": "streamable-http", "url": "https://example.com/mcp" },
+    "local": { "type": "stdio", "command": "./server/example", "args": [] }
+  }
+}
 ```
 
 Commit the command with Git mode `100755`. On Windows, use
 `git update-index --chmod=+x -- <path>` after staging the command.
-If the Linux publisher rejected an unpublished submission because its declared stdio command
-was stored as `100644`, history checks accept a correction to `100755` for that command alone.
-Its Git blob, the catalog, and every other file in the release must remain unchanged.
 
 When an authoritative upstream MCP is already available from a public runtime registry, the
 packaged command may be a thin launcher that obtains an exact pinned upstream version. Do not use a
@@ -138,28 +123,28 @@ calls using the original remote names. Publish contract changes in a new version
 
 #### Managed Python and Node.js servers
 
-A packaged stdio definition can include a `runtime` lock. Declare one per server so different
-servers in a Plugin can use different environments. Keep the command executable and relative
-to the signed package. See the [Docs Python lock](../src/plugins/docs/0.7.0/mcp/word-files.json)
-and [Word provider](../src/plugins/docs/0.7.0/mcp/word.json).
+A packaged stdio server may use a runtime lock in `plugin.json`. The registry extension's
+`mcpRuntimes` object maps each stdio server ID to its lock. Example for the `local` server
 
 ```json
 {
-  "schemaVersion": 1,
-  "transport": "stdio",
-  "command": "server/example.mjs",
-  "args": [],
-  "runtime": {
-    "type": "node",
-    "version": ">=20",
-    "dependencies": [{
-      "name": "is-number",
-      "version": "7.0.0",
-      "artifacts": [{
-        "target": "any",
-        "sha256": "7b75c1057198cf97696909a9bee176c9c5e9bcb5b03bf3ecef2f484defadd51e"
-      }]
-    }]
+  "mcpRuntimes": {
+    "local": {
+      "type": "node",
+      "version": ">=20",
+      "dependencies": [
+        {
+          "name": "is-number",
+          "version": "7.0.0",
+          "artifacts": [
+            {
+              "target": "any",
+              "sha256": "7b75c1057198cf97696909a9bee176c9c5e9bcb5b03bf3ecef2f484defadd51e"
+            }
+          ]
+        }
+      ]
+    }
   }
 }
 ```
@@ -184,7 +169,7 @@ and [Word provider](../src/plugins/docs/0.7.0/mcp/word.json).
 
 #### Offline dependency archives
 
-Leave `runtime.dependencySource` unset or set it to `"registry"` for normal installations.
+Leave `mcpRuntimes.<id>.dependencySource` unset or set it to `"registry"` for normal installations.
 For an offline release set it to `"bundled"` on every managed stdio server. Keep the same
 version pins, targets, hashes and wheel paths. Place the original archives at the package root
 under `mcp-dependencies/<lowercase-sha256>.whl` for Python or
@@ -211,12 +196,11 @@ requires a host-provided interpreter and a trusted channel for the signed plugin
 ### Language
 
 Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
-expose `language/` as an `asset`. An LSP-enabled schema 2 language references an executable
+expose `language/` as an `asset`. An LSP-enabled language references an executable
 capability by ID; the capability declares whether consumers execute it directly or with Node.js:
 
 ```json
 {
-  "schemaVersion": 2,
   "languages": [
     {
       "id": "example",
@@ -238,17 +222,17 @@ capability by ID; the capability declares whether consumers execute it directly 
 `runtime: "node"` means the consumer invokes `node <capability path>` with a supplied Node.js
 runtime. `runtime: "direct"` means it executes the package path itself. Language server entrypoints
 use LSP over stdio with no required arguments. Schema 1 `lsp` flags remain valid only for existing
-published packages; new packages use the explicit schema 2 mapping.
+published packages; new packages use the explicit mapping.
 
 For Language packages, catalog `languages[]` is authoritative for discovery and LSP launch. The
 payload's `language/package.json` is authoritative for editor assets such as grammar, snippet, and
-configuration paths. Schema 2 validation requires both surfaces to declare the same language IDs
+configuration paths. Validation requires both surfaces to declare the same language IDs
 and file extensions, every referenced editor asset to be a real package file, and every grammar or
 snippet language ID to be declared by the package.
 
 ### Editor
 
-Editor catalogs use `"packageType": "editor"` with `schemaVersion: 2`. They expose exactly one
+Editor catalogs use `"packageType": "editor"`. They expose exactly one
 `asset` capability at `editor/` and may declare executable capabilities with explicit runtimes.
 The directory contains the extension's public `editor/package.json` JSON object and its resources.
 Start from `templates/editor/`.
@@ -258,7 +242,7 @@ and packaged runtime declarations remain opaque to the registry: validation, det
 creation, hashing, and signing preserve the original bytes. The consuming product owns API
 compatibility, interpretation, permission grants, loading, and activation. This format does not
 introduce a catalog consumer adapter; catalog `consumers` and `.marketplace/consumers/` remain
-forbidden in new schema 2 packages. Registry code must not interpret product-specific fields or
+forbidden in new packages. Registry code must not interpret product-specific fields or
 sidecars in the editor assets.
 
 ### Theme
@@ -294,36 +278,18 @@ product-specific install or activation logic.
 
 ## Catalog fields
 
-Every catalog declares `schemaVersion`, `packageType`, `source`, `id`, `version`, `displayName`,
-`description`, and at least one capability. Only Language packages declare `languages[]`.
-Only Localization packages declare `localizations[]`.
-New schema 2 catalogs must not declare consumer-specific metadata. Product-local Marketplace
-Managers normalize the signed capability declarations instead of depending on package-native adapters.
+The registry extension declares `packageType`, `publisher`, `source`, `displayName` and the
+intended `uiTargets`. Only Language packages declare `languages` and only Localization packages
+declare `localizations`. Declare connectors, assets and executables in `capabilities`.
+Every executable declares its `runtime`. Skill or MCP declarations in that array are rejected.
 
-Each version's catalog is the only source for its Marketplace copy and display options.
-For an English summary alone, supply a nonblank `description` string of up to 4096 UTF-8 bytes
-and omit `overview`. For an overview or translations, use
-the schema 2 [manifest example](../templates/plugin/catalog.json). Supply `description` and
-`overview` as maps with matching language tags, including `en`, up to 32 languages. For each
-language write a single-line summary of up to 120 characters and a distinct plain-text overview
-of up to 4096 UTF-8 bytes. Keep full instructions in the package README. The release history
-check requires both `en` and `zh-CN` for new official plugin releases.
-
-Schema 2 accepts an optional `homepage` HTTPS URL without credentials or a fragment.
-The site shows download counts by default. Set `showDownloadCount` to `false` to hide them.
-Like other catalog fields, changes to copy and display settings require a new version.
-
-Schema 1 `consumers` and `.marketplace/consumers/<consumer>.json` remain readable only to preserve
-verification of already-published immutable packages. They are legacy transition representation,
-not a public Manager API or a valid starting point for new packages.
-
-Author new catalogs with `schemaVersion: 2`. The validator still accepts schema 1 so published
-records remain verifiable. In schema 2, every `executable` capability declares its `runtime`, and
-`runtime` is invalid on other capability kinds.
-
-Schema 2 MCP catalogs may include a signed `upstream` reference to the exact official MCP Registry
-record used during import. This is discovery provenance, not an endorsement and not the package's
-publisher identity. `source` continues to describe Marketplace provenance independently.
+The [manifest example](../templates/plugin/package/plugin.json) includes a localized listing.
+The English summary is the root `description` string. Put additional summaries in `translations`.
+Include the same languages plus `en` in `overview`, up to 32 languages. Localized summaries are
+single lines of up to 120 characters. Each overview allows 4096 UTF-8 bytes. With only an English
+summary, omit both maps and use up to 4096 UTF-8 bytes. The optional root `homepage` is a
+credential-free HTTPS URL without a fragment. Set `showDownloadCount` to `false` to hide counts.
+MCP imports record the exact official MCP Registry entry in `upstream`.
 
 ## Importing from the official MCP Registry
 
@@ -334,7 +300,7 @@ cargo run --locked -p marketplace-tool -- \
   import-mcp . marketplace io.github.microsoft/playwright-mcp latest
 ```
 
-`latest` is resolved once and the generated catalog, Registry link, npm launcher, and package
+`latest` is resolved once and the generated plugin.json, Registry link, npm launcher, and package
 version all use the returned exact SemVer. Existing identities are never overwritten. The importer
 requires `curl` and currently accepts only:
 

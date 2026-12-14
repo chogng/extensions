@@ -1,0 +1,15 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "excel-files": {
+      "type": "stdio",
+      "command": "./server/sheets.py",
+      "args": []
+    },
+    "excel-live": {
+      "type": "stdio",
+      "command": "./server/provider.cjs",
+      "args": []
+    }
+  }
+}

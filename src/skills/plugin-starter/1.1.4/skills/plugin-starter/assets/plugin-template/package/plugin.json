@@ -1,0 +1,38 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example-integration",
+  "version": "0.1.0",
+  "description": "Track tasks in Example.",
+  "author": {
+    "name": "Example"
+  },
+  "homepage": "https://example.com",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "packageType": "plugin",
+      "source": "thirdParty",
+      "displayName": "Example Integration",
+      "updatedAt": "2026-12-12",
+      "overview": {
+        "en": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
+        "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "跟踪 Example 中的任务。"
+      },
+      "capabilities": [
+        {
+          "kind": "connector",
+          "id": "example-service",
+          "path": "connectors/example-service.json"
+        }
+      ]
+    }
+  }
+}

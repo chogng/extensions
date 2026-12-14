@@ -355,8 +355,11 @@ mod tests {
 
     #[test]
     fn revocation_restores_the_previous_versions_copy_and_display_options() {
-        let current: PackageManifest =
-            serde_json::from_str(include_str!("../../../templates/plugin/catalog.json")).unwrap();
+        let current: PackageManifest = crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/plugin/package/plugin.json"),
+        )
+        .unwrap();
         let legacy = PackageManifest {
             version: crate::model::PackageVersion::new("0.0.1").unwrap(),
             description: crate::model::Description::Plain("Original summary.".into()),
@@ -392,8 +395,11 @@ mod tests {
 
     #[test]
     fn catalog_search_includes_the_upstream_mcp_name() {
-        let mut manifest: PackageManifest =
-            serde_json::from_str(include_str!("../../../templates/mcp/catalog.json")).unwrap();
+        let mut manifest: PackageManifest = crate::validate::read_manifest(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../templates/mcp/package/plugin.json"),
+        )
+        .unwrap();
         manifest.upstream = Some(
             serde_json::from_value(serde_json::json!({
                 "registry": "officialMcp",
@@ -457,7 +463,9 @@ mod tests {
     fn contribution_page_exposes_the_submission_review_path() {
         let page = super::CONTRIBUTION_PAGE_TEMPLATE;
 
-        assert!(page.contains("Schema 2"));
+        assert!(page.contains("Agent Plugins 1.0"));
+        assert!(page.contains(include_str!("../../../templates/skill/package/plugin.json").trim()));
+        assert!(!page.contains("catalog.json"));
         assert!(page.contains("href=\"#layout\""));
         assert!(page.contains("id=\"permissions\""));
         assert!(page.contains("cargo run --locked -p marketplace-tool -- validate ."));

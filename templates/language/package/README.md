@@ -2,8 +2,7 @@
 
 This payload contains static language metadata, grammar, and snippets under `language/`.
 
-An LSP-enabled Language package additionally includes an executable under `server/`. In a catalog
-manifest using `schemaVersion: 2`, each applicable language names that executable capability through
+An LSP-enabled Language package additionally includes an executable under `server/`. In the registry extension in `plugin.json`, each applicable language names that executable capability through
 `languageServer`, and the capability declares how consumers launch it:
 
 ```json

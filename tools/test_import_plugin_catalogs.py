@@ -52,14 +52,14 @@ class CatalogImportsTest(unittest.TestCase):
         )
 
     def test_import_preserves_skill_supporting_files_license_and_exact_source_pins(self):
-        payload, catalog = self.prepare()
+        payload = self.prepare()
         staging = self.root / "staging"
-        manifest = json.loads((staging / catalog).read_text())
-        self.assertEqual(manifest["source"], "thirdParty")
+        manifest = json.loads((staging / payload / "plugin.json").read_text())
+        self.assertEqual(manifest["extensions"]["io.github.chogng.extensions"]["source"], "thirdParty")
         self.assertNotIn("license", manifest)
-        self.assertEqual(manifest["id"], "example/example-demo-review")
-        self.assertEqual(manifest["capabilities"], [{"kind": "skill", "id": "review", "path": "skill"}])
-        self.assertEqual((staging / payload / "skill/assets/reference.txt").read_bytes(), b"Supporting content\n")
+        self.assertEqual(manifest["name"], "example-demo-review")
+        self.assertNotIn("capabilities", manifest["extensions"]["io.github.chogng.extensions"])
+        self.assertEqual((staging / payload / "skills/review/assets/reference.txt").read_bytes(), b"Supporting content\n")
         self.assertEqual((staging / payload / "LICENSE").read_bytes(), b"MIT License\nCopyright Example\n")
         provenance = json.loads((staging / payload / "SOURCE.json").read_text())
         self.assertEqual(provenance["commit"], "a" * 40)
@@ -85,24 +85,28 @@ class CatalogImportsTest(unittest.TestCase):
         repository.mkdir(exist_ok=True)
         self.assertEqual(importer.install_imports(repository, self.root / "staging", [package]), 1)
         self.assertEqual(importer.install_imports(repository, self.root / "staging", [package]), 0)
-        payload, _ = package
-        original = repository / payload / "skill/SKILL.md"
+        payload = package
+        original = repository / payload / "skills/review/SKILL.md"
         original.write_text("Existing published content\n")
         with self.assertRaisesRegex(ValueError, "different bytes"):
             importer.install_imports(repository, self.root / "staging", [package])
         self.assertEqual(original.read_text(), "Existing published content\n")
 
     def test_rerun_preserves_legacy_catalog_and_still_checks_license_file(self):
-        payload, catalog = self.prepare()
+        payload = self.prepare()
         repository = self.root / "registry"
 
         def install():
-            return importer.install_imports(repository, self.root / "staging", [(payload, catalog)])
+            return importer.install_imports(repository, self.root / "staging", [payload])
 
         self.assertEqual(install(), 1)
-        published = repository / catalog
-        legacy = json.loads(published.read_bytes())
-        legacy["license"] = "MIT"
+        published = repository / "catalog/skills/example-demo-review/1.0.0.json"
+        published.parent.mkdir(parents=True)
+        package = repository / payload
+        listing = json.loads((package / "plugin.json").read_bytes())["extensions"]["io.github.chogng.extensions"]
+        (package / "plugin.json").unlink()
+        (package / "skills/review").rename(package / "skill")
+        legacy = {"id": "example/example-demo-review", "version": "1.0.0", "license": "MIT", "displayName": listing["displayName"]}
         original = importer.json_bytes(legacy)
         published.write_bytes(original)
         self.assertEqual(install(), 0)
@@ -121,11 +125,11 @@ class CatalogImportsTest(unittest.TestCase):
         self.spec["packageName"] = "other-review"
         second = self.prepare()
         repository = self.root / "registry"
-        (repository / second[1]).parent.mkdir(parents=True)
-        (repository / second[1]).write_text("Existing catalog\n")
+        (repository / second / "plugin.json").parent.mkdir(parents=True)
+        (repository / second / "plugin.json").write_text("Existing catalog\n")
         with self.assertRaisesRegex(ValueError, "different bytes"):
             importer.install_imports(repository, self.root / "staging", [package, second])
-        self.assertFalse((repository / package[0]).exists())
+        self.assertFalse((repository / package).exists())
 
     def test_removed_revoked_version_is_rejected_before_any_import_is_written(self):
         package = self.prepare()
@@ -139,9 +143,8 @@ class CatalogImportsTest(unittest.TestCase):
         (repository / "revocations/revocations.json").write_text(json.dumps(tombstones))
         with self.assertRaisesRegex(ValueError, "revoked"):
             importer.install_imports(repository, self.root / "staging", [other, package])
-        for payload, catalog in [package, other]:
+        for payload in [package, other]:
             self.assertFalse((repository / payload).exists())
-            self.assertFalse((repository / catalog).exists())
 
     def test_new_version_of_a_revoked_package_can_be_imported(self):
         self.spec["version"] = "2.0.0"

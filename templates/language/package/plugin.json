@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example-language",
+  "version": "0.1.0",
+  "description": "A minimal static language, grammar, and snippet package.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "packageType": "language",
+      "source": "thirdParty",
+      "displayName": "Example Language",
+      "languages": [
+        {
+          "id": "example",
+          "displayName": "Example",
+          "aliases": [
+            "example"
+          ],
+          "fileExtensions": [
+            ".example"
+          ]
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

@@ -213,7 +213,7 @@ fn bundled_mcp_requires_verified_archives_for_every_declared_target() {
     let manifest = crate::model::PackagePath::new("mcp/package.json").unwrap();
     let validate = || {
         let package = super::scan_and_digest(dir)?;
-        super::validate_mcp_manifest(dir, &manifest, &package.entries)
+        super::validate_mcp_manifest(dir, &manifest, "example", &package.entries)
     };
     let artifact = |target, platform| {
         json!({

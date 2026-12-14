@@ -18,8 +18,7 @@ One Language package may appear under several language IDs in the generated inde
 is stored only once:
 
 ```text
-src/languages/<package>/<version>/
-catalog/languages/<package>/<version>.json
+src/languages/<package>/<version>/plugin.json
 ```
 
 Only `packageType: "language"` records contribute to the index. Contributors do not edit the

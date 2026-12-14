@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "commit",
+  "version": "1.0.4",
+  "description": "Draft a commit message from staged changes.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "displayName": "Commit",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Summarize the staged diff using Conventional Commits. Choose the change type and scope and describe any breaking changes.",
+        "zh-CN": "按约定式提交格式概括暂存的更改，选择变更类型和范围，说明可能影响兼容性的改动。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "根据暂存的更改起草提交信息。"
+      }
+    }
+  }
+}

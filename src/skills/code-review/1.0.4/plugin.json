@@ -1,0 +1,30 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "code-review",
+  "version": "1.0.4",
+  "description": "Review a code change for actionable defects.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "displayName": "Code Review",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Review a specific diff and see potential defects in order of severity, with the affected code and suggested fixes.",
+        "zh-CN": "审查指定的代码差异，按严重程度列出潜在问题、相关代码和修复建议。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "审查代码改动，找出可以修复的问题。"
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "keymap-sublime",
+  "version": "1.0.3",
+  "description": "Familiar Sublime Text shortcuts for selections, multiple cursors and line editing.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "editor",
+      "source": "official",
+      "displayName": "Sublime Text Keymap",
+      "overview": {
+        "en": "Use Sublime Text shortcuts to select the next match, add cursors and duplicate lines in the editor.",
+        "zh-CN": "在编辑器中使用 Sublime Text 快捷键选择下一个匹配项、添加光标和复制整行。"
+      },
+      "uiTargets": [
+        "ide"
+      ],
+      "updatedAt": "2026-12-14",
+      "translations": {
+        "zh-CN": "为选区、多光标和行编辑提供熟悉的 Sublime Text 快捷键。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "editor-resources",
+          "path": "editor"
+        }
+      ]
+    }
+  }
+}

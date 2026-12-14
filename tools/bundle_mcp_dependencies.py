@@ -51,13 +51,32 @@ def archive_bytes(kind, dep, artifact, filename, archives):
     return data
 
 
+def runtime_locks(root, selector, payload):
+    path = payload / "plugin.json"
+    if path.is_file():
+        plugin = json.loads(path.read_bytes())
+        listing = plugin["extensions"]["io.github.chogng.extensions"]
+        for runtime in listing.get("mcpRuntimes", {}).values():
+            yield path, plugin, runtime
+        return
+    catalog = json.loads((root / "catalog" / f"{selector}.json").read_bytes())
+    for capability in catalog["capabilities"]:
+        if capability["kind"] != "mcp":
+            continue
+        path = (payload / capability["path"]).resolve()
+        if not path.is_relative_to(payload.resolve()):
+            raise ValueError("MCP definition outside the package")
+        definition = json.loads(path.read_bytes())
+        if definition["transport"] == "stdio" and definition.get("runtime"):
+            yield path, definition, definition["runtime"]
+
+
 def stage(root, selector, output, archives):
     if not re.fullmatch(
         r"(?:plugins|mcp)/[a-z0-9][a-z0-9.-]*/[0-9][\w.+-]*", selector, re.ASCII
     ):
         raise ValueError("expected a release selector such as plugins/docs/0.6.0")
     source = root / "src" / selector
-    catalog = json.loads((root / "catalog" / f"{selector}.json").read_bytes())
     if (
         output.exists()
         or output.is_symlink()
@@ -74,16 +93,7 @@ def stage(root, selector, output, archives):
         bundle.mkdir()
         total = sum(p.stat().st_size for p in payload.rglob("*") if p.is_file())
         names = set()
-        for capability in catalog["capabilities"]:
-            if capability["kind"] != "mcp":
-                continue
-            path = (payload / capability["path"]).resolve()
-            if not path.is_relative_to(payload.resolve()):
-                raise ValueError("MCP definition outside the package")
-            definition = json.loads(path.read_bytes())
-            runtime = definition.get("runtime")
-            if definition["transport"] != "stdio" or not runtime:
-                continue
+        for path, definition, runtime in runtime_locks(root, selector, payload):
             kind = runtime["type"]
             extension = {"python": "whl", "node": "tgz"}[kind]
             for dep in runtime["dependencies"]:
@@ -105,7 +115,7 @@ def stage(root, selector, output, archives):
                 json.dumps(definition, indent=2, ensure_ascii=False) + "\n"
             ).encode()
             total += len(encoded) - path.stat().st_size
-            if len(encoded) > 65536 or total > MAX_TOTAL:
+            if len(encoded) > (1024 * 1024 if path.name == "plugin.json" else 65536) or total > MAX_TOTAL:
                 raise ValueError("offline definition or payload exceeds its size limit")
             path.write_bytes(encoded)
         if not names:

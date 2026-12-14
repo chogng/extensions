@@ -1,0 +1,35 @@
+{
+  "name": "syntax-lua",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "lua",
+        "aliases": [
+          "Lua",
+          "lua"
+        ],
+        "extensions": [
+          ".lua"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "lua",
+        "wasm": "grammars/lua.wasm.gz",
+        "highlights": "queries/lua.highlights.scm",
+        "tags": "queries/lua.tags.scm",
+        "folds": "queries/lua.folds.scm"
+      }
+    ]
+  }
+}

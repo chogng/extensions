@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Extensions Schema 2 package contribution guide.">
+  <meta name="description" content="Extensions Agent Plugins 1.0 package contribution guide.">
   <meta name="color-scheme" content="light dark">
-  <title>Schema 2 投稿指南 — Extensions</title>
+  <title>Agent Plugins 1.0 投稿指南 — Extensions</title>
   <script>
     (() => {
       try {
@@ -501,7 +501,7 @@
       <div>
         <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>P1 · CONTRIBUTION GUIDE</p>
         <h1>把能力提交进 Extensions。</h1>
-        <p class="hero-copy">从 Schema 2 模板开始，完成目录、权限和验证，再用一个可复核的 PR 进入审查。下面的导航会带你直接跳到每个投稿环节。</p>
+        <p class="hero-copy">从 Agent Plugins 1.0 模板开始，完成目录、权限和验证，再用一个可复核的 PR 进入审查。下面的导航会带你直接跳到每个投稿环节。</p>
       </div>
       <div class="hero-actions">
         <a class="primary-action" href="https://github.com/chogng/extensions/compare" target="_blank" rel="noopener noreferrer">打开 PR 入口 ↗</a>
@@ -512,7 +512,7 @@
 
   <main class="shell">
     <nav class="guide-nav" aria-label="投稿指南导航">
-      <a href="#schema">Schema 2</a>
+      <a href="#schema">Agent Plugins 1.0</a>
       <a href="#layout">模板与目录</a>
       <a href="#permissions">权限审查</a>
       <a href="#verify">验证命令</a>
@@ -521,13 +521,13 @@
 
     <section class="guide-section" id="schema">
       <div class="section-heading">
-        <p class="section-number">01 / SCHEMA 2</p>
+        <p class="section-number">01 / AGENT PLUGINS 1.0</p>
         <h2>先从匹配的模板开始。</h2>
-        <p>每个新版本使用一份 <strong>schemaVersion: 2</strong> 清单。选择对应的模板，用获准的发布者名称替换 <code>example</code>，并填写来源、适用窗口和实际能力。</p>
+        <p>每个新版本使用一份 <strong>plugin.json</strong> 清单。选择对应的模板，用获准的发布者名称替换 <code>example</code>，并填写来源、适用窗口和实际能力。</p>
       </div>
       <div class="template-grid">
         <article class="template-card"><h3>Plugin</h3><p>完整产品集成，至少包含 Connector 或 MCP。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skill/SKILL.md。</p><a href="https://github.com/chogng/extensions/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skills/&lt;名称&gt;/SKILL.md。</p><a href="https://github.com/chogng/extensions/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>MCP</h3><p>一个 MCP capability，可用 stdio 或 HTTP transport。</p><a href="https://github.com/chogng/extensions/tree/main/templates/mcp" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/extensions/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Editor</h3><p>标准 editor/ 扩展资产与可选 executable；运行和授权由消费产品管理。</p><a href="https://github.com/chogng/extensions/tree/main/templates/editor" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
@@ -537,43 +537,52 @@
       <div class="code-panel">
         <div class="code-label">Skill 清单示例 · 英文简介</div>
         <pre><code>{
-  "schemaVersion": 2,
-  "packageType": "skill",
-  "source": "thirdParty",
-  "id": "example/example-workflow",
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example-workflow",
   "version": "0.1.0",
-  "displayName": "Example Workflow",
   "description": "A minimal independently installable Skill package.",
-  "uiTargets": ["ide", "agents"],
-  "capabilities": [
-    { "kind": "skill", "id": "example-workflow", "path": "skill" }
-  ]
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "Example Workflow",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ]
+    }
+  }
 }</code></pre>
       </div>
-      <div class="callout"><strong>需要详情正文或翻译时</strong>，把 <code>description</code> 和 <code>overview</code> 都写成语言标签相同的对象，至少包含 <code>en</code>。新发布的官方插件还必须提供 <code>zh-CN</code>。项目主页 <code>homepage</code> 和下载量开关 <code>showDownloadCount</code> 也写在这份清单里。<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#简介与正文">查看双语示例 ↗</a></div>
+      <div class="callout"><strong>需要详情正文或翻译时</strong>，英文简介写在 <code>description</code>，其他简介写在 <code>translations</code>，各语言正文写在 <code>overview</code>。新发布的官方插件还必须提供 <code>zh-CN</code>。项目主页 <code>homepage</code> 和下载量开关 <code>showDownloadCount</code> 也写在这份清单里。<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#简介与正文">查看双语示例 ↗</a></div>
     </section>
 
     <section class="guide-section" id="layout">
       <div class="section-heading">
         <p class="section-number">02 / TEMPLATE &amp; LAYOUT</p>
-        <h2>每个版本提交包目录和一份清单。</h2>
+        <h2>每个版本提交一个包目录。</h2>
         <p>发布者名称只出现在包 ID 中。目录使用包类型、名称和版本号，来源由清单的 <code>source</code> 字段标记。</p>
       </div>
       <div class="split">
         <div class="info-card">
           <h3>对应关系</h3>
-          <p>将 <code>package/</code> 里的内容复制到版本目录，将同级的 <code>catalog.json</code> 复制到清单路径并以版本号命名。</p>
+          <p>将 <code>package/</code> 里的内容复制到版本目录，编辑其中的 <code>plugin.json</code>。</p>
+          <p>根目录已有 <code>plugin.json</code> 的项目可参考<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#从本地插件投稿" target="_blank" rel="noopener noreferrer">本地插件投稿说明 ↗</a>。</p>
           <p>在包根目录保留 <code>README.md</code> 和 <code>LICENSE</code>，将示例许可文本替换为适用于该包的许可条款。</p>
           <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
         </div>
         <div class="code-panel">
           <div class="code-label">repository layout</div>
           <pre><code>src/&lt;family&gt;/&lt;package&gt;/&lt;version&gt;/
-catalog/&lt;family&gt;/&lt;package&gt;/&lt;version&gt;.json
+  plugin.json
+  LICENSE
+  README.md
 
 # 例如
 src/skills/example-workflow/0.1.0/
-catalog/skills/example-workflow/0.1.0.json</code></pre>
+  plugin.json
+  skills/example-workflow/SKILL.md</code></pre>
         </div>
       </div>
       <div class="callout"><strong>保留已发布版本。</strong>即使只修改简介或展示选项，也要为清单和包目录使用同一个新版本号。已撤销的版本号不能复用。</div>
@@ -583,7 +592,7 @@ catalog/skills/example-workflow/0.1.0.json</code></pre>
       <div class="section-heading">
         <p class="section-number">03 / PERMISSION REVIEW</p>
         <h2>在 README 和 PR 中说明所需权限。</h2>
-        <p>按实际工作流说明数据流、认证方式和副作用。Schema 2 清单没有 <code>permissions</code> 字段，具体授权由消费产品负责。</p>
+        <p>按实际工作流说明数据流、认证方式和副作用。Agent Plugins 1.0 清单没有 <code>permissions</code> 字段，具体授权由消费产品负责。</p>
       </div>
       <div class="principle-grid">
         <article class="principle-card"><span class="principle-index">01</span><h3>Workspace</h3><p>优先 read。只有明确、可复核的写入工作流才能申请 write，并说明读取或修改的文件类型。</p></article>
@@ -641,7 +650,7 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pr
   </main>
 
   <footer class="shell site-footer">
-    <span>Schema 2 投稿指南与仓库 authoring contract 同步发布。</span>
+    <span>Agent Plugins 1.0 投稿指南与仓库 authoring contract 同步发布。</span>
     <div class="footer-stack">
       <div class="preference-control">
         <span>主题</span>

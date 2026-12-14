@@ -9,20 +9,16 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 安装数据库或产品专属 adapter。远端消费契约见
 [`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)。
 
-在线目录：[chogng.github.io/extensions](https://chogng.github.io/extensions/)，[Schema 2 投稿指南](https://chogng.github.io/extensions/contributeschema/)。
+在线目录：[chogng.github.io/extensions](https://chogng.github.io/extensions/)，[Agent Plugins 1.0 投稿指南](https://chogng.github.io/extensions/contributeschema/)。
 
 ## 快速开始
 
 每个版本只维护一份市场清单和一个包目录。发布工具从清单生成签名元数据和网站目录。
 多语言简介、概览正文、项目主页和下载量开关都写在[同一份清单](CONTRIBUTING.md#简介与正文)里。
 
-1. 按[包类型与目录对照表](docs/package-authoring.md)选择模板。创建或更新插件时也可使用
-   [Plugin Starter](docs/package-authoring.md#plugin)。
-2. 将模板的 `package/` 内容复制到版本目录，将 `catalog.json` 放到对应的清单路径。
-   以 [Skill 模板](templates/skill/)为例，两条路径分别是
-   `src/skills/example-workflow/0.1.0/` 和 `catalog/skills/example-workflow/0.1.0.json`。
-3. 替换示例内容和 `example/*` 身份。使用[已获准的 publisher](policy/allowed-publishers.txt)，
-   按实际来源填写 `source`。二者都不参与目录层级。更新已发布内容时创建新的 SemVer。
+1. 按[包类型与目录对照表](docs/package-authoring.md)选择模板。
+2. 将模板的 `package/` 内容复制到版本目录。例如 [Skill 模板](templates/skill/) 对应 `src/skills/example-workflow/0.1.0/`。
+3. 编辑根目录的 Agent Plugins 1.0 清单 `plugin.json`。在 `extensions["io.github.chogng.extensions"]` 中填写[获准的发布者](policy/allowed-publishers.txt)和来源。更新时创建新的 SemVer。
 4. 在仓库根目录校验，再按[投稿指南](CONTRIBUTING.md#4-验证)完成其余检查。
 
    ```bash
@@ -66,8 +62,8 @@ cargo run --locked -p marketplace-tool -- \
 
 ```text
 extensions/
-├── catalog/<family>/<name>/<version>.json         # 版本清单
-├── src/<family>/<name>/<version>/                 # 包内容
+├── catalog/<family>/<name>/<version>.json         # 已发布版本的只读归档
+├── src/<family>/<name>/<version>/                 # 包内容和 plugin.json
 ├── tests/plugins/<name>/                         # 插件专属测试，不进入分发包
 ├── templates/                                    # 无 consumer 依赖的起始模板
 ├── policy/allowed-publishers.txt                  # 当前部署允许的 namespace
@@ -116,7 +112,7 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | Plugin、Skill、MCP、Language、Editor、Theme、Localization 独立 packaging | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
-| schema 2 package 禁止 consumer-specific metadata | ✅ |
+| 新包禁止旧版消费者适配器 | ✅ |
 | deterministic ZIP 和通用 normalized digest | ✅ |
 | publisher delegation、TUF metadata 与独立 verifier | ✅ |
 | no-overwrite history、revoked deletion 与 append-only revocation | ✅ |

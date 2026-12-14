@@ -1,0 +1,29 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "markdown-editing",
+  "version": "1.0.1",
+  "description": "Edit Markdown files and drafts while preserving links, code blocks and document structure.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "displayName": "Markdown",
+      "updatedAt": "2026-12-14",
+      "overview": {
+        "en": "Revise a README, reorganize headings or repair links and tables. Check the changed source and preserve relative paths, front matter and embedded comments. The skill uses the editor and file tools already available in the current chat or session.",
+        "zh-CN": "修改 README、调整标题层级或修复链接和表格。检查改动后的源码，保留相对路径、文档头部元数据和内嵌批注。技能使用当前聊天或会话已有的编辑器和文件工具。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "translations": {
+        "zh-CN": "编辑 Markdown 文件和草稿，保留链接、代码块和文档结构。"
+      }
+    }
+  }
+}

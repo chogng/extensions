@@ -132,7 +132,7 @@ def prepare_import(staging, publisher, source, spec, entry, git_sources):
     family = Path("skills") / name
     package = staging / "src" / family / version
     package.mkdir(parents=True)
-    shutil.copytree(skill_root, package / "skill")
+    shutil.copytree(skill_root, package / "skills" / skill)
     (package / "LICENSE").write_bytes(license_bytes)
     provenance = {
         "catalogName": source["name"],
@@ -150,15 +150,15 @@ def prepare_import(staging, publisher, source, spec, entry, git_sources):
     readme = f"# {display}\n\nImported skill from `{source['name']}`.\n\nThe signed package contains this skill and its supporting files, not the full upstream plugin. Other skills, commands, hooks, MCP connections, and product-specific login flows are not installed by this package.\n\n## Source\n\n- Catalog: {source['repository']} at `{source['commit']}`\n- Plugin: `{plugin}`\n- Skill: `{skill}`\n- Source repository: {url}\n- Source commit: `{commit}`\n- Source path: `{skill_path}`\n\nThe directory's official status does not make every listed plugin first-party. This republished package is marked `thirdParty`; its original license is retained in `LICENSE`. Full source pins are recorded in `SOURCE.json`.\n"
     (package / "README.md").write_text(readme, encoding="utf-8")
     manifest = {
-        "schemaVersion": 2, "packageType": "skill", "source": "thirdParty",
-        "id": f"{publisher}/{name}", "version": version, "displayName": display,
+        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+        "name": name, "version": version,
         "description": f"{source['displayName']} / {plugin}: {skill}. Imported from an exact upstream commit; includes only this skill and its supporting files.",
-        "capabilities": [{"kind": "skill", "id": skill, "path": "skill"}],
+        "extensions": {"io.github.chogng.extensions": {
+            "publisher": publisher, "packageType": "skill", "source": "thirdParty", "displayName": display,
+        }},
     }
-    catalog = staging / "catalog" / family / f"{version}.json"
-    catalog.parent.mkdir(parents=True, exist_ok=True)
-    catalog.write_bytes(json_bytes(manifest))
-    return package.relative_to(staging), catalog.relative_to(staging)
+    (package / "plugin.json").write_bytes(json_bytes(manifest))
+    return package.relative_to(staging)
 
 
 def same_tree(left, right):
@@ -172,50 +172,44 @@ def same_tree(left, right):
     )
 
 
-def same_catalog(generated, published):
-    expected = generated.read_bytes()
-    existing = published.read_bytes()
-    if existing == expected:
-        return True
-    # Replaying an old import must preserve its original catalog bytes. Only the
-    # retired top-level field may differ, and same_tree still compares LICENSE.
-    try:
-        legacy = json.loads(existing)
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return False
-    if not isinstance(legacy, dict) or json_bytes(legacy) != existing:
-        return False
-    return isinstance(legacy.pop("license", None), str) and json_bytes(legacy) == expected
+def matches_archive(package, destination, archive, identity, skill):
+    # Pinned imports can be replayed without rewriting an archived release.
+    manifest = json.loads(archive.read_bytes())
+    return (
+        (manifest["id"], manifest["version"]) == identity
+        and manifest["displayName"] == json.loads((package / "plugin.json").read_bytes())["extensions"]["io.github.chogng.extensions"]["displayName"]
+        and same_tree(package / "skills" / skill, destination / "skill")
+        and all((package / name).read_bytes() == (destination / name).read_bytes()
+                for name in ("SOURCE.json", "LICENSE", "README.md"))
+    )
 
 
 def install_imports(repository, staging, packages):
     revocations = json.loads((repository / "revocations/revocations.json").read_text(encoding="utf-8"))
     revoked = {(entry["id"], entry["version"]) for entry in revocations["revoked"]}
     pending = []
-    for payload, catalog in packages:
-        manifest = json.loads((staging / catalog).read_text(encoding="utf-8"))
-        # Removal does not free an identity: consumers retain exact revocations
-        # even when the original payload and catalog paths no longer exist.
-        if (manifest["id"], manifest["version"]) in revoked:
-            raise ValueError(f"{manifest['id']}@{manifest['version']} is revoked; choose a new package version")
+    for payload in packages:
+        package = staging / payload
+        manifest = json.loads((package / "plugin.json").read_bytes())
+        listing = manifest["extensions"]["io.github.chogng.extensions"]
+        identity = (f"{listing['publisher']}/{manifest['name']}", manifest["version"])
+        if identity in revoked:
+            raise ValueError(f"{identity[0]}@{identity[1]} is revoked; choose a new package version")
         destination = repository / payload
-        destination_catalog = repository / catalog
-        if destination.exists() or destination_catalog.exists():
-            if (
-                destination.is_dir() and destination_catalog.is_file()
-                and same_tree(staging / payload, destination)
-                and same_catalog(staging / catalog, destination_catalog)
-            ):
-                continue
-            raise ValueError(f"{catalog} already exists with different bytes; choose a new package version")
-        pending.append((payload, catalog))
-    # Resolve every no-overwrite conflict before writing any selected package.
-    for payload, catalog in pending:
+        archive = repository / "catalog" / (str(payload.relative_to("src")) + ".json")
+        if destination.exists() or archive.exists():
+            if destination.is_dir():
+                if archive.is_file():
+                    skill = next((package / "skills").iterdir()).name
+                    if matches_archive(package, destination, archive, identity, skill):
+                        continue
+                elif same_tree(package, destination):
+                    continue
+            raise ValueError(f"{payload} already exists with different bytes; choose a new package version")
+        pending.append(payload)
+    for payload in pending:
         (repository / payload).parent.mkdir(parents=True, exist_ok=True)
         shutil.copytree(staging / payload, repository / payload)
-        (repository / catalog).parent.mkdir(parents=True, exist_ok=True)
-        with (repository / catalog).open("xb") as target:
-            target.write((staging / catalog).read_bytes())
     return len(pending)
 
 
@@ -227,8 +221,11 @@ def import_catalogs(repository, configuration):
         temporary = Path(temporary)
         staging = temporary / "registry"
         staging.mkdir()
-        for directory in ("templates", "policy", "revocations"):
+        for directory in ("templates", "revocations"):
             shutil.copytree(repository / directory, staging / directory)
+        # Only the selected imports are staged. Global listing policies refer to other packages.
+        (staging / "policy").mkdir()
+        shutil.copyfile(repository / "policy/allowed-publishers.txt", staging / "policy/allowed-publishers.txt")
         git_sources = GitSources(temporary / "git")
         packages = []
         for source in configuration["sources"]:

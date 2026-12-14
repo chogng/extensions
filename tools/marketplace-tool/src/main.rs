@@ -2,6 +2,7 @@ use std::env;
 use std::path::Path;
 use std::process;
 
+mod agent;
 mod build;
 mod history;
 mod homepage;

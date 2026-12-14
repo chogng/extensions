@@ -1,0 +1,25 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "example-theme",
+  "version": "0.1.0",
+  "description": "A minimal portable color theme.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "packageType": "theme",
+      "source": "thirdParty",
+      "displayName": "Example Theme",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "theme-assets",
+          "path": "theme"
+        }
+      ]
+    }
+  }
+}

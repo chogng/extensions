@@ -1,0 +1,21 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "chrome-devtools-mcp",
+  "version": "1.7.4",
+  "description": "Controls and inspects Chrome with DevTools automation, debugging, network, and performance tools.",
+  "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "marketplace",
+      "packageType": "mcp",
+      "source": "thirdParty",
+      "displayName": "Chrome DevTools MCP",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg"
+    }
+  }
+}
