@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "playwright-browser",
+  "version": "0.0.87",
+  "description": "Explore and debug pages in Chrome with local MCP tools. For terminal tests, choose Playwright CLI Skill.",
+  "homepage": "https://github.com/microsoft/playwright-mcp",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "marketplace",
+      "packageType": "plugin",
+      "source": "thirdParty",
+      "displayName": "Playwright MCP",
+      "translations": {
+        "zh-CN": "让智能体通过本地 MCP 工具操作 Chrome，适合探索网页和逐步调试交互流程。如需在终端运行测试，请选 Playwright CLI Skill。"
+      },
+      "overview": {
+        "en": "An MCP client can inspect page snapshots, click elements and fill forms in the same browser session. Use it when the next action depends on what the page shows. Requires Node.js 20+, npm and Chrome. The CLI Skill is optional.",
+        "zh-CN": "支持 MCP 的客户端可以在同一浏览器会话中查看页面快照、点击元素和填写表单，适合根据页面反馈决定下一步操作。需要 Node.js 20 或更高版本、npm 和 Chrome，无需安装 CLI Skill。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg"
+    }
+  }
+}

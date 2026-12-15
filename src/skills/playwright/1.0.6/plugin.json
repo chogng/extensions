@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "playwright",
+  "version": "1.0.6",
+  "description": "Repeat UI checks and capture screenshots from the terminal. For direct browser tool calls, choose Playwright MCP.",
+  "author": {
+    "name": "Ash"
+  },
+  "homepage": "https://github.com/microsoft/playwright-cli",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "thirdParty",
+      "displayName": "Playwright CLI Skill",
+      "updatedAt": "2026-12-15",
+      "overview": {
+        "en": "This skill guides a coding agent through terminal commands to reproduce a bug, verify a fix and save a trace. The bundled launcher requires Node.js 20+, npm and a browser. It runs independently of Playwright MCP.",
+        "zh-CN": "这项技能指导编程智能体在终端中执行命令，复现网页问题、验证修复并保存操作轨迹。随附的启动脚本需要 Node.js 20 或更高版本、npm 和浏览器，可独立于 Playwright MCP 使用。"
+      },
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "skills/playwright/assets/icon.svg",
+      "translations": {
+        "zh-CN": "在终端运行 Playwright CLI 命令，适合重复检查网页交互和截图。如需让智能体直接调用浏览器工具，请选 Playwright MCP。"
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+name: Update npm dependencies
+
+on:
+  schedule:
+    - cron: "23 1 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-npm-dependencies
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check updater and prepare pinned releases
+        id: prepare
+        run: |
+          python3 -m unittest discover -s tests -p test_update_npm_dependencies.py
+          python3 tools/update_npm_dependencies.py --write
+          git add -- src/plugins src/skills
+          if git diff --cached --quiet; then exit 0; fi
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Update pinned npm dependencies"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Validate candidate before pushing
+        if: steps.prepare.outputs.changed == 'true'
+        run: |
+          cargo run --locked -p marketplace-tool -- check-history . "$GITHUB_SHA"
+          cargo run --locked -p marketplace-tool -- validate .
+          cargo test --locked --workspace
+          python3 -m unittest discover -s tests
+      - name: Push validated additions for the next signed publication
+        if: steps.prepare.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh auth setup-git
+          git push origin HEAD:refs/heads/main

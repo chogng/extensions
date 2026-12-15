@@ -1,0 +1,121 @@
+"""Update pinned npm tools in enrolled stdio plugins and CLI skills."""
+
+import argparse
+import json
+import re
+import shutil
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+from urllib.parse import quote
+from urllib.request import urlopen
+
+ROOT = Path(__file__).resolve().parents[1]
+VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
+
+
+def semver(value):
+    if not VERSION.fullmatch(value):
+        raise ValueError(f"Expected stable x.y.z, got {value!r}")
+    return tuple(map(int, value.split(".")))
+
+
+def latest(package):
+    url = f"https://registry.npmjs.org/{quote(package, safe='@')}/latest"
+    with urlopen(url, timeout=30) as response:
+        return json.load(response)
+
+
+def update(root, identity, rule, metadata, write=False):
+    publisher, name = identity.split("/")
+    if ("server" in rule) == ("script" in rule):
+        raise ValueError(f"{identity}: specify exactly one server or skill script")
+    kind = "plugin" if "server" in rule else "skill"
+    family = kind + "s"
+    base = root / "src" / family / name
+    current = max((p for p in base.iterdir() if p.is_dir()), key=lambda p: semver(p.name))
+    old, upstream = current.name, metadata["version"]
+    package = rule["package"]
+    if (metadata["name"] != package or metadata.get("deprecated")
+            or metadata.get("license") != rule["license"]
+            or metadata.get("engines", {}).get("node") != rule["node"]
+            or metadata.get("bin") != rule["bin"]):
+        raise ValueError(f"{identity}: upstream metadata changed, review required")
+    revoked = json.loads((root / "revocations/revocations.json").read_bytes())["revoked"]
+    if any(r["id"] == identity and semver(r["version"]) >= semver(old) for r in revoked):
+        raise ValueError(f"{identity}: review revocations before resuming updates")
+    manifest = json.loads((current / "plugin.json").read_bytes())
+    listing = manifest["extensions"]["io.github.chogng.extensions"]
+    if (manifest["name"], listing["publisher"], manifest["version"], listing["source"], listing["packageType"]) != (
+        name, publisher, old, "thirdParty", kind
+    ):
+        raise ValueError(f"{identity}: expected a matching third-party manifest")
+    docs = ["README.md", "THIRD_PARTY_NOTICES.md"]
+    if kind == "plugin":
+        server = json.loads((current / "mcp.json").read_bytes())["mcpServers"][rule["server"]]
+        command = server["command"]
+        if server["type"] != "stdio" or not re.fullmatch(r"\./server/[\w.-]+", command):
+            raise ValueError(f"{identity}: expected a packaged stdio launcher")
+    else:
+        command = rule["script"]
+        if not re.fullmatch(r"skills/[\w-]+/scripts/[\w.-]+", command):
+            raise ValueError(f"{identity}: expected a bundled skill script")
+        skill = Path(command).parents[1] / "SKILL.md"
+        if not (current / skill).is_file():
+            raise ValueError(f"{identity}: missing {skill}")
+        docs.append(skill)
+    if any(p.is_symlink() for p in [base, current, *current.rglob("*")]):
+        raise ValueError(f"{identity}: symbolic links are unsupported")
+    launcher = (current / command).read_bytes()
+    pins = re.findall(r'"' + re.escape(package) + r'@([^"]+)"', launcher.decode())
+    if len(pins) != 1:
+        raise ValueError(f"{identity}: expected one exact npm pin")
+    pinned = pins[0]
+    if rule["versioning"] == "upstream" and pinned == old:
+        new = upstream
+    elif rule["versioning"] == "patch":
+        major, minor, patch = semver(old)
+        new = f"{major}.{minor}.{patch + 1}"
+    else:
+        raise ValueError(f"{identity}: incompatible versioning or misaligned npm pin")
+    if semver(upstream) <= semver(pinned):
+        print(f"{identity}@{old}: keeping {package}@{pinned} (npm latest {upstream})")
+        return False
+    target = base / new
+    if target.exists() or (root / "catalog" / family / name / f"{new}.json").exists():
+        raise FileExistsError(target)
+    print(f"{identity}: {old} -> {new}, {package}: {pinned} -> {upstream}")
+    if not write:
+        return True
+    with tempfile.TemporaryDirectory(dir=base) as tmp:
+        dest = Path(tmp) / new
+        shutil.copytree(current, dest)
+        manifest["version"] = new
+        if "updatedAt" in listing:
+            listing["updatedAt"] = datetime.now(timezone.utc).date().isoformat()
+        (dest / "plugin.json").write_bytes(
+            (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
+        )
+        pin = f"{package}@{pinned}".encode()
+        replacement = f"{package}@{upstream}".encode()
+        (dest / command).write_bytes(launcher.replace(b'"' + pin + b'"', b'"' + replacement + b'"'))
+        for doc in docs:
+            path = dest / doc
+            if path.exists():
+                content = path.read_bytes().replace(pin, replacement)
+                path.write_bytes(content.replace(f"`{pinned}`".encode(), f"`{upstream}`".encode()))
+        dest.rename(target)
+    return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--write", action="store_true", help="create new version directories")
+    args = parser.parse_args()
+    rules = json.loads((ROOT / "policy/npm-dependencies.json").read_bytes())
+    for identity, rule in rules.items():
+        update(ROOT, identity, rule, latest(rule["package"]), args.write)
+
+
+if __name__ == "__main__":
+    main()

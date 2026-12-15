@@ -51,6 +51,43 @@ wire manifest. The static `site/index.html` loads the generated data through `si
 sources. It then loads the result through `tough`, checks signatures, roles, target paths,
 custom metadata, target bytes, revocations and one-to-one source identity.
 
+## Automatic npm dependency updates
+
+`Update npm dependencies` checks the public npm registry at 01:23 UTC on the first day
+of each month and on manual dispatch from `main`. Only packages listed in
+[policy/npm-dependencies.json](../policy/npm-dependencies.json)
+participate. The job reads npm metadata without installing or running upstream code.
+It commits new directories locally, checks release history, validates the registry and
+runs workspace and Python tests before a fast-forward push to `main`. The repository
+must allow GitHub Actions to write to that branch. A concurrent push or a failed
+check leaves the remote branch untouched. The next scheduled check retries.
+
+The existing weekly `Publish Extensions` job signs and publishes additions. Dispatch
+that workflow on `main` for an earlier release. The update job has no signing keys.
+
+To enroll a third-party package, copy the matching policy entry. Use the manifest
+ID as the key and specify the npm name, full bin mapping, Node range and license.
+Choose one launcher per entry with a single double-quoted `"package@x.y.z"` pin.
+
+- For a plugin, set `server` to the local stdio server key in mcp.json. Its launcher
+  must be under `./server/`. Playwright MCP uses `versioning: upstream`, keeping
+  the manifest version equal to the npm version.
+- For a Skill, set `script` to `skills/<id>/scripts/<file>`. The Playwright CLI Skill
+  uses `versioning: patch`, incrementing its own patch version when the CLI advances.
+  Installing this Skill does not require the MCP plugin.
+
+The updater copies the highest release, preserves launcher permissions and updates
+the pin, manifest version and existing updatedAt field. Use exact npm pins or
+backtick-quoted upstream versions in README.md, THIRD_PARTY_NOTICES.md and SKILL.md.
+Tracking follows stable npm latest across major versions. Review compatibility
+before enrolling tools that need tighter controls.
+
+Run `python3 tools/update_npm_dependencies.py` to preview or append `--write` to generate
+versions locally. Deprecation, changed runtime or license metadata, changed binaries,
+non-stable tags and revocations at or above the local version stop the batch.
+Review the upstream changes, publish a new compatible baseline if needed and
+update the policy before resuming. Remove an entry to pause tracking.
+
 ## Local web preview
 
 To inspect the exact static Pages output before publishing, run this from the repository root:

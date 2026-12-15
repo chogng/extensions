@@ -1,0 +1,18 @@
+{
+  "marketplace/playwright-browser": {
+    "versioning": "upstream",
+    "package": "@playwright/mcp",
+    "server": "playwright-mcp",
+    "bin": {"playwright-mcp": "cli.js"},
+    "node": ">=20",
+    "license": "Apache-2.0"
+  },
+  "ash/playwright": {
+    "versioning": "patch",
+    "package": "@playwright/cli",
+    "script": "skills/playwright/scripts/playwright_cli.cjs",
+    "bin": {"playwright-cli": "playwright-cli.js"},
+    "node": ">=20",
+    "license": "Apache-2.0"
+  }
+}
