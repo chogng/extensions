@@ -6,7 +6,7 @@
   "extensions": {
     "io.github.chogng.extensions": {
       "publisher": "example",
-      "packageType": "language",
+      "packageType": "plugin",
       "source": "thirdParty",
       "displayName": "Example Language",
       "languages": [

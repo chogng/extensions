@@ -526,7 +526,7 @@
         <p>每个新版本使用一份 <strong>plugin.json</strong> 清单。选择对应的模板，用获准的发布者名称替换 <code>example</code>，并填写来源、适用窗口和实际能力。</p>
       </div>
       <div class="template-grid">
-        <article class="template-card"><h3>Plugin</h3><p>插件可包含连接器、MCP 服务或两者。仅提供 MCP 服务时也使用此模板。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Plugin</h3><p>插件可组合连接器、MCP 服务、CLI 和资源，也可以只包含一种能力。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skills/&lt;名称&gt;/SKILL.md。</p><a href="https://github.com/chogng/extensions/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/extensions/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
         <article class="template-card"><h3>Editor</h3><p>标准 editor/ 扩展资产与可选 executable；运行和授权由消费产品管理。</p><a href="https://github.com/chogng/extensions/tree/main/templates/editor" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
@@ -566,7 +566,7 @@
       <div class="split">
         <div class="info-card">
           <h3>对应关系</h3>
-          <p>将 <code>package/</code> 里的内容复制到版本目录，编辑其中的 <code>plugin.json</code>。</p>
+          <p>独立 Skill 使用 <code>src/skills/</code>。其他模板均使用 <code>src/plugins/</code> 和 <code>packageType: plugin</code>。将 <code>package/</code> 里的内容复制到版本目录，编辑其中的 <code>plugin.json</code>。</p>
           <p>根目录已有 <code>plugin.json</code> 的项目可参考<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#从本地插件投稿" target="_blank" rel="noopener noreferrer">本地插件投稿说明 ↗</a>。</p>
           <p>在包根目录保留 <code>README.md</code> 和 <code>LICENSE</code>，将示例许可文本替换为适用于该包的许可条款。</p>
           <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>

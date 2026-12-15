@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::fs;
-use std::io::Write;
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::process::Command;
+use std::process::Stdio;
 
 use crate::layout::REVOCATIONS_SOURCE;
 use crate::layout::ReleasePaths;
@@ -265,9 +266,70 @@ fn materialize_package_at_revision(
     let package_root = tempfile::TempDir::new()
         .map_err(|error| format!("package history staging directory cannot be created: {error}"))?;
     let prefix = format!("{version_root}/");
+    // A language runtime can contain thousands of files. Read the exact blob IDs
+    // returned by ls-tree through one Git process per retired release.
+    let mut batch = Command::new("git")
+        .arg("-C")
+        .arg(repository_root)
+        .args(["cat-file", "--batch"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("git cannot open published blobs: {e}"))?;
+    let mut input = batch.stdin.take().expect("piped stdin");
+    let mut output_blobs = BufReader::new(batch.stdout.take().expect("piped stdout"));
+    let result = restore_tree(
+        &output.stdout,
+        &prefix,
+        package_root.path(),
+        &mut input,
+        &mut output_blobs,
+    );
+    drop(input);
+    drop(output_blobs);
+    let status = batch.wait().map_err(|e| e.to_string())?;
+    result?;
+    if !status.success() {
+        return Err("git cannot read published blobs".into());
+    }
+    Ok(package_root)
+}
+
+fn copy_git_blob(
+    input: &mut impl Write,
+    output_blobs: &mut impl BufRead,
+    oid: &str,
+    destination: &Path,
+) -> std::io::Result<()> {
+    writeln!(input, "{oid}")?;
+    let mut header = String::new();
+    output_blobs.read_line(&mut header)?;
+    let size = header
+        .trim_end()
+        .strip_prefix(&format!("{oid} blob "))
+        .and_then(|size| size.parse::<u64>().ok())
+        .ok_or_else(|| std::io::Error::other("invalid Git blob header"))?;
+    let mut handle = fs::File::create(destination)?;
+    let copied = std::io::copy(&mut output_blobs.take(size), &mut handle)?;
+    let mut delimiter = [0];
+    output_blobs.read_exact(&mut delimiter)?;
+    if copied != size || delimiter[0] != b'\n' {
+        return Err(std::io::Error::other("incomplete Git blob"));
+    }
+    Ok(())
+}
+
+fn restore_tree(
+    tree: &[u8],
+    prefix: &str,
+    package_root: &Path,
+    input: &mut impl Write,
+    output_blobs: &mut impl BufRead,
+) -> Result<(), String> {
+    let version_root = prefix.trim_end_matches('/');
+
     let mut file_count = 0_u64;
-    for record in output
-        .stdout
+    for record in tree
         .split(|byte| *byte == 0)
         .filter(|record| !record.is_empty())
     {
@@ -286,7 +348,8 @@ fn materialize_package_at_revision(
         let object_type = fields
             .next()
             .ok_or_else(|| "git returned a malformed package tree type".to_owned())?;
-        if fields.next().is_none() || object_type != "blob" {
+        let oid = fields.next().ok_or("missing Git object ID")?;
+        if object_type != "blob" {
             return Err(format!(
                 "published package tree entry '{path}' is not a regular file"
             ));
@@ -296,32 +359,17 @@ fn materialize_package_at_revision(
                 "published package tree entry '{path}' has unsupported mode {mode}"
             ));
         }
-        let relative = path.strip_prefix(&prefix).ok_or_else(|| {
+        let relative = path.strip_prefix(prefix).ok_or_else(|| {
             format!("published package tree entry '{path}' is outside '{version_root}'")
         })?;
         let relative = PackagePath::new(relative.to_owned())?;
-        let destination = package_root.path().join(relative.as_str());
+        let destination = package_root.join(relative.as_str());
         if let Some(parent) = destination.parent() {
             fs::create_dir_all(parent)
                 .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
         }
-        let object = format!("{base_revision}:{path}");
-        let file = Command::new("git")
-            .arg("-C")
-            .arg(repository_root)
-            .args(["show", &object])
-            .output()
-            .map_err(|error| format!("git cannot read published package file '{path}': {error}"))?;
-        if !file.status.success() {
-            return Err(format!(
-                "published package file '{path}' is unavailable at the base revision"
-            ));
-        }
-        let mut handle = fs::File::create(&destination)
-            .map_err(|error| format!("{} cannot be created: {error}", destination.display()))?;
-        handle
-            .write_all(&file.stdout)
-            .map_err(|error| format!("{} cannot be written: {error}", destination.display()))?;
+        copy_git_blob(input, output_blobs, oid, &destination)
+            .map_err(|e| format!("cannot restore published file '{path}': {e}"))?;
         #[cfg(unix)]
         if mode == "100755" {
             use std::os::unix::fs::PermissionsExt;
@@ -342,7 +390,7 @@ fn materialize_package_at_revision(
             "published package source '{version_root}' contains no regular files"
         ));
     }
-    Ok(package_root)
+    Ok(())
 }
 
 fn path_exists_at_revision(

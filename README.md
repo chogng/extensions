@@ -13,6 +13,8 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 
 ## 快速开始
 
+新版本使用两种包类型。独立 Skill 放在 `src/skills/`，其他集成都放在 `src/plugins/`。主题、语言、编辑器和本地化可以作为插件的唯一能力，也可以组合发布。
+
 每个版本只维护一份市场清单和一个包目录。发布工具从清单生成签名元数据和网站目录。
 多语言简介、概览正文、项目主页和下载量开关都写在[同一份清单](CONTRIBUTING.md#简介与正文)里。
 
@@ -86,9 +88,9 @@ extensions/
 | Package identity | package family + catalog path + `PackageManifest::{packageType, source, id, version}` |
 | Payload integrity | `package::load_package` + `marketplace-package-v1` normalized digest |
 | Capability paths | `PackageManifest::capabilities` + payload scanner |
-| Language discovery | `language` manifests + signed `marketplace/languages/index.json` |
+| Language discovery | Plugin `languages[]` + signed `marketplace/languages/index.json` |
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
-| UI localization discovery | `localization` manifests + opaque static locale catalogs |
+| UI localization discovery | Plugin `localizations[]` + opaque static locale catalogs |
 | Remote consumer boundary | signed catalog metadata, revocations and exact TUF package targets |
 | Web catalog presentation | validated manifests → `catalog-data.json` → `site/catalog.ts` / `site/catalog.js` card component |
 | Legacy transition metadata | schema 1-only opaque `.marketplace/consumers/` data retained for immutable history |

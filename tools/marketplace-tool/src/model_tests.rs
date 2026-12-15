@@ -493,3 +493,22 @@ fn official_plugin_identity_and_calendar_date_are_release_metadata() {
     example["verified"] = json!(true);
     assert!(serde_json::from_value::<PackageManifest>(example).is_err());
 }
+
+#[test]
+fn retired_asset_families_are_only_for_history() {
+    let mut manifest = crate::validate::read_manifest(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../templates/theme/package/plugin.json"),
+    )
+    .unwrap();
+    manifest.validate_new_release().unwrap();
+    for family in [
+        crate::model::PackageType::Theme,
+        crate::model::PackageType::Language,
+        crate::model::PackageType::Editor,
+        crate::model::PackageType::Localization,
+    ] {
+        manifest.package_type = family;
+        assert!(manifest.validate_new_release().is_err());
+    }
+}

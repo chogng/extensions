@@ -1,9 +1,0 @@
-#!/usr/bin/env node
-
-const transportArguments = ["--node-ipc", "--socket", "--stdio"];
-
-if (!process.argv.some((argument) => transportArguments.includes(argument))) {
-  process.argv.push("--stdio");
-}
-
-require("./runtime/node_modules/yaml-language-server/bin/yaml-language-server");

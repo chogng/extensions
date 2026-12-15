@@ -584,7 +584,12 @@ fn validate_package_layout(
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
 ) -> Result<(), String> {
     match manifest.package_type {
-        PackageType::Plugin => Ok(()),
+        PackageType::Plugin => {
+            for family in manifest.capabilities.iter().filter_map(|c| c.asset_type()) {
+                validate_asset_layout(root, manifest, entries, family)?;
+            }
+            Ok(())
+        }
         PackageType::Skill | PackageType::Mcp => {
             if entries.contains_key(&PackagePath::new("plugin.json")?) {
                 // The Agent Plugins reader derived these capabilities from fixed paths.
@@ -603,25 +608,37 @@ fn validate_package_layout(
             }
             Ok(())
         }
+        family => validate_asset_layout(root, manifest, entries, family),
+    }
+}
+
+fn validate_asset_layout(
+    root: &Path,
+    manifest: &PackageManifest,
+    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    family: PackageType,
+) -> Result<(), String> {
+    match family {
+        PackageType::Plugin | PackageType::Skill | PackageType::Mcp => unreachable!(),
         PackageType::Language => {
             if manifest.schema_version == 2 {
-                let asset = read_asset_manifest(root, manifest, entries)?;
+                let asset = read_asset_manifest(root, manifest, entries, family)?;
                 validate_language_asset_manifest(asset, manifest, entries)?;
             } else {
-                read_asset_manifest::<serde_json::Value>(root, manifest, entries)?;
+                read_asset_manifest::<serde_json::Value>(root, manifest, entries, family)?;
             }
             validate_language_server(manifest)
         }
         // The public editor format stays opaque to the registry.
         PackageType::Editor => {
-            read_asset_manifest::<serde_json::Value>(root, manifest, entries).map(|_| ())
+            read_asset_manifest::<serde_json::Value>(root, manifest, entries, family).map(|_| ())
         }
         PackageType::Theme => {
-            let theme = read_asset_manifest(root, manifest, entries)?;
+            let theme = read_asset_manifest(root, manifest, entries, family)?;
             validate_theme_manifest(root, theme, entries)
         }
         PackageType::Localization => {
-            let catalog = read_asset_manifest(root, manifest, entries)?;
+            let catalog = read_asset_manifest(root, manifest, entries, family)?;
             validate_localization_layout(catalog, manifest)
         }
     }
@@ -890,8 +907,8 @@ fn read_asset_manifest<T: serde::de::DeserializeOwned>(
     root: &Path,
     manifest: &PackageManifest,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    family: PackageType,
 ) -> Result<T, String> {
-    let family = manifest.package_type;
     let asset_root = PackagePath::new(family.to_string())?;
     require_entry(
         entries,

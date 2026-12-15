@@ -1,0 +1,67 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "typescript",
+  "version": "1.0.4",
+  "description": "TypeScript, TSX, and JSX-tag metadata, TextMate grammars, JSDoc injections, and snippets.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "TypeScript Language Support",
+      "languages": [
+        {
+          "id": "typescript",
+          "displayName": "TypeScript",
+          "aliases": [
+            "TypeScript",
+            "ts",
+            "typescript"
+          ],
+          "fileExtensions": [
+            ".ts",
+            ".cts",
+            ".mts"
+          ]
+        },
+        {
+          "id": "typescriptreact",
+          "displayName": "TypeScript JSX",
+          "aliases": [
+            "TypeScript JSX",
+            "TypeScript React",
+            "tsx"
+          ],
+          "fileExtensions": [
+            ".tsx"
+          ]
+        },
+        {
+          "id": "jsx-tags",
+          "displayName": "JSX Tags"
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "overview": {
+        "en": "Write TypeScript and TSX with snippets and syntax highlighting for JSX tags and documentation comments.",
+        "zh-CN": "编写 TypeScript 和 TSX 时可插入代码片段，并高亮 JSX 标签和文档注释。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "提供 TypeScript、TSX、JSX 标签和 JSDoc 语法，以及代码片段。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

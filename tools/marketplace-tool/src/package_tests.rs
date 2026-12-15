@@ -795,3 +795,44 @@ fn declared_skill_icon_must_be_present_and_is_extracted_from_the_verified_zip() 
         assert!(manifest.validate().is_err());
     }
 }
+
+#[test]
+fn plugin_validates_every_asset_alongside_other_capabilities() {
+    let root = TempDir::new().unwrap();
+    for file in [
+        "README.md",
+        "LICENSE",
+        "connector.json",
+        "editor/package.json",
+        "theme/themes/night.json",
+    ] {
+        let path = root.path().join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, "{}").unwrap();
+    }
+    fs::write(root.path().join("theme/package.json"), r#"{"schemaVersion":1,"themes":[{"id":"night","displayName":"Night","appearance":"dark","path":"themes/night.json"}]}"#).unwrap();
+    let mut manifest: PackageManifest = serde_json::from_value(json!({
+        "schemaVersion":2, "packageType":"plugin", "source":"thirdParty", "id":"example/mixed",
+        "version":"1.0.0", "displayName":"Mixed", "description":"Editor and theme.",
+        "capabilities":[
+            {"id":"integration","kind":"connector","path":"connector.json"},
+            {"id":"keys","kind":"asset","path":"editor"},
+            {"id":"night","kind":"asset","path":"theme"}
+        ]
+    }))
+    .unwrap();
+    manifest.validate().unwrap();
+    load_package(root.path(), &manifest).unwrap();
+    fs::remove_file(root.path().join("theme/themes/night.json")).unwrap();
+    assert!(load_package(root.path(), &manifest).is_err());
+    for path in [
+        "unknown",
+        "theme/themes",
+        "language",
+        "localization",
+        "editor",
+    ] {
+        manifest.capabilities[2].path = crate::model::PackagePath::new(path).unwrap();
+        assert!(manifest.validate().is_err(), "{path}");
+    }
+}

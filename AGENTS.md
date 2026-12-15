@@ -1,7 +1,9 @@
 ## Plugin
 
-- A Plugin represents a complete product integration such as GitHub or Linear.
-- It must declare at least one `connector`, `mcp`, or `cli` capability and may include Skills.
+- Publish integrations and declarative assets as `plugin` releases in `src/plugins/`.
+- A Plugin must provide a connector, MCP server, CLI command or supported asset. It may include Skills.
+- Each asset exposes one of `theme/`, `language/`, `editor/` or `localization/` with its own `package.json`.
+  Multiple asset roots can coexist. A localization asset requires exactly one matching `localizations[]` entry.
 - A Skill-only package is not a Plugin.
 - CLI entrypoints belong under `cli/` and require an explicit `node` or `direct` runtime.
 
@@ -26,7 +28,7 @@
 
 ## Language
 
-- Use `"packageType": "language"` and declare at least one entry in `languages[]`.
+- Use `"packageType": "plugin"` and declare at least one entry in `languages[]`.
 - Expose `language/` as an `asset` capability.
 - An LSP-enabled language declares `languageServer` with the ID of an executable capability below `server/`.
 - Every executable declares `runtime: "direct"` or `runtime: "node"`.

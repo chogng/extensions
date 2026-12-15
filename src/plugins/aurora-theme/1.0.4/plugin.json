@@ -1,0 +1,36 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "aurora-theme",
+  "version": "1.0.4",
+  "description": "A focused portable dark color theme.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Aurora Theme",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "overview": {
+        "en": "Choose Aurora Dark as the color theme to apply its palette to the workbench and editor.",
+        "zh-CN": "选择 Aurora Dark 颜色主题，将这套配色应用到工作台和编辑器。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "适合编辑代码的深色主题。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "theme-assets",
+          "path": "theme"
+        }
+      ]
+    }
+  }
+}

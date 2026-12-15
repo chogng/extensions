@@ -5,6 +5,7 @@ interface CatalogPackage {
   id: string;
   version: string;
   packageType: string;
+  assetTypes: string[];
   source: string;
   displayName: string;
   description: string | Record<string, string>;
@@ -48,12 +49,15 @@ const renderSourceBadge = (packageData: CatalogPackage): string => {
   return `<span class="source-badge" data-i18n="source-${escapeHtml(packageData.source)}">${sourceLabel}</span>`;
 };
 
+const category = (data: CatalogPackage): string => data.assetTypes.length === 1 ? data.assetTypes[0] : data.packageType;
+const categories = (data: CatalogPackage): string[] => [data.packageType, ...data.assetTypes];
+
 const renderIcon = (packageData: CatalogPackage): string => {
   const brand = packageData.iconUrl
     ? `<img class="brand-logo" src="${escapeHtml(packageData.iconUrl)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove('has-brand');this.remove()">`
     : '';
   const brandClass = packageData.iconUrl ? ' has-brand' : '';
-  return `<span class="package-icon${brandClass} icon-${escapeHtml(packageData.packageType)}" aria-hidden="true"><span class="icon-fallback">${escapeHtml(packageData.iconInitials)}</span>${brand}<i></i></span>`;
+  return `<span class="package-icon${brandClass} icon-${escapeHtml(category(packageData))}" aria-hidden="true"><span class="icon-fallback">${escapeHtml(packageData.iconInitials)}</span>${brand}<i></i></span>`;
 };
 
 const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => {
@@ -66,7 +70,7 @@ const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => 
     ? `<span data-language-count="${packageData.languageCount}">${packageData.languageCount} language${packageData.languageCount === 1 ? '' : 's'}</span>`
     : '';
   const capabilityLabel = packageData.capabilityCount === 1 ? 'capability' : 'capabilities';
-  const typeLabel = typeLabels[packageData.packageType] || packageData.packageType;
+  const typeLabel = typeLabels[category(packageData)] || category(packageData);
 
   element.className = 'package-card';
   element.setAttribute('role', 'article');
@@ -74,7 +78,8 @@ const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => 
   element.dataset.packageId = packageData.id;
   element.dataset.packageVersion = packageData.version;
   element.dataset.packageCapabilities = packageData.capabilitySummary;
-  element.dataset.type = packageData.packageType;
+  element.dataset.type = category(packageData);
+  element.dataset.categories = categories(packageData).join(' ');
   element.dataset.source = packageData.source;
   element.dataset.search = packageData.searchText;
   element.dataset.releaseTag = packageData.releaseTag;
@@ -83,7 +88,7 @@ const renderCard = (element: HTMLElement, packageData: CatalogPackage): void => 
   element.innerHTML = `
   <div class="card-main" data-open-package role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false" aria-controls="package-modal" aria-label="View package details" aria-describedby="${escapeHtml(uiTargetId)}" data-i18n-aria="openPackage">
     <div class="card-topline">
-      <span class="type-badge type-${escapeHtml(packageData.packageType)}" data-i18n="type-${escapeHtml(packageData.packageType)}">${typeLabel}</span>
+      <span class="type-badge type-${escapeHtml(category(packageData))}" data-i18n="type-${escapeHtml(category(packageData))}">${typeLabel}</span>
       ${renderSourceBadge(packageData)}
       <span class="source-badge ui-target-badge" id="${escapeHtml(uiTargetId)}" data-i18n="window-${uiTarget}">${uiTargetLabels[uiTarget]}</span>
     </div>
@@ -135,7 +140,7 @@ const bootstrap = async (): Promise<void> => {
   document.querySelector<HTMLElement>('#official-count')!.textContent = String(packages.filter((packageData) => packageData.source === 'official').length);
   filterRoot.innerHTML = [
     '<button class="filter is-active" type="button" data-filter="all" aria-pressed="true"><span class="filter-label" data-i18n="filterAll">All</span><span class="filter-count">' + packages.length + '</span></button>',
-    ...packageTypes.map((type) => `<button class="filter" type="button" data-filter="${type.value}" aria-pressed="false"><span class="filter-label" data-i18n="${type.i18n}">${type.label}</span><span class="filter-count">${packages.filter((packageData) => packageData.packageType === type.value).length}</span></button>`)
+    ...packageTypes.map((type) => `<button class="filter" type="button" data-filter="${type.value}" aria-pressed="false"><span class="filter-label" data-i18n="${type.i18n}">${type.label}</span><span class="filter-count">${packages.filter((packageData) => categories(packageData).includes(type.value)).length}</span></button>`)
   ].join('');
 
   class MarketplacePackageCard extends HTMLElement {
@@ -547,7 +552,7 @@ const bootstrap = async (): Promise<void> => {
     const query = search.value.trim().toLowerCase();
     let visible = 0;
     cards.forEach((card) => {
-      const matchesType = selectedType === 'all' || card.dataset.type === selectedType;
+      const matchesType = selectedType === 'all' || card.dataset.categories.split(' ').includes(selectedType);
       const matchesSource = source.value === 'all' || card.dataset.source === source.value;
       const matchesQuery = !query || card.dataset.search.includes(query);
       const show = matchesType && matchesSource && matchesQuery;

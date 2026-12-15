@@ -41,6 +41,7 @@ struct CatalogPackage<'a> {
     id: String,
     version: String,
     package_type: String,
+    asset_types: Vec<PackageType>,
     source: String,
     display_name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -96,6 +97,11 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
             .join(" "),
     };
     let package_type = manifest.package_type.to_string();
+    let asset_types: Vec<_> = manifest
+        .capabilities
+        .iter()
+        .filter_map(|c| c.asset_type())
+        .collect();
     let source = manifest.source.to_string();
     let display_name = card_display_name(manifest);
     let package_id = manifest.id.to_string();
@@ -109,7 +115,17 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
     let capability_search = manifest
         .capabilities
         .iter()
-        .map(|capability| format!("{} {}", capability.kind, capability.id))
+        .map(|capability| {
+            format!(
+                "{} {} {}",
+                capability.kind,
+                capability.id,
+                capability
+                    .asset_type()
+                    .map(|kind| kind.to_string())
+                    .unwrap_or_default()
+            )
+        })
         .collect::<Vec<_>>()
         .join(" ");
     let language_search = manifest
@@ -144,7 +160,8 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
         package_reference,
         id: package_id.clone(),
         version: manifest.version.to_string(),
-        package_type: package_type.clone(),
+        package_type,
+        asset_types,
         source,
         display_name: display_name.clone(),
         developer: manifest.developer.as_deref(),
@@ -169,7 +186,21 @@ fn catalog_package(submission: &Submission) -> CatalogPackage<'_> {
 }
 
 fn card_display_name(manifest: &crate::model::PackageManifest) -> String {
-    let display_name = if manifest.package_type == PackageType::Language {
+    let mut assets = manifest.capabilities.iter().filter_map(|c| c.asset_type());
+    let category = match (assets.next(), assets.next()) {
+        (Some(kind), None)
+            if manifest.capabilities.iter().all(|c| {
+                matches!(
+                    c.kind,
+                    crate::model::CapabilityKind::Asset | crate::model::CapabilityKind::Executable
+                )
+            }) =>
+        {
+            kind
+        }
+        _ => manifest.package_type,
+    };
+    let display_name = if category == PackageType::Language {
         manifest
             .languages
             .first()
@@ -178,7 +209,7 @@ fn card_display_name(manifest: &crate::model::PackageManifest) -> String {
     } else {
         &manifest.display_name
     };
-    strip_type_suffix(display_name, manifest.package_type)
+    strip_type_suffix(display_name, category)
 }
 
 fn strip_type_suffix(display_name: &str, package_type: PackageType) -> String {

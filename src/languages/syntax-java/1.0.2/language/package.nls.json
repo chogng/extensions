@@ -1,5 +1,0 @@
-{
-  "displayName": "Java Language Support Tree-sitter Syntax",
-  "description": "Tree-sitter highlighting, outline and folding for Java Language Support.",
-  "overview": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks."
-}

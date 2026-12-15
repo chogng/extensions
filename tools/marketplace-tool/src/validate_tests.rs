@@ -35,7 +35,25 @@ fn canonical_repository_passes_without_linking_a_consumer() {
     let catalog = crate::homepage::catalog_data_bytes(&submissions);
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
-    assert!(cards.iter().all(|card| card["packageType"] != "mcp"));
+    assert!(
+        cards
+            .iter()
+            .all(|card| matches!(card["packageType"].as_str(), Some("plugin" | "skill")))
+    );
+    for (name, category) in [
+        ("aurora-theme", "theme"),
+        ("css", "language"),
+        ("ash-language-fr", "localization"),
+        ("keymap-sublime", "editor"),
+    ] {
+        let card = cards
+            .iter()
+            .find(|c| c["id"] == format!("ash/{name}"))
+            .unwrap();
+        assert_eq!(card["packageType"], "plugin");
+        assert_eq!(card["assetTypes"], json!([category]));
+        assert!(card["searchText"].as_str().unwrap().contains(category));
+    }
     for (old, new) in [
         (
             "marketplace/chrome-devtools-mcp",

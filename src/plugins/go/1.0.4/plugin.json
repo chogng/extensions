@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "go",
+  "version": "1.0.4",
+  "description": "Go language metadata, configuration, and TextMate grammar.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Go Language Support",
+      "languages": [
+        {
+          "id": "go",
+          "displayName": "Go",
+          "aliases": [
+            "Go"
+          ],
+          "fileExtensions": [
+            ".go"
+          ]
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "overview": {
+        "en": "Open Go source files with language-specific editing rules and syntax highlighting.",
+        "zh-CN": "打开 Go 源文件时，编辑器会应用 Go 编辑规则并高亮语法。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "提供 Go 语言配置和 TextMate 语法。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

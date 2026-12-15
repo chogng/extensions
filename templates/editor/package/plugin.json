@@ -6,7 +6,7 @@
   "extensions": {
     "io.github.chogng.extensions": {
       "publisher": "example",
-      "packageType": "editor",
+      "packageType": "plugin",
       "source": "thirdParty",
       "displayName": "Example Editor",
       "uiTargets": [

@@ -20,6 +20,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(tests["plugins"], ["second"])
         self.assertEqual(tests["registry"], "none")
 
+    def test_plugins_can_contribute_to_the_shared_language_index(self):
+        self.assertEqual(plan(["src/plugins/demo/1.2.3/plugin.json"], self.suites)["registry"], "all")
+
     def test_web_and_registry_checks_are_independent(self):
         self.assertEqual(plan(["site/catalog.ts"], self.suites), {
             "full": False, "web": True, "registry": "none", "plugins": [],

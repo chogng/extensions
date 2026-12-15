@@ -1,0 +1,44 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "ash-language-fr",
+  "version": "0.1.5",
+  "description": "Partial French display-language catalog for Ash; untranslated messages use English.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Français for Ash",
+      "showDownloadCount": false,
+      "localizations": [
+        {
+          "locale": "fr",
+          "languageName": "French",
+          "localizedLanguageName": "Français"
+        }
+      ],
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "overview": {
+        "en": "Select Français as the display language. Messages without a French translation appear in English.",
+        "zh-CN": "将显示语言设为 Français 后，尚未翻译的文案会显示为英语。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "为 Ash 提供部分法语界面翻译。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "fr",
+          "path": "localization"
+        }
+      ]
+    }
+  }
+}

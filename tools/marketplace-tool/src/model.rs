@@ -317,6 +317,9 @@ impl PackageManifest {
         if self.package_type == PackageType::Mcp {
             return Err("publish MCP servers as a plugin under src/plugins with mcp.json".into());
         }
+        if !matches!(self.package_type, PackageType::Plugin | PackageType::Skill) {
+            return Err("publish assets as a plugin under src/plugins".into());
+        }
         if self.package_type == PackageType::Plugin && self.source == PackageSource::Official {
             if !self
                 .overview
@@ -448,31 +451,27 @@ impl PackageManifest {
             }
             upstream.validate()?;
         }
-        match self.package_type {
-            PackageType::Language if self.languages.is_empty() => {
+        let provides = |kind| {
+            self.package_type == kind
+                || (self.package_type == PackageType::Plugin
+                    && self
+                        .capabilities
+                        .iter()
+                        .any(|c| c.asset_type() == Some(kind)))
+        };
+        if provides(PackageType::Language) {
+            if self.languages.is_empty() {
                 return Err("language packages must declare at least one language".into());
             }
-            package_type if package_type != PackageType::Language && !self.languages.is_empty() => {
-                return Err(format!(
-                    "{} packages must not declare languages; use a language package",
-                    self.package_type
-                ));
-            }
-            _ => {}
+        } else if !self.languages.is_empty() {
+            return Err("languages require a language asset".into());
         }
-        match self.package_type {
-            PackageType::Localization if self.localizations.len() != 1 => {
+        if provides(PackageType::Localization) {
+            if self.localizations.len() != 1 {
                 return Err("localization packages must declare exactly one localization".into());
             }
-            package_type
-                if package_type != PackageType::Localization && !self.localizations.is_empty() =>
-            {
-                return Err(format!(
-                    "{} packages must not declare localizations; use a localization package",
-                    self.package_type
-                ));
-            }
-            _ => {}
+        } else if !self.localizations.is_empty() {
+            return Err("localizations require a localization asset".into());
         }
         self.validate_presentation()?;
         if self.display_name.trim().is_empty() || self.display_name.len() > 4096 {
@@ -492,14 +491,17 @@ impl PackageManifest {
         let mut capability_paths = std::collections::BTreeSet::new();
         for capability in &self.capabilities {
             let allowed = match self.package_type {
-                PackageType::Plugin => matches!(
-                    capability.kind,
-                    CapabilityKind::Skill
-                        | CapabilityKind::Mcp
-                        | CapabilityKind::Cli
-                        | CapabilityKind::Connector
-                        | CapabilityKind::Executable
-                ),
+                PackageType::Plugin => {
+                    (self.schema_version == 2 && capability.asset_type().is_some())
+                        || matches!(
+                            capability.kind,
+                            CapabilityKind::Skill
+                                | CapabilityKind::Mcp
+                                | CapabilityKind::Cli
+                                | CapabilityKind::Connector
+                                | CapabilityKind::Executable
+                        )
+                }
                 PackageType::Skill => capability.kind == CapabilityKind::Skill,
                 PackageType::Mcp => capability.kind == CapabilityKind::Mcp,
                 PackageType::Language | PackageType::Editor => matches!(
@@ -566,12 +568,15 @@ impl PackageManifest {
             && !self.capabilities.iter().any(|capability| {
                 matches!(
                     capability.kind,
-                    CapabilityKind::Connector | CapabilityKind::Mcp | CapabilityKind::Cli
+                    CapabilityKind::Connector
+                        | CapabilityKind::Mcp
+                        | CapabilityKind::Cli
+                        | CapabilityKind::Asset
                 )
             })
         {
             return Err(
-                "plugin packages must declare at least one connector, mcp or cli capability".into(),
+                "plugin packages must declare at least one connector, mcp or cli capability or a supported asset".into(),
             );
         }
         if self.package_type == PackageType::Editor
@@ -748,6 +753,22 @@ pub(crate) enum PackageType {
     Editor,
     Theme,
     Localization,
+}
+
+impl Capability {
+    /// Asset roots are part of the signed contract. IDs are chosen by the publisher.
+    pub(crate) fn asset_type(&self) -> Option<PackageType> {
+        if self.kind != CapabilityKind::Asset {
+            return None;
+        }
+        match self.path.as_str() {
+            "language" => Some(PackageType::Language),
+            "editor" => Some(PackageType::Editor),
+            "theme" => Some(PackageType::Theme),
+            "localization" => Some(PackageType::Localization),
+            _ => None,
+        }
+    }
 }
 
 impl PackageType {

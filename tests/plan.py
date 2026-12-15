@@ -13,7 +13,9 @@ def plan(paths, suites):
     plugins = set()
     for path in paths or ():
         if path.startswith(("src/", "catalog/")):
-            if path.startswith(("src/languages/", "catalog/languages/")):
+            if path.startswith(("src/languages/", "catalog/languages/")) or (
+                path.startswith("src/plugins/") and path.endswith("/plugin.json")
+            ):
                 # Language names must agree with unchanged packages in the signed index.
                 registry = "all"
             elif registry == "none":

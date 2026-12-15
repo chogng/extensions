@@ -1,0 +1,76 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "css",
+  "version": "1.0.4",
+  "description": "CSS, SCSS, and Less language metadata, snippets, and a bundled language server.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "CSS Language Support",
+      "languages": [
+        {
+          "id": "css",
+          "displayName": "CSS",
+          "aliases": [
+            "css"
+          ],
+          "fileExtensions": [
+            ".css"
+          ],
+          "languageServer": "css-language-server"
+        },
+        {
+          "id": "less",
+          "displayName": "Less",
+          "aliases": [
+            "less"
+          ],
+          "fileExtensions": [
+            ".less"
+          ],
+          "languageServer": "css-language-server"
+        },
+        {
+          "id": "scss",
+          "displayName": "SCSS",
+          "aliases": [
+            "scss"
+          ],
+          "fileExtensions": [
+            ".scss"
+          ],
+          "languageServer": "css-language-server"
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "overview": {
+        "en": "Edit stylesheets with TextMate grammars and snippets. The bundled language server runs on Node.js.",
+        "zh-CN": "编辑样式表时可使用 TextMate 语法和代码片段。随包语言服务器需要 Node.js。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "为 CSS、SCSS 和 Less 提供语法、代码片段和语言服务器。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        },
+        {
+          "kind": "executable",
+          "id": "css-language-server",
+          "path": "server/css-language-server",
+          "runtime": "node"
+        }
+      ]
+    }
+  }
+}

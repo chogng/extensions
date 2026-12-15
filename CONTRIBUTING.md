@@ -29,7 +29,8 @@
 能力路径相对包根目录，禁止绝对路径、`..`、反斜杠、符号链接和硬链接。
 每个 `executable` 都必须声明 `runtime` 为 `direct` 或 `node`。
 
-- **Plugin** 至少声明一个 `connector` 或 `mcp`，可以附带 Skill。
+- **Plugin** 放在 `src/plugins/`，至少提供一个 `connector`、`mcp`、`cli` 或下列四类 `asset`，可以附带 Skill。
+  主题、语言、编辑器和本地化模板均使用 `"packageType": "plugin"`，同一个插件可以组合不同资源。
   只提供 MCP 服务时也使用 `"packageType": "plugin"`。在 `mcp.json` 中配置一个或多个服务，支持本地 stdio 命令或远程 HTTPS 端点。
   公共软件源已有权威上游时，优先使用固定精确版本的薄启动器，
   禁止使用 `latest` 等浮动标签。README 必须说明运行时、包管理器、首次联网要求和缓存行为。

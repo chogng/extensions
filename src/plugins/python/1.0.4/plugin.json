@@ -1,0 +1,56 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "python",
+  "version": "1.0.4",
+  "description": "Python language metadata, indentation configuration, and TextMate grammars.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Python Language Support",
+      "languages": [
+        {
+          "id": "python",
+          "displayName": "Python",
+          "aliases": [
+            "Python",
+            "py"
+          ],
+          "fileExtensions": [
+            ".py",
+            ".rpy",
+            ".pyw",
+            ".cpy",
+            ".gyp",
+            ".gypi",
+            ".pyi",
+            ".ipy",
+            ".pyt"
+          ]
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "overview": {
+        "en": "Edit Python scripts with indentation rules and syntax highlighting from the MagicPython grammars.",
+        "zh-CN": "编辑 Python 脚本时，编辑器会应用缩进规则并使用 MagicPython 语法高亮代码。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "提供 Python 缩进配置和 TextMate 语法。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

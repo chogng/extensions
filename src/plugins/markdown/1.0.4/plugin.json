@@ -1,0 +1,60 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "markdown",
+  "version": "1.0.4",
+  "description": "Markdown language metadata, TextMate grammar, embedded code-block mappings, and snippets.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Markdown Language Support",
+      "languages": [
+        {
+          "id": "markdown",
+          "displayName": "Markdown",
+          "aliases": [
+            "Markdown",
+            "markdown"
+          ],
+          "fileExtensions": [
+            ".md",
+            ".mkd",
+            ".mkdn",
+            ".mdwn",
+            ".mdown",
+            ".markdown",
+            ".markdn",
+            ".mdtxt",
+            ".mdtext",
+            ".litcoffee",
+            ".ron",
+            ".ronn",
+            ".workbook"
+          ]
+        }
+      ],
+      "uiTargets": [
+        "ide"
+      ],
+      "overview": {
+        "en": "Write Markdown with snippets and highlighting for embedded code in fenced blocks.",
+        "zh-CN": "编写 Markdown 时可插入代码片段，并按围栏代码块标注的语言高亮代码。"
+      },
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "提供 Markdown 语法、代码块语言映射和代码片段。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

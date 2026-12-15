@@ -10,16 +10,12 @@ package's signed catalog manifest. The capability supplies its package-relative 
 or `node` runtime. A consumer therefore resolves the server without inspecting scripts or npm
 layout.
 
-Schema 1 package records remain in the index without `languageServer`. They are legacy entries for
-already-published packages; consumers may use their existing fallback behavior while all
-newly authored packages use the explicit mapping.
-
-One Language package may appear under several language IDs in the generated index, but its payload
+One plugin may appear under several language IDs in the generated index, but its payload
 is stored only once:
 
 ```text
-src/languages/<package>/<version>/plugin.json
+src/plugins/<package>/<version>/plugin.json
 ```
 
-Only `packageType: "language"` records contribute to the index. Contributors do not edit the
+Listed, unrevoked plugins exposing the `language/` asset contribute to the index. Contributors do not edit the
 generated index manually.

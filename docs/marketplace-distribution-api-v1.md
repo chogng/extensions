@@ -30,6 +30,16 @@ flowchart LR
 The remote repository does not run a Manager process and does not expose `install`, `uninstall`,
 `acquireCapability`, or filesystem APIs. Those operations are local product behavior.
 
+## Plugin assets
+
+New releases use `packageType` values `plugin` and `skill`. For schema 2 plugins, map each
+signed `asset` capability by its exact `path`. The roots `language`, `theme`, `editor` and
+`localization` identify the resource type. Each root contains a `package.json` and may
+appear once per plugin. Filter by capability to discover these resources. Capability IDs
+are publisher-defined. Language and localization metadata stay in the signed manifest.
+Assets grant no execution permissions. Consumers must support these mappings before
+switching to the new distribution.
+
 ## CLI capabilities
 
 A plugin may declare a `cli` capability in its packaged manifest. For strict v1

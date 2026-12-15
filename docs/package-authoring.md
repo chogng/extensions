@@ -5,12 +5,12 @@ metadata. Start with the template for your package type.
 
 | Template | Family directory | Purpose |
 | --- | --- | --- |
-| [Plugin](../templates/plugin/) | `plugins` | One or more CLI commands, MCP servers or connectors with optional Skills |
+| [Plugin](../templates/plugin/) | `plugins` | CLI commands, MCP servers, connectors or supported assets with optional Skills |
 | [Skill](../templates/skill/) | `skills` | One independently installable workflow |
-| [Language](../templates/language/) | `languages` | Grammar, snippets, metadata, and optional LSP |
-| [Editor](../templates/editor/) | `editors` | Standard editor extension directory and optional executable runtimes |
-| [Theme](../templates/theme/) | `themes` | Static color theme assets |
-| [Localization](../templates/localization/) | `localizations` | Static locale catalogs for a consuming product's UI |
+| [Language](../templates/language/) | `plugins` | Grammar, snippets, metadata, and optional LSP |
+| [Editor](../templates/editor/) | `plugins` | Standard editor extension directory and optional executable runtimes |
+| [Theme](../templates/theme/) | `plugins` | Static color theme assets |
+| [Localization](../templates/localization/) | `plugins` | Static locale catalogs for a consuming product's UI |
 
 Copy `package/` into `src/<family>/<name>/<version>/`. The root [Agent Plugins 1.0](https://agent-plugins.org/specification)
 manifest is `plugin.json`. Use the canonical `$schema`, a registry name of up to 64 lowercase
@@ -66,7 +66,10 @@ The consuming host interprets its frontmatter and instructions.
 
 ### Plugin
 
-A `plugin` provides at least one connector, CLI command or MCP server.
+A `plugin` provides at least one connector, CLI command, MCP server or supported asset.
+The Language, Editor, Theme and Localization templates all publish under `src/plugins/`.
+Each asset contributes one fixed directory containing its own `package.json`. A plugin may
+combine different asset roots and other capabilities. Standalone workflows use `skill`.
 Declare CLI commands in the registry extension's `capabilities` array. For example:
 
 ```json
@@ -207,7 +210,7 @@ requires a host-provided interpreter and a trusted channel for the signed plugin
 
 ### Language
 
-Language catalogs use `"packageType": "language"`, declare at least one `languages[]` entry, and
+Language plugins declare at least one `languages[]` entry, and
 expose `language/` as an `asset`. An LSP-enabled language references an executable
 capability by ID; the capability declares whether consumers execute it directly or with Node.js:
 
@@ -244,12 +247,12 @@ snippet language ID to be declared by the package.
 
 ### Editor
 
-Editor catalogs use `"packageType": "editor"`. They expose exactly one
+Editor plugins expose one
 `asset` capability at `editor/` and may declare executable capabilities with explicit runtimes.
 The directory contains the extension's public `editor/package.json` JSON object and its resources.
 Start from `templates/editor/`.
 
-This public extension manifest is the Editor family's native asset format. Its extension fields
+This public extension manifest is the editor asset format. Its extension fields
 and packaged runtime declarations remain opaque to the registry: validation, deterministic ZIP
 creation, hashing, and signing preserve the original bytes. The consuming product owns API
 compatibility, interpretation, permission grants, loading, and activation. This format does not
@@ -259,12 +262,12 @@ sidecars in the editor assets.
 
 ### Theme
 
-Theme catalogs use `"packageType": "theme"` and expose `theme/` as an `asset`. The payload must
+Theme plugins expose `theme/` as an `asset`. The payload must
 include `theme/package.json` and every declared theme JSON file.
 
 ### Localization
 
-Localization catalogs use `"packageType": "localization"` and declare exactly one
+Localization plugins declare exactly one
 `localizations[]` entry. They expose `localization/` as an `asset`; the payload must contain
 `localization/package.json` with `schemaVersion: 1`, the declared `locale`, language names, a
 `catalogVersion`, and a non-empty `bundles` object:
@@ -291,8 +294,8 @@ product-specific install or activation logic.
 ## Catalog fields
 
 The registry extension declares `packageType`, `publisher`, `source`, `displayName` and the
-intended `uiTargets`. Only Language packages declare `languages` and only Localization packages
-declare `localizations`. Declare connectors, assets and executables in `capabilities`.
+intended `uiTargets`. The `language` and `localization` asset roots require matching
+`languages` and `localizations` declarations respectively. Declare connectors, assets and executables in `capabilities`.
 Every executable declares its `runtime`. Skill or MCP declarations in that array are rejected.
 
 The [manifest example](../templates/plugin/package/plugin.json) includes a localized listing.

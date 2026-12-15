@@ -1,0 +1,65 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "syntax-yaml",
+  "version": "1.0.3",
+  "description": "Tree-sitter highlighting, outline and folding for Compose, YAML.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "Compose, YAML Tree-sitter Syntax",
+      "overview": {
+        "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+        "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+      },
+      "uiTargets": [
+        "ide"
+      ],
+      "languages": [
+        {
+          "id": "dockercompose",
+          "displayName": "Compose",
+          "aliases": [
+            "Compose",
+            "compose"
+          ],
+          "fileExtensions": []
+        },
+        {
+          "id": "yaml",
+          "displayName": "YAML",
+          "aliases": [
+            "YAML",
+            "yaml"
+          ],
+          "fileExtensions": [
+            ".yaml",
+            ".yml",
+            ".eyaml",
+            ".eyml",
+            ".cff",
+            ".yaml-tmlanguage",
+            ".yaml-tmpreferences",
+            ".yaml-tmtheme",
+            ".winget"
+          ]
+        }
+      ],
+      "updatedAt": "2026-12-15",
+      "translations": {
+        "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+      },
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-resources",
+          "path": "language"
+        }
+      ]
+    }
+  }
+}

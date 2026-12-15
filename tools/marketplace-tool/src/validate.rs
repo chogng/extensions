@@ -78,7 +78,12 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             .join("templates")
             .join(package_type.to_string());
         if package_type != PackageType::Mcp {
-            validate_template(&template, package_type)?;
+            let expected = if package_type == PackageType::Skill {
+                PackageType::Skill
+            } else {
+                PackageType::Plugin
+            };
+            validate_template(&template, expected)?;
         }
         let source_root = repository_root
             .join("src")
