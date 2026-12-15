@@ -396,6 +396,31 @@ fn plugin_rejects_asset_as_a_top_level_capability() {
 }
 
 #[test]
+fn cli_can_stand_alone_only_in_plugins_with_an_explicit_runtime() {
+    let manifest = json!({
+        "schemaVersion":2,"packageType":"plugin","source":"thirdParty",
+        "id":"community/command","version":"1.0.0","displayName":"Command",
+        "description":"A command.",
+        "capabilities":[{"kind":"cli","id":"demo","path":"cli/demo","runtime":"node"}]
+    });
+    let check = |v| {
+        serde_json::from_value::<PackageManifest>(v)
+            .unwrap()
+            .validate()
+    };
+    check(manifest.clone()).unwrap();
+    for (pointer, value) in [
+        ("/packageType", json!("skill")),
+        ("/capabilities/0/runtime", json!(null)),
+        ("/capabilities/0/path", json!("server/demo")),
+    ] {
+        let mut invalid = manifest.clone();
+        *invalid.pointer_mut(pointer).unwrap() = value;
+        assert!(check(invalid).is_err());
+    }
+}
+
+#[test]
 fn plugin_rejects_a_skill_without_an_integration() {
     let manifest: PackageManifest = serde_json::from_value(json!({
         "schemaVersion": 1,
@@ -415,7 +440,7 @@ fn plugin_rejects_a_skill_without_an_integration() {
     .unwrap();
 
     let error = manifest.validate().unwrap_err();
-    assert!(error.contains("connector or mcp"));
+    assert!(error.contains("connector, mcp or cli"));
 }
 
 #[test]

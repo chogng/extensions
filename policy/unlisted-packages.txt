@@ -9,7 +9,7 @@ marketplace/code-review
 marketplace/codex-superpowers-verification
 marketplace/commit
 marketplace/playwright
-marketplace/playwright-interactive
+ash/playwright
 marketplace/plugin-starter
 marketplace/xai-cloudflare-workers
 marketplace/ash-language-fr

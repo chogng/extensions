@@ -52,6 +52,28 @@ fn canonical_repository_passes_without_linking_a_consumer() {
         assert_eq!(card["capabilitySummary"], "mcp");
     }
 
+    let cli = submissions
+        .iter()
+        .find(|s| {
+            s.manifest.id.to_string() == "ash/playwright-cli"
+                && s.manifest.version.to_string() == "0.1.26"
+        })
+        .unwrap();
+    let signed = cli.signed_metadata();
+    assert_eq!(signed["marketplaceCli"], json!(["playwright-cli"]));
+    let caps = &signed["marketplaceCatalog"]["manifest"]["capabilities"];
+    assert_eq!(caps[0]["kind"], "executable");
+    assert_eq!(caps[0]["runtime"], "node");
+    assert_eq!(caps[1]["kind"], "skill");
+    assert!(
+        cards
+            .iter()
+            .any(|c| c["id"] == "ash/playwright-cli" && c["packageType"] == "plugin")
+    );
+    for retired in ["ash/playwright", "ash/playwright-interactive"] {
+        assert!(!cards.iter().any(|c| c["id"] == retired));
+    }
+
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
     for submission in submissions.iter().filter(|s| !s.revoked && !s.unlisted) {
         let manifest = &submission.manifest;
@@ -155,7 +177,11 @@ fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
     for release in releases.iter().filter(|s| s.unlisted && !s.revoked) {
         assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
         let name = release.manifest.id.name();
-        let current = format!("ash/{name}");
+        let current = if name == "playwright" {
+            "ash/playwright-cli".to_owned()
+        } else {
+            format!("ash/{name}")
+        };
         assert!(releases.iter().any(|s| s.manifest.id.to_string() == current
             && !s.revoked
             && !s.unlisted

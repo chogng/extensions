@@ -496,6 +496,7 @@ impl PackageManifest {
                     capability.kind,
                     CapabilityKind::Skill
                         | CapabilityKind::Mcp
+                        | CapabilityKind::Cli
                         | CapabilityKind::Connector
                         | CapabilityKind::Executable
                 ),
@@ -518,7 +519,16 @@ impl PackageManifest {
             if !valid_local_id(&capability.id) {
                 return Err(format!("capability ID '{}' is invalid", capability.id));
             }
-            if capability.runtime.is_some() && capability.kind != CapabilityKind::Executable {
+            if capability.kind == CapabilityKind::Cli
+                && (self.schema_version != 2 || !capability.path.as_str().starts_with("cli/"))
+            {
+                return Err("CLI requires a schemaVersion 2 plugin entrypoint under cli/".into());
+            }
+            let executable = matches!(
+                capability.kind,
+                CapabilityKind::Executable | CapabilityKind::Cli
+            );
+            if capability.runtime.is_some() && !executable {
                 return Err(format!(
                     "non-executable capability '{}' must not declare runtime",
                     capability.id
@@ -530,16 +540,19 @@ impl PackageManifest {
                     capability.id
                 ));
             }
-            if self.schema_version == 2
-                && capability.kind == CapabilityKind::Executable
-                && capability.runtime.is_none()
-            {
+            if self.schema_version == 2 && executable && capability.runtime.is_none() {
                 return Err(format!(
                     "catalog schemaVersion 2 executable capability '{}' must declare runtime",
                     capability.id
                 ));
             }
-            if !capability_ids.insert((&capability.kind, &capability.id)) {
+            // The signed v1 projection uses executable for both kinds.
+            let wire_kind = if executable {
+                CapabilityKind::Executable
+            } else {
+                capability.kind
+            };
+            if !capability_ids.insert((wire_kind, &capability.id)) {
                 return Err(format!("capability '{}' is duplicated", capability.id));
             }
             if !capability_paths.insert(&capability.path)
@@ -553,12 +566,12 @@ impl PackageManifest {
             && !self.capabilities.iter().any(|capability| {
                 matches!(
                     capability.kind,
-                    CapabilityKind::Connector | CapabilityKind::Mcp
+                    CapabilityKind::Connector | CapabilityKind::Mcp | CapabilityKind::Cli
                 )
             })
         {
             return Err(
-                "plugin packages must declare at least one connector or mcp capability".into(),
+                "plugin packages must declare at least one connector, mcp or cli capability".into(),
             );
         }
         if self.package_type == PackageType::Editor
@@ -917,6 +930,7 @@ pub(crate) enum ExecutableRuntime {
 pub(crate) enum CapabilityKind {
     Skill,
     Mcp,
+    Cli,
     Connector,
     Executable,
     Asset,
@@ -927,6 +941,7 @@ impl fmt::Display for CapabilityKind {
         match self {
             Self::Skill => formatter.write_str("skill"),
             Self::Mcp => formatter.write_str("mcp"),
+            Self::Cli => formatter.write_str("cli"),
             Self::Connector => formatter.write_str("connector"),
             Self::Executable => formatter.write_str("executable"),
             Self::Asset => formatter.write_str("asset"),

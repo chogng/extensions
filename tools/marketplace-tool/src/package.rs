@@ -518,14 +518,21 @@ fn validate_capabilities(
                     entries,
                 )?);
             }
-            CapabilityKind::Executable => {
+            CapabilityKind::Executable | CapabilityKind::Cli => {
                 require_entry(
                     entries,
                     &capability.path,
                     ScannedEntryKind::File,
                     "executable",
                 )?;
-                validate_executable_mode(&root.join(capability.path.as_str()), &capability.path)?;
+                if capability.kind != CapabilityKind::Cli
+                    || capability.runtime == Some(crate::model::ExecutableRuntime::Direct)
+                {
+                    validate_executable_mode(
+                        &root.join(capability.path.as_str()),
+                        &capability.path,
+                    )?;
+                }
             }
             CapabilityKind::Connector => {
                 require_entry(

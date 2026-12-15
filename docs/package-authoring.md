@@ -5,7 +5,7 @@ metadata. Start with the template for your package type.
 
 | Template | Family directory | Purpose |
 | --- | --- | --- |
-| [Plugin](../templates/plugin/) | `plugins` | One or more MCP servers, connectors, or both, with optional Skills |
+| [Plugin](../templates/plugin/) | `plugins` | One or more CLI commands, MCP servers or connectors with optional Skills |
 | [Skill](../templates/skill/) | `skills` | One independently installable workflow |
 | [Language](../templates/language/) | `languages` | Grammar, snippets, metadata, and optional LSP |
 | [Editor](../templates/editor/) | `editors` | Standard editor extension directory and optional executable runtimes |
@@ -66,7 +66,19 @@ The consuming host interprets its frontmatter and instructions.
 
 ### Plugin
 
-A `plugin` provides at least one connector or MCP server. Add connectors to `capabilities`
+A `plugin` provides at least one connector, CLI command or MCP server.
+Declare CLI commands in the registry extension's `capabilities` array. For example:
+
+```json
+{"kind":"cli","id":"playwright-cli","path":"cli/playwright-cli.cjs","runtime":"node"}
+```
+
+Each command names a regular file under `cli/`. Use `node` for a host-provided Node.js
+runtime or `direct` for a directly executable file. CLI and executable IDs must be
+distinct. Include optional instructions under `skills/<id>/SKILL.md`. Installing the
+package does not run the launcher or grant execution permission.
+
+Add connectors to `capabilities`
 in the registry extension. The publisher discovers bundled Skills and servers from the files below.
 See the [Plugin template](../templates/plugin/package/plugin.json).
 

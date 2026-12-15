@@ -28,9 +28,9 @@ def latest(package):
 
 def update(root, identity, rule, metadata, write=False):
     publisher, name = identity.split("/")
-    if ("server" in rule) == ("script" in rule):
-        raise ValueError(f"{identity}: specify exactly one server or skill script")
-    kind = "plugin" if "server" in rule else "skill"
+    if len({"server", "script", "cli"} & rule.keys()) != 1:
+        raise ValueError(f"{identity}: specify exactly one server, CLI or skill script")
+    kind = "skill" if "script" in rule else "plugin"
     family = kind + "s"
     base = root / "src" / family / name
     current = max((p for p in base.iterdir() if p.is_dir()), key=lambda p: semver(p.name))
@@ -51,7 +51,16 @@ def update(root, identity, rule, metadata, write=False):
     ):
         raise ValueError(f"{identity}: expected a matching third-party manifest")
     docs = ["README.md", "THIRD_PARTY_NOTICES.md"]
-    if kind == "plugin":
+    if "cli" in rule:
+        matches = [c for c in listing["capabilities"]
+                   if c["kind"] == "cli" and c["id"] == rule["cli"]]
+        if len(matches) != 1 or matches[0]["runtime"] != "node":
+            raise ValueError(f"{identity}: expected one Node CLI")
+        command = matches[0]["path"]
+        if not re.fullmatch(r"cli/[\w.-]+", command):
+            raise ValueError(f"{identity}: expected a packaged CLI launcher")
+        docs.extend(path.relative_to(current) for path in current.glob("skills/*/SKILL.md"))
+    elif "server" in rule:
         server = json.loads((current / "mcp.json").read_bytes())["mcpServers"][rule["server"]]
         command = server["command"]
         if server["type"] != "stdio" or not re.fullmatch(r"\./server/[\w.-]+", command):

@@ -72,9 +72,10 @@ Choose one launcher per entry with a single double-quoted `"package@x.y.z"` pin.
 - For a plugin, set `server` to the local stdio server key in mcp.json. Its launcher
   must be under `./server/`. Playwright MCP uses `versioning: upstream`, keeping
   the manifest version equal to the npm version.
-- For a Skill, set `script` to `skills/<id>/scripts/<file>`. The Playwright CLI Skill
-  uses `versioning: patch`, incrementing its own patch version when the CLI advances.
-  Installing this Skill does not require the MCP plugin.
+- For a Skill, set `script` to `skills/<id>/scripts/<file>`. A standalone Skill may use `versioning: patch`, incrementing its own patch version when the CLI advances.
+  A separate MCP server is optional.
+- For a CLI plugin, set `cli` to the ID of a Node CLI in the manifest. Playwright CLI
+  uses `versioning: upstream` and ships its instructions alongside the launcher.
 
 The updater copies the highest release, preserves launcher permissions and updates
 the pin, manifest version and existing updatedAt field. Use exact npm pins or

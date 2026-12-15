@@ -30,6 +30,15 @@ flowchart LR
 The remote repository does not run a Manager process and does not expose `install`, `uninstall`,
 `acquireCapability`, or filesystem APIs. Those operations are local product behavior.
 
+## CLI capabilities
+
+A plugin may declare a `cli` capability in its packaged manifest. For strict v1
+readers the signed `marketplaceCatalog.manifest.capabilities` array carries it as
+an `executable`. The same TUF target has a signed `marketplaceCli` array of those
+capability IDs. Each ID must refer to one distinct executable under `cli/` in
+a schema v2 plugin with runtime `node` or `direct`. Clients must not infer CLI
+commands from ordinary executables. Installation never grants process permission.
+
 ## Static endpoints
 
 A deployment publishes two HTTPS base URLs and one trust anchor delivered out of band:

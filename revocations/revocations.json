@@ -1,6 +1,21 @@
 {
   "revoked": [
     {
+      "digest": "sha256:16f5a648f697c22be466f033460cebe08192def104fea15b019de89223dccdeb",
+      "id": "ash/playwright-interactive",
+      "version": "1.0.4"
+    },
+    {
+      "digest": "sha256:d486b19f352308ecd8ca291c7c263d6e7f8491e28e786885c61bb57db90ea7f3",
+      "id": "ash/playwright-interactive",
+      "version": "1.0.5"
+    },
+    {
+      "digest": "sha256:a09c84d980a22a5fd171614499f55d21002481c43a6512a54e14cd80b82d177c",
+      "id": "ash/playwright-interactive",
+      "version": "1.0.6"
+    },
+    {
       "digest": "sha256:d174d3801dd99abd03b73038f3356094397b8604336f78f5437adee71a7ef461",
       "id": "marketplace/chrome-devtools-mcp",
       "version": "1.7.0"
@@ -64,6 +79,26 @@
       "digest": "sha256:b56ab5658b27a064c59edfca978c27d5f97ca7818e095cfad2ae5366d4632632",
       "id": "marketplace/github",
       "version": "1.1.1"
+    },
+    {
+      "digest": "sha256:b2e09d3c52233188b47b83aff3e9f9408ac0f34c32f2854d6cd0da0032693d09",
+      "id": "marketplace/playwright-interactive",
+      "version": "1.0.0"
+    },
+    {
+      "digest": "sha256:b2e09d3c52233188b47b83aff3e9f9408ac0f34c32f2854d6cd0da0032693d09",
+      "id": "marketplace/playwright-interactive",
+      "version": "1.0.1"
+    },
+    {
+      "digest": "sha256:b2e09d3c52233188b47b83aff3e9f9408ac0f34c32f2854d6cd0da0032693d09",
+      "id": "marketplace/playwright-interactive",
+      "version": "1.0.2"
+    },
+    {
+      "digest": "sha256:86f348c3bddffd0178f5b05a57e5b048c6cb91f13ed615baa3050411a7cc5fe3",
+      "id": "marketplace/playwright-interactive",
+      "version": "1.0.3"
     },
     {
       "digest": "sha256:704665b5d12c2dc75f6e8ab9cbce652fc52c5497668a91cc395d9aac312b537e",

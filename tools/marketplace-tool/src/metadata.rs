@@ -60,6 +60,18 @@ pub(crate) fn package_metadata(
     let public = catalog["manifest"]
         .as_object_mut()
         .expect("manifest is an object");
+    // Keep the strict v1 catalog readable by clients that predate CLI.
+    // The signed ID list distinguishes CLI launchers from other executables.
+    let mut cli = Vec::new();
+    for entry in public["capabilities"].as_array_mut().expect("capabilities") {
+        if entry["kind"] == "cli" {
+            cli.push(entry["id"].clone());
+            entry["kind"] = json!("executable");
+        }
+    }
+    if !cli.is_empty() {
+        fields.insert("marketplaceCli".into(), Value::Array(cli));
+    }
     public.remove("homepage");
     public.remove("showDownloadCount");
     // Strict v1 clients only accept upstream on standalone MCP targets.

@@ -39,6 +39,19 @@ class NpmUpdateTest(unittest.TestCase):
     def run_update(self, write=True, **changes):
         return update(self.root, "test/sample", self.rule, self.metadata | changes, write)
 
+    def test_cli_plugin_updates_launcher_and_bundled_skill(self):
+        base = self.root / "src/plugins/playwright-cli"
+        shutil.copytree(ROOT / "src/plugins/playwright-cli/0.1.26", base / "0.1.26")
+        rule = json.loads((ROOT / "policy/npm-dependencies.json").read_bytes())["ash/playwright-cli"]
+        metadata = {"name": rule["package"], "engines": {"node": rule["node"]},
+                    "bin": rule["bin"], "license": rule["license"], "version": "0.1.27"}
+        self.assertTrue(update(self.root, "ash/playwright-cli", rule, metadata, True))
+        for path in ("cli/playwright-cli.cjs", "skills/playwright/SKILL.md", "README.md"):
+            self.assertIn(b"@playwright/cli@0.1.27", (base / "0.1.27" / path).read_bytes())
+        self.assertFalse(update(self.root, "ash/playwright-cli", rule, metadata, True))
+        with self.assertRaises(ValueError):
+            update(self.root, "ash/playwright-cli", rule | {"cli": "missing"}, metadata)
+
     def test_skill_versions_follow_the_local_patch_sequence(self):
         base = self.root / "src/skills/playwright"
         shutil.copytree(ROOT / "src/skills/playwright/1.0.6", base / "1.0.6")

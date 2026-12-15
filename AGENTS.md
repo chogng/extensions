@@ -1,8 +1,9 @@
 ## Plugin
 
 - A Plugin represents a complete product integration such as GitHub or Linear.
-- It must declare at least one `connector` or `mcp` capability and may include Skills.
+- It must declare at least one `connector`, `mcp`, or `cli` capability and may include Skills.
 - A Skill-only package is not a Plugin.
+- CLI entrypoints belong under `cli/` and require an explicit `node` or `direct` runtime.
 
 ### MCP servers in Plugins
 

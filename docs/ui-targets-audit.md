@@ -28,7 +28,6 @@ The GitHub development package restarted at 0.1.0. Its retired releases are reco
 | [marketplace/linear](../catalog/plugins/linear/1.1.1.json) | Shared | 1.1.0 → 1.1.1 | IDE Chat 与 Agent Window 共用 Linear Connector、MCP 和工作流 Skill。 |
 | [marketplace/markdown](../catalog/languages/markdown/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | Markdown 源码语言资源；不包含通用 Markdown 文档预览 Provider。 |
 | [marketplace/playwright](../catalog/skills/playwright/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
-| [marketplace/playwright-interactive](../catalog/skills/playwright-interactive/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | `marketplace/playwright-mcp` | Shared | 0.0.79 → 0.0.80 | IDE Chat 与 Agent Window 均可调用浏览器工具；保留浏览器和运行时前置条件。 |
 | [marketplace/plugin-starter](../catalog/skills/plugin-starter/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/python](../catalog/languages/python/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | Python 源码语言资源。 |

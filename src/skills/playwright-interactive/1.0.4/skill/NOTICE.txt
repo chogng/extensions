@@ -1,3 +1,0 @@
-The Marketplace version uses an original SVG icon in place of the Playwright
-assets credited to Microsoft Corporation in earlier versions of this skill.
-The skill instructions for persistent browser debugging are unchanged.
