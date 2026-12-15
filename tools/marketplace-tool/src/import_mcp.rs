@@ -429,6 +429,11 @@ fn package_name(server_name: &str) -> Result<String, String> {
             separator = true;
         }
     }
+    // The historical marketplace/playwright ID belongs to a Skill.
+    slug = match slug.as_str() {
+        "playwright-mcp" => "playwright-browser".into(),
+        name => name.strip_suffix("-mcp").unwrap_or(name).to_owned(),
+    };
     PackageId::new(format!("registry/{slug}"))?;
     Ok(slug)
 }

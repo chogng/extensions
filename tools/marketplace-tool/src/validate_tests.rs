@@ -35,17 +35,21 @@ fn canonical_repository_passes_without_linking_a_consumer() {
     let catalog = crate::homepage::catalog_data_bytes(&submissions);
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
-    for old in submissions
-        .iter()
-        .filter(|s| s.manifest.package_type == crate::model::PackageType::Mcp)
-    {
-        assert!(old.unlisted);
-        let card = cards
-            .iter()
-            .find(|card| card["id"] == old.manifest.id.to_string())
-            .unwrap();
+    assert!(cards.iter().all(|card| card["packageType"] != "mcp"));
+    for (old, new) in [
+        (
+            "marketplace/chrome-devtools-mcp",
+            "marketplace/chrome-devtools",
+        ),
+        (
+            "marketplace/playwright-mcp",
+            "marketplace/playwright-browser",
+        ),
+    ] {
+        assert!(!cards.iter().any(|card| card["id"] == old));
+        let card = cards.iter().find(|card| card["id"] == new).unwrap();
         assert_eq!(card["packageType"], "plugin");
-        assert!(card["searchText"].as_str().unwrap().contains("mcp"));
+        assert_eq!(card["capabilitySummary"], "mcp");
     }
 
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
@@ -150,7 +154,10 @@ fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
     }
     for release in releases.iter().filter(|s| s.unlisted && !s.revoked) {
         assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
-        if release.manifest.package_type == crate::model::PackageType::Mcp {
+        if matches!(
+            release.manifest.id.name(),
+            "chrome-devtools-mcp" | "playwright-mcp"
+        ) {
             continue;
         }
         let name = release.manifest.id.name();

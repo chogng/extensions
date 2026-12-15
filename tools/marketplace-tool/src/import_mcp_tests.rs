@@ -57,22 +57,14 @@ fn prepares_remote_registry_package_with_fixed_provenance() {
     assert_eq!(public["capabilities"][0]["kind"], "mcp");
     assert!(public.get("upstream").is_none());
 
-    let catalog = fs::read_to_string(
-        repository
-            .path()
-            .join("src/plugins/docs-mcp/1.2.3/plugin.json"),
-    )
-    .unwrap();
+    let catalog =
+        fs::read_to_string(repository.path().join("src/plugins/docs/1.2.3/plugin.json")).unwrap();
     assert!(catalog.contains("\"registry\": \"officialMcp\""));
     assert!(catalog.contains("ac.example/docs-mcp"));
     assert!(!catalog.contains("\"license\""));
     assert!(prepared.package_root.join("LICENSE").is_file());
-    let definition = fs::read_to_string(
-        repository
-            .path()
-            .join("src/plugins/docs-mcp/1.2.3/mcp.json"),
-    )
-    .unwrap();
+    let definition =
+        fs::read_to_string(repository.path().join("src/plugins/docs/1.2.3/mcp.json")).unwrap();
     assert!(definition.contains("https://docs.example.com/mcp"));
 
     let mut standalone = manifest.clone();
@@ -110,7 +102,7 @@ fn prepares_exact_npm_launcher_and_refuses_overwrite() {
     let launcher = fs::read_to_string(
         repository
             .path()
-            .join("src/plugins/tools-mcp/2.1.0/server/launch-mcp"),
+            .join("src/plugins/tools/2.1.0/server/launch-mcp"),
     )
     .unwrap();
     assert!(launcher.contains("@example/tools-mcp@2.1.0"));

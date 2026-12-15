@@ -1,0 +1,20 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "playwright-browser",
+  "version": "0.0.85",
+  "description": "Controls an installed browser through accessibility snapshots and Playwright automation.",
+  "homepage": "https://github.com/microsoft/playwright-mcp",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "marketplace",
+      "packageType": "plugin",
+      "source": "thirdParty",
+      "displayName": "Playwright",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg"
+    }
+  }
+}
