@@ -58,7 +58,7 @@ remain available with their original bytes.
 New releases expose MCP servers as `mcp` capabilities of a `plugin`. Each server ID selects an
 entry in the same root `mcp.json`. For imports, the verified ZIP contains the Registry reference
 in `plugin.json`. The v1 catalog manifest reserves `upstream` for legacy standalone MCP releases.
-Those releases carry `marketplaceUnlisted: true` and remain available by exact ID and version.
+The retired browser MCP releases are revoked. Install `marketplace/playwright-browser` or `marketplace/chrome-devtools`.
 
 ## Package licenses
 

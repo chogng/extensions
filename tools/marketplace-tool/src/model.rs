@@ -314,15 +314,7 @@ impl PackageManifest {
                 "omit license from new manifests and include LICENSE in the package root".into(),
             );
         }
-        // Only these two standalone releases used plugin.json before MCP became plugin-only.
-        // Older catalog-based releases are pinned by the archive index.
-        if self.package_type == PackageType::Mcp
-            && !matches!(
-                (self.id.0.as_str(), self.version.to_string().as_str()),
-                ("marketplace/chrome-devtools-mcp", "1.7.4")
-                    | ("marketplace/playwright-mcp", "0.0.84")
-            )
-        {
+        if self.package_type == PackageType::Mcp {
             return Err("publish MCP servers as a plugin under src/plugins with mcp.json".into());
         }
         if self.package_type == PackageType::Plugin && self.source == PackageSource::Official {

@@ -14,7 +14,7 @@ The GitHub development package restarted at 0.1.0. Its retired releases are reco
 | --- | --- | --- | --- |
 | [marketplace/ash-language-fr](../catalog/localizations/ash-language-fr/0.1.1.json) | Shared | 0.1.0 → 0.1.1 | 两个窗口的界面本地化。 |
 | [marketplace/aurora-theme](../catalog/themes/aurora-theme/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 两个窗口共用的颜色主题。 |
-| [marketplace/chrome-devtools-mcp](../catalog/mcp/chrome-devtools-mcp/1.7.1.json) | Shared | 1.7.0 → 1.7.1 | IDE Chat 与 Agent Window 均可调用浏览器工具；保留浏览器和运行时前置条件。 |
+| `marketplace/chrome-devtools-mcp` | Shared | 1.7.0 → 1.7.1 | IDE Chat 与 Agent Window 均可调用浏览器工具；保留浏览器和运行时前置条件。 |
 | [marketplace/chronicle](../catalog/skills/chronicle/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/claude-frontend-design](../catalog/skills/claude-frontend-design/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/code-review](../catalog/skills/code-review/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
@@ -29,7 +29,7 @@ The GitHub development package restarted at 0.1.0. Its retired releases are reco
 | [marketplace/markdown](../catalog/languages/markdown/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | Markdown 源码语言资源；不包含通用 Markdown 文档预览 Provider。 |
 | [marketplace/playwright](../catalog/skills/playwright/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/playwright-interactive](../catalog/skills/playwright-interactive/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
-| [marketplace/playwright-mcp](../catalog/mcp/playwright-mcp/0.0.80.json) | Shared | 0.0.79 → 0.0.80 | IDE Chat 与 Agent Window 均可调用浏览器工具；保留浏览器和运行时前置条件。 |
+| `marketplace/playwright-mcp` | Shared | 0.0.79 → 0.0.80 | IDE Chat 与 Agent Window 均可调用浏览器工具；保留浏览器和运行时前置条件。 |
 | [marketplace/plugin-starter](../catalog/skills/plugin-starter/1.0.1.json) | Shared | 1.0.0 → 1.0.1 | 供 IDE Chat 与 Agent Window 的 Agent 调用的工作流 Skill；原有工具与运行时前置条件保持有效。 |
 | [marketplace/python](../catalog/languages/python/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | Python 源码语言资源。 |
 | [marketplace/remote-workspace](../catalog/languages/remote-workspace/1.0.1.json) | IDE | 1.0.0 → 1.0.1 | SSH 配置文件编辑，不是远程连接 Provider。 |

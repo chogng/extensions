@@ -1,6 +1,36 @@
 {
   "revoked": [
     {
+      "digest": "sha256:d174d3801dd99abd03b73038f3356094397b8604336f78f5437adee71a7ef461",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.0"
+    },
+    {
+      "digest": "sha256:d174d3801dd99abd03b73038f3356094397b8604336f78f5437adee71a7ef461",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.1"
+    },
+    {
+      "digest": "sha256:d174d3801dd99abd03b73038f3356094397b8604336f78f5437adee71a7ef461",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.2"
+    },
+    {
+      "digest": "sha256:cdf30aafa0d283cafc7d3e5ebffc8d0e3675f89b973e6150ed6b2263dab1249e",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.3"
+    },
+    {
+      "digest": "sha256:876b01c9dda931d5877d8126eba3c33fa90e9254f4eea51f325bcbb093251520",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.4"
+    },
+    {
+      "digest": "sha256:8160a2bfb31b5af19969bda38722c7a11e75722b9a4837df65e1f08c2d3e315d",
+      "id": "marketplace/chrome-devtools-mcp",
+      "version": "1.7.5"
+    },
+    {
       "digest": "sha256:a901953beba39eb23f003cac32f7b7a244cdced44d05fe6564e77d618413b2ba",
       "id": "marketplace/docs",
       "version": "1.0.0"
@@ -34,6 +64,41 @@
       "digest": "sha256:b56ab5658b27a064c59edfca978c27d5f97ca7818e095cfad2ae5366d4632632",
       "id": "marketplace/github",
       "version": "1.1.1"
+    },
+    {
+      "digest": "sha256:704665b5d12c2dc75f6e8ab9cbce652fc52c5497668a91cc395d9aac312b537e",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.79"
+    },
+    {
+      "digest": "sha256:704665b5d12c2dc75f6e8ab9cbce652fc52c5497668a91cc395d9aac312b537e",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.80"
+    },
+    {
+      "digest": "sha256:704665b5d12c2dc75f6e8ab9cbce652fc52c5497668a91cc395d9aac312b537e",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.81"
+    },
+    {
+      "digest": "sha256:a473e2c5ca09d028e672e03611198381c7a94bc5adb25df15a367d8be1228ac5",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.82"
+    },
+    {
+      "digest": "sha256:df6748d218cf36d98edb9f3900bf75799f9a6e265599c9a169114183e46e7f33",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.83"
+    },
+    {
+      "digest": "sha256:1ae0ffb265467019e4291d4cbcadcb0df0c70de68449f5f2146bbb613832871b",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.84"
+    },
+    {
+      "digest": "sha256:642b8a3a3f6d3bc75960a645223d086e3c54e23ea593bc532e4ccd6b29ee8463",
+      "id": "marketplace/playwright-mcp",
+      "version": "0.0.85"
     }
   ],
   "schemaVersion": 1

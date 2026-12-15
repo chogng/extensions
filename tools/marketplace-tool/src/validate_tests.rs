@@ -154,12 +154,6 @@ fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
     }
     for release in releases.iter().filter(|s| s.unlisted && !s.revoked) {
         assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
-        if matches!(
-            release.manifest.id.name(),
-            "chrome-devtools-mcp" | "playwright-mcp"
-        ) {
-            continue;
-        }
         let name = release.manifest.id.name();
         let current = format!("ash/{name}");
         assert!(releases.iter().any(|s| s.manifest.id.to_string() == current

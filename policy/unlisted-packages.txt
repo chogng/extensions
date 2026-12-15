@@ -63,5 +63,3 @@ marketplace/toml
 marketplace/typescript
 marketplace/yaml
 marketplace/zig
-marketplace/chrome-devtools-mcp
-marketplace/playwright-mcp

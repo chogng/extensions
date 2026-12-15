@@ -1,6 +1,0 @@
-{
-  "schemaVersion": 1,
-  "transport": "stdio",
-  "command": "server/playwright-mcp",
-  "args": ["--browser", "chrome"]
-}

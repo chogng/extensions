@@ -149,7 +149,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             }
         }
         for submission in &mut submissions {
-            submission.unlisted |= unlisted.contains(&submission.manifest.id);
+            submission.unlisted = unlisted.contains(&submission.manifest.id);
         }
     }
     let recommendations = repository_root.join("policy/recommended-packages.txt");
@@ -343,7 +343,7 @@ fn validate_release(
     Ok(Submission {
         root: version_root,
         revoked: false,
-        unlisted: manifest.package_type == PackageType::Mcp,
+        unlisted: false,
         recommendation_rank: None,
         manifest,
         snapshot,
@@ -381,8 +381,12 @@ pub(crate) fn read_regular(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
 pub(crate) fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
     let bytes = read_regular(path, MAX_CATALOG_MANIFEST_BYTES)?;
     if path.file_name().is_some_and(|name| name == "plugin.json") {
-        return crate::agent::parse(path.parent().unwrap(), &bytes)
-            .map_err(|error| format!("{}: {error}", path.display()));
+        let manifest = crate::agent::parse(path.parent().unwrap(), &bytes)
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        manifest
+            .validate_new_release()
+            .map_err(|error| format!("{}: {error}", path.display()))?;
+        return Ok(manifest);
     }
     let manifest: PackageManifest = serde_json::from_slice(&bytes)
         .map_err(|error| format!("{} is invalid: {error}", path.display()))?;

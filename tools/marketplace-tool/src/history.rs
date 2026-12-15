@@ -215,7 +215,10 @@ fn require_revoked_deletion(
         if path_exists_at_revision(repository_root, base_revision, catalog_manifest)? {
             read_base_json(repository_root, base_revision, catalog_manifest)?
         } else {
-            crate::validate::read_manifest(&package_root.path().join("plugin.json"))?
+            // Retired package types still need their original digest checked.
+            let bytes =
+                fs::read(package_root.path().join("plugin.json")).map_err(|e| e.to_string())?;
+            crate::agent::parse(package_root.path(), &bytes)?
         };
     manifest.validate()?;
     let snapshot = load_package(package_root.path(), &manifest)?;

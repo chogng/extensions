@@ -193,7 +193,6 @@ pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String
         consumers: Default::default(),
     };
     manifest.validate()?;
-    manifest.validate_new_release()?;
     Ok(manifest)
 }
 
