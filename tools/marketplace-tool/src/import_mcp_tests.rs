@@ -50,17 +50,42 @@ fn prepares_remote_registry_package_with_fixed_provenance() {
     prepared.write().unwrap();
     let manifest =
         crate::validate::read_manifest(&prepared.package_root.join("plugin.json")).unwrap();
-    crate::package::load_package(&prepared.package_root, &manifest).unwrap();
+    let snapshot = crate::package::load_package(&prepared.package_root, &manifest).unwrap();
+    let fields = crate::metadata::package_metadata(&manifest, &snapshot);
+    let public = &fields["marketplaceCatalog"]["manifest"];
+    assert_eq!(public["packageType"], "plugin");
+    assert_eq!(public["capabilities"][0]["kind"], "mcp");
+    assert!(public.get("upstream").is_none());
 
-    let catalog =
-        fs::read_to_string(repository.path().join("src/mcp/docs-mcp/1.2.3/plugin.json")).unwrap();
+    let catalog = fs::read_to_string(
+        repository
+            .path()
+            .join("src/plugins/docs-mcp/1.2.3/plugin.json"),
+    )
+    .unwrap();
     assert!(catalog.contains("\"registry\": \"officialMcp\""));
     assert!(catalog.contains("ac.example/docs-mcp"));
     assert!(!catalog.contains("\"license\""));
     assert!(prepared.package_root.join("LICENSE").is_file());
-    let definition =
-        fs::read_to_string(repository.path().join("src/mcp/docs-mcp/1.2.3/mcp.json")).unwrap();
+    let definition = fs::read_to_string(
+        repository
+            .path()
+            .join("src/plugins/docs-mcp/1.2.3/mcp.json"),
+    )
+    .unwrap();
     assert!(definition.contains("https://docs.example.com/mcp"));
+
+    let mut standalone = manifest.clone();
+    standalone.package_type = crate::model::PackageType::Mcp;
+    assert!(
+        standalone
+            .validate_new_release()
+            .unwrap_err()
+            .contains("src/plugins")
+    );
+    let mut without_server = manifest;
+    without_server.capabilities.clear();
+    assert!(without_server.validate().unwrap_err().contains("upstream"));
 }
 
 #[test]
@@ -85,7 +110,7 @@ fn prepares_exact_npm_launcher_and_refuses_overwrite() {
     let launcher = fs::read_to_string(
         repository
             .path()
-            .join("src/mcp/tools-mcp/2.1.0/server/launch-mcp"),
+            .join("src/plugins/tools-mcp/2.1.0/server/launch-mcp"),
     )
     .unwrap();
     assert!(launcher.contains("@example/tools-mcp@2.1.0"));

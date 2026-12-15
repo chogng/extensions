@@ -30,12 +30,13 @@
 每个 `executable` 都必须声明 `runtime` 为 `direct` 或 `node`。
 
 - **Plugin** 至少声明一个 `connector` 或 `mcp`，可以附带 Skill。
+  只提供 MCP 服务时也使用 `"packageType": "plugin"`。在 `mcp.json` 中配置一个或多个服务，支持本地 stdio 命令或远程 HTTPS 端点。
+  公共软件源已有权威上游时，优先使用固定精确版本的薄启动器，
+  禁止使用 `latest` 等浮动标签。README 必须说明运行时、包管理器、首次联网要求和缓存行为。
+  只有明确要求离线或完全自包含运行时，才打包完整上游依赖。
 - **Skill** 独立成包时只提供一个技能，入口为 `skills/<名称>/SKILL.md`。
   市场简介取自版本清单。宿主解释 `SKILL.md` 的正文和 frontmatter，仓库只检查入口文件是否存在。
   `skills/<名称>/assets/` 等配套文件随 Skill 分发。
-- **MCP** 支持本地 stdio 命令或远程 HTTPS 端点。公共软件源已有权威上游时，优先使用固定精确版本的薄启动器，
-  禁止使用 `latest` 等浮动标签。README 必须说明运行时、包管理器、首次联网要求和缓存行为。
-  只有明确要求离线或完全自包含运行时，才打包完整上游依赖。
 - **Language** 将 `language/` 声明为 `asset`，包含 `language/package.json`。
   `languages[].languageServer` 引用 `server/` 下的可执行能力。多种语言共用一个包，发布工具生成语言索引。
 - **Editor** 将 `editor/` 声明为 `asset`，包含 `editor/package.json`，可另外声明可执行能力。

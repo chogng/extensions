@@ -4,16 +4,9 @@
 - It must declare at least one `connector` or `mcp` capability and may include Skills.
 - A Skill-only package is not a Plugin.
 
-## Skill
+### MCP servers in Plugins
 
-- Supporting files inside `skills/<name>/`, including `assets/`, are part of the Skill.
-- A Skill package must expose `skills/<name>/SKILL.md`; its contents and frontmatter are consumer-defined
-  and are not interpreted by the Marketplace validator.
-- Keep Skill authoring conventions in templates and guidance rather than enforcing them as package
-  integrity rules.
-
-## MCP
-
+- Publish MCP servers only in Plugins, including single-server integrations.
 - MCP may use a packaged stdio command or a remote HTTPS endpoint.
 - When an authoritative upstream MCP is published in a public runtime registry, prefer a thin
   packaged launcher and usage guidance instead of vendoring the upstream dependency tree.
@@ -21,6 +14,14 @@
   must document runtime, package-manager, first-run network, and cache requirements.
 - Bundle the full upstream runtime only when the package explicitly requires offline or fully
   self-contained execution.
+
+## Skill
+
+- Supporting files inside `skills/<name>/`, including `assets/`, are part of the Skill.
+- A Skill package must expose `skills/<name>/SKILL.md`; its contents and frontmatter are consumer-defined
+  and are not interpreted by the Marketplace validator.
+- Keep Skill authoring conventions in templates and guidance rather than enforcing them as package
+  integrity rules.
 
 ## Language
 

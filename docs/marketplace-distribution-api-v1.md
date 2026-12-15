@@ -53,6 +53,13 @@ unclassified legacy package. Clients must preserve that absence rather than infe
 New declarations are published under a new immutable package version; old targets and manifests
 remain available with their original bytes.
 
+## MCP servers
+
+New releases expose MCP servers as `mcp` capabilities of a `plugin`. Each server ID selects an
+entry in the same root `mcp.json`. For imports, the verified ZIP contains the Registry reference
+in `plugin.json`. The v1 catalog manifest reserves `upstream` for legacy standalone MCP releases.
+Those releases carry `marketplaceUnlisted: true` and remain available by exact ID and version.
+
 ## Package licenses
 
 Every package ZIP includes `LICENSE` at its root. New releases omit

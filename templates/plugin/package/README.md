@@ -2,7 +2,9 @@
 
 Copy this directory to `src/plugins/<name>/<version>/` and edit `plugin.json`.
 Add connectors to `extensions["io.github.chogng.extensions"].capabilities`.
-Place bundled Skills under `skills/<id>/` and list MCP servers in `mcp.json`.
+Replace the example server in `mcp.json` or remove that file for a connector-only plugin.
+For an MCP-only plugin, remove `connectors/` and the registry extension's `capabilities` array.
+Replace or remove the connector-based sample Skill under `skills/example-workflow/`.
 Replace the sample license. The root `description` supplies the English summary.
 Use `translations` for additional summaries and `overview` for the matching details including English.
 

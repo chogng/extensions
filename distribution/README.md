@@ -7,15 +7,15 @@ Root private material never belongs in this repository or CI. Online targets, sn
 keys are ephemeral runner inputs. Publisher delegations are generated from `policy/allowed-publishers.txt` and may
 sign only `packages/<publisher>/*`.
 
-Each [package family](../docs/package-authoring.md) pairs a payload at
-`src/<family>/<name>/<version>/` with one manifest at `catalog/<family>/<name>/<version>.json`.
+Each [package family](../docs/package-authoring.md) uses the manifest at
+`src/<family>/<name>/<version>/plugin.json`. Older releases retain their archived manifests under `catalog/`.
 The publisher derives the ZIP target path `packages/<manifest-id>/<version>.zip` from that
 manifest. The ID includes the publisher namespace.
 
 Static hosts receive both TUF's percent-encoded delegated metadata filename and an identical nested path alias.
 The alias is transport compatibility only; the signed role remains `publishers/<publisher>`.
 
-For MCP packages the signed ZIP target also carries `marketplaceMcpDownloads`. Each
+For packages with MCP capabilities, the signed ZIP target also carries `marketplaceMcpDownloads`. Each
 entry lists one dependency's alternative artifacts with `target`, `sha256` and optional
 `sizeBytes`. A consumer selects its platform or `any`, counts a digest once, and adds
 only missing archives to the signed ZIP length. An empty array means no extra managed

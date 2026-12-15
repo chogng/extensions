@@ -1,4 +1,4 @@
-"""Stage an unsigned offline copy of a validated MCP or Plugin payload."""
+"""Stage an unsigned offline copy of a validated plugin with MCP runtime locks."""
 
 import argparse
 import hashlib
@@ -73,7 +73,7 @@ def runtime_locks(root, selector, payload):
 
 def stage(root, selector, output, archives):
     if not re.fullmatch(
-        r"(?:plugins|mcp)/[a-z0-9][a-z0-9.-]*/[0-9][\w.+-]*", selector, re.ASCII
+        r"plugins/[a-z0-9][a-z0-9.-]*/[0-9][\w.+-]*", selector, re.ASCII
     ):
         raise ValueError("expected a release selector such as plugins/docs/0.6.0")
     source = root / "src" / selector

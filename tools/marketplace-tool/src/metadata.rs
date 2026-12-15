@@ -62,6 +62,11 @@ pub(crate) fn package_metadata(
         .expect("manifest is an object");
     public.remove("homepage");
     public.remove("showDownloadCount");
+    // Strict v1 clients only accept upstream on standalone MCP targets.
+    // Imported plugins keep the verified record in their signed plugin.json.
+    if manifest.package_type == crate::model::PackageType::Plugin {
+        public.remove("upstream");
+    }
     if let Some(overview) = public.remove("overview") {
         let descriptions = public["description"].take();
         public["description"] = json!(manifest.description.english());

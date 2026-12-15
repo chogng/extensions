@@ -77,7 +77,9 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         let template = repository_root
             .join("templates")
             .join(package_type.to_string());
-        validate_template(&template, package_type)?;
+        if package_type != PackageType::Mcp {
+            validate_template(&template, package_type)?;
+        }
         let source_root = repository_root
             .join("src")
             .join(package_type.family_directory());
@@ -147,7 +149,7 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
             }
         }
         for submission in &mut submissions {
-            submission.unlisted = unlisted.contains(&submission.manifest.id);
+            submission.unlisted |= unlisted.contains(&submission.manifest.id);
         }
     }
     let recommendations = repository_root.join("policy/recommended-packages.txt");
@@ -235,7 +237,7 @@ fn check_parents(root: &Path, relative: &str) -> Result<(), String> {
 }
 
 // ZIP paths omit the family. Only a namesake at the same version can collide.
-fn check_other_families(root: &Path, manifest: &PackageManifest) -> Result<(), String> {
+pub(crate) fn check_other_families(root: &Path, manifest: &PackageManifest) -> Result<(), String> {
     for kind in PackageType::all() {
         if kind == manifest.package_type {
             continue;
@@ -341,7 +343,7 @@ fn validate_release(
     Ok(Submission {
         root: version_root,
         revoked: false,
-        unlisted: false,
+        unlisted: manifest.package_type == PackageType::Mcp,
         recommendation_rank: None,
         manifest,
         snapshot,

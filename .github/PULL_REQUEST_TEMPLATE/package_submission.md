@@ -1,6 +1,6 @@
 ## Marketplace package release
 
-- Package type: <!-- plugin / skill / mcp / language / editor / theme / localization -->
+- Package type: <!-- plugin / skill / language / editor / theme / localization -->
 - Source: <!-- official / thirdParty -->
 - Package ID: <!-- publisher/name -->
 - Version:

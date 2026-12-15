@@ -397,7 +397,7 @@ mod tests {
     fn catalog_search_includes_the_upstream_mcp_name() {
         let mut manifest: PackageManifest = crate::validate::read_manifest(
             &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../templates/mcp/package/plugin.json"),
+                .join("../../templates/plugin/package/plugin.json"),
         )
         .unwrap();
         manifest.upstream = Some(

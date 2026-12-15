@@ -35,6 +35,19 @@ fn canonical_repository_passes_without_linking_a_consumer() {
     let catalog = crate::homepage::catalog_data_bytes(&submissions);
     let cards: Vec<Value> = serde_json::from_slice(&catalog).unwrap();
 
+    for old in submissions
+        .iter()
+        .filter(|s| s.manifest.package_type == crate::model::PackageType::Mcp)
+    {
+        assert!(old.unlisted);
+        let card = cards
+            .iter()
+            .find(|card| card["id"] == old.manifest.id.to_string())
+            .unwrap();
+        assert_eq!(card["packageType"], "plugin");
+        assert!(card["searchText"].as_str().unwrap().contains("mcp"));
+    }
+
     let mut latest_manifests = BTreeMap::<_, &PackageManifest>::new();
     for submission in submissions.iter().filter(|s| !s.revoked && !s.unlisted) {
         let manifest = &submission.manifest;
@@ -136,13 +149,16 @@ fn ash_packages_have_one_discoverable_identity_and_retain_historical_targets() {
         }
     }
     for release in releases.iter().filter(|s| s.unlisted && !s.revoked) {
+        assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
+        if release.manifest.package_type == crate::model::PackageType::Mcp {
+            continue;
+        }
         let name = release.manifest.id.name();
         let current = format!("ash/{name}");
         assert!(releases.iter().any(|s| s.manifest.id.to_string() == current
             && !s.revoked
             && !s.unlisted
             && s.signed_metadata()["marketplaceListing"]["developer"] == "Ash"));
-        assert_eq!(release.signed_metadata()["marketplaceUnlisted"], true);
     }
 }
 

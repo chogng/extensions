@@ -5,9 +5,8 @@ metadata. Start with the template for your package type.
 
 | Template | Family directory | Purpose |
 | --- | --- | --- |
-| [Plugin](../templates/plugin/) | `plugins` | Complete product integration such as GitHub or Linear |
+| [Plugin](../templates/plugin/) | `plugins` | One or more MCP servers, connectors, or both, with optional Skills |
 | [Skill](../templates/skill/) | `skills` | One independently installable workflow |
-| [MCP](../templates/mcp/) | `mcp` | One local or remote MCP integration |
 | [Language](../templates/language/) | `languages` | Grammar, snippets, metadata, and optional LSP |
 | [Editor](../templates/editor/) | `editors` | Standard editor extension directory and optional executable runtimes |
 | [Theme](../templates/theme/) | `themes` | Static color theme assets |
@@ -59,21 +58,22 @@ not shared support. Add metadata through a new version rather than editing a pub
 The generated web catalog, package details and product recommendation clients consume this same
 signed declaration. See the [audited package classifications](ui-targets-audit.md).
 
-### Plugin
-
-A `plugin` provides at least one connector or MCP server. Add connectors to `capabilities`
-in the registry extension. The publisher discovers bundled Skills and servers from the files below.
-See the [Plugin template](../templates/plugin/package/plugin.json).
-
 ### Skill
 
 A `skill` release contains one `skills/<id>/SKILL.md` with any supporting files alongside it.
 Each immediate child directory with a regular `SKILL.md` contributes a Skill named by that directory.
 The consuming host interprets its frontmatter and instructions.
 
-### MCP
+### Plugin
 
-A standalone `mcp` release exposes one server. Plugins can include multiple named servers.
+A `plugin` provides at least one connector or MCP server. Add connectors to `capabilities`
+in the registry extension. The publisher discovers bundled Skills and servers from the files below.
+See the [Plugin template](../templates/plugin/package/plugin.json).
+
+#### MCP servers
+
+Use `"packageType": "plugin"` even for a single server. A plugin with only MCP servers
+can omit `capabilities`. See the [example configuration](../templates/plugin/package/mcp.json).
 The root `mcp.json` uses the Agent Plugins schema. The registry accepts credential-free HTTPS
 and packaged stdio commands with fixed arguments. Custom headers, environment overrides, working-directory overrides and placeholder expansion are outside this publishing profile. Each key supplies a capability ID. Example for a Plugin
 
@@ -293,7 +293,7 @@ MCP imports record the exact official MCP Registry entry in `upstream`.
 
 ## Importing from the official MCP Registry
 
-Use the importer to turn one upstream Registry record into a reviewable Marketplace submission:
+The importer creates a plugin under `src/plugins/<name>/<version>/` from one Registry record.
 
 ```bash
 cargo run --locked -p marketplace-tool -- \

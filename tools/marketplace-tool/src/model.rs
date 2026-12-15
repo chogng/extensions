@@ -314,6 +314,17 @@ impl PackageManifest {
                 "omit license from new manifests and include LICENSE in the package root".into(),
             );
         }
+        // Only these two standalone releases used plugin.json before MCP became plugin-only.
+        // Older catalog-based releases are pinned by the archive index.
+        if self.package_type == PackageType::Mcp
+            && !matches!(
+                (self.id.0.as_str(), self.version.to_string().as_str()),
+                ("marketplace/chrome-devtools-mcp", "1.7.4")
+                    | ("marketplace/playwright-mcp", "0.0.84")
+            )
+        {
+            return Err("publish MCP servers as a plugin under src/plugins with mcp.json".into());
+        }
         if self.package_type == PackageType::Plugin && self.source == PackageSource::Official {
             if !self
                 .overview
@@ -435,8 +446,13 @@ impl PackageManifest {
             );
         }
         if let Some(upstream) = &self.upstream {
-            if self.schema_version != 2 || self.package_type != PackageType::Mcp {
-                return Err("upstream metadata is supported only by schema 2 MCP packages".into());
+            if self.schema_version != 2
+                || !self
+                    .capabilities
+                    .iter()
+                    .any(|c| c.kind == CapabilityKind::Mcp)
+            {
+                return Err("upstream metadata requires a schema 2 MCP capability".into());
             }
             upstream.validate()?;
         }
@@ -641,7 +657,7 @@ impl PackageManifest {
     }
 }
 
-/// Signed pointer to the immutable upstream record used to author an MCP package.
+/// Signed pointer to the immutable upstream record used to import an MCP server.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct UpstreamReference {

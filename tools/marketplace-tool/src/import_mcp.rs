@@ -249,7 +249,7 @@ fn prepare_import(
         .filter(|url| !url.trim().is_empty());
     let manifest = PackageManifest {
         schema_version: 2,
-        package_type: PackageType::Mcp,
+        package_type: PackageType::Plugin,
         source: PackageSource::ThirdParty,
         id: package_id.clone(),
         version: version.clone(),
@@ -284,6 +284,7 @@ fn prepare_import(
         consumers: Default::default(),
     };
     manifest.validate()?;
+    crate::validate::check_other_families(repository_root, &manifest)?;
 
     let plugin = json!({
         "$schema": SCHEMA,

@@ -35,7 +35,7 @@ cargo run --locked -p marketplace-tool -- validate-changed . origin/main
 python3 tests/run_plugin.py github 0.1.3
 ```
 
-官方 MCP Registry 中的条目可以先转换成固定版本、可审查的本仓库 package：
+MCP 服务随插件发布。即使只提供一个服务，也使用[插件模板](templates/plugin/)，在根目录的 `mcp.json` 中配置服务。以下命令可将官方 MCP Registry 条目导入为固定版本的插件。
 
 ```bash
 cargo run --locked -p marketplace-tool -- \
@@ -109,7 +109,7 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 
 | 能力 | 状态 |
 | --- | --- |
-| Plugin、Skill、MCP、Language、Editor、Theme、Localization 独立 packaging | ✅ |
+| Plugin（含 MCP）、Skill、Language、Editor、Theme、Localization 独立 packaging | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
 | 新包禁止旧版消费者适配器 | ✅ |
