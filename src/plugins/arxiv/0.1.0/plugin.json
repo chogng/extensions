@@ -1,0 +1,58 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "arxiv",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": {
+    "name": "Ash"
+  },
+  "description": "Search preprints and check specific versions.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "arXiv",
+      "updatedAt": "2026-12-16",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "检索预印本，查看指定版本。"
+      },
+      "overview": {
+        "en": "Find preprints by topic, author, category or arXiv ID. Read abstracts, compare submission dates and open the original record or PDF. The local tool sends the search terms or ID to arXiv.",
+        "zh-CN": "按主题、作者、分类或 arXiv 编号查找预印本，查看摘要、提交日期和原文链接。本地工具只向 arXiv 发送检索条件或编号。"
+      },
+      "mcpRuntimes": {
+        "arxiv": {
+          "type": "python",
+          "version": "~3.13.0",
+          "dependencies": []
+        }
+      }
+    },
+    "io.github.chogng.ash": {
+      "id": "ash/arxiv",
+      "displayName": "arXiv",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "permissions": [
+        {
+          "type": "process",
+          "executable": "server/arxiv.py"
+        },
+        {
+          "type": "network",
+          "hosts": [
+            "export.arxiv.org"
+          ]
+        }
+      ]
+    }
+  }
+}

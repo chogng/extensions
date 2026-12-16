@@ -14,7 +14,9 @@ PACKAGE = Path(__file__).resolve().parents[3] / "src/plugins/science" / sys.argv
 SERVERS = json.loads((PACKAGE / "mcp.json").read_bytes())["mcpServers"]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(PACKAGE / "server"))
-import literature
+LEGACY = PACKAGE.name == "0.3.0"
+if LEGACY:
+    import literature
 
 
 def request(method, **params):
@@ -59,8 +61,19 @@ class Science(unittest.TestCase):
     def test_discovery(self):
         manifest = json.loads((PACKAGE / "plugin.json").read_bytes())
         permissions = manifest["extensions"]["io.github.chogng.ash"]["permissions"]
-        for name, names in [("science", {"inspect_dataset", "create_report", "create_3d_plot", "verify_report"}),
-                            ("literature", {"search_papers", "lookup_doi"})]:
+        expected = {"science": {"inspect_dataset", "create_report", "create_3d_plot", "verify_report"}}
+        if LEGACY:
+            expected["literature"] = {"search_papers", "lookup_doi"}
+        else:
+            self.assertFalse(any(p["type"] == "network" for p in permissions))
+            self.assertFalse((PACKAGE / "server/literature.py").exists())
+            page = json.loads((PACKAGE / "skills/science/assets/workbench.json").read_bytes())
+            self.assertEqual([s["id"] for s in page["services"]], ["science"])
+            self.assertLessEqual(len(page["related"]), 6)
+            for source in ("arxiv", "pubmed", "openalex", "crossref", "unpaywall"):
+                self.assertIn(f"ash.{source}@ash", [item["id"] for item in page["related"]])
+        self.assertEqual(SERVERS.keys(), expected.keys())
+        for name, names in expected.items():
             self.assertIn({"type": "process", "executable": SERVERS[name]["command"][2:]}, permissions)
             init, listed = rpc(name, request("initialize", protocolVersion="2025-06-18"),
                                {"jsonrpc": "2.0", "method": "notifications/initialized"}, request("tools/list"))
@@ -108,8 +121,9 @@ class Science(unittest.TestCase):
         self.assertEqual(good["result"], {})
         call("inspect_dataset", path="relative.csv", error=True)
         call("inspect_dataset", **self.args, code="1+2", error=True)
-        call("search_papers", "literature", query="example", limit=True, error=True)
-        call("lookup_doi", "literature", doi="https://example.org", error=True)
+        if LEGACY:
+            call("search_papers", "literature", query="example", limit=True, error=True)
+            call("lookup_doi", "literature", doi="https://example.org", error=True)
 
     def test_complete_pairs_and_reproduction(self):
         self.assertEqual(self.inspect()["columns"][1], {"name": "y", "blank": 1, "numeric": 4, "other": 1})
@@ -175,6 +189,7 @@ class Science(unittest.TestCase):
         self.assertIn("统计摘要", Path(result["files"]["report.html"]).read_text(encoding="utf-8"))
         self.report(language="other", error=True)
 
+    @unittest.skipUnless(LEGACY, "Crossref has its own plugin")
     def test_crossref_query_and_doi(self):
         item = {"DOI": "10.1234/ABC", "title": ["Solar flux"], "published": {"date-parts": [[2024]]},
                 "author": [{"given": "A", "family": "Lee"}]}

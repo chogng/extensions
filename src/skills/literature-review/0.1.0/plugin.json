@@ -1,0 +1,40 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "literature-review",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": {
+    "name": "Ash"
+  },
+  "description": "Compare research findings and trace claims to papers.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "displayName": "Literature Review",
+      "updatedAt": "2026-12-16",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "综合研究证据，逐项核对结论与文献。"
+      },
+      "overview": {
+        "en": "Review a topic, compare methods or identify gaps using available research plugins and supplied papers. The skill keeps preprints and later publications linked, separates metadata from full-text evidence and cites the underlying sources. It adds no tool or network permission.",
+        "zh-CN": "结合可用的检索插件和提供的论文，整理研究进展、比较方法或查找研究空白。综述会关联预印本与正式发表版本，区分元数据、摘要和全文证据，并标注来源。技能本身不增加工具或网络权限。"
+      }
+    },
+    "io.github.chogng.ash": {
+      "id": "ash/literature-review",
+      "displayName": "Literature Review",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "permissions": []
+    }
+  }
+}

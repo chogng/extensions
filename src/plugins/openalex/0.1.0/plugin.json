@@ -1,0 +1,86 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "openalex",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": {
+    "name": "Ash"
+  },
+  "description": "Find papers and follow their references and citations.",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "plugin",
+      "source": "official",
+      "displayName": "OpenAlex",
+      "updatedAt": "2026-12-16",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "icon": "assets/icon.svg",
+      "translations": {
+        "zh-CN": "查找论文，追溯参考文献和后续引用。"
+      },
+      "overview": {
+        "en": "Search works by topic, DOI or OpenAlex ID and follow citations. The public service uses a shared network allowance. Sign in with OpenAlex for the official connector and the account’s own budget.",
+        "zh-CN": "按主题、DOI 或 OpenAlex 编号检索论文，追踪引用关系。免登录检索使用当前网络的共享额度，登录后可使用官方连接器和账号额度。"
+      },
+      "capabilities": [
+        {
+          "kind": "connector",
+          "id": "openalex",
+          "path": "connectors/openalex.json"
+        }
+      ],
+      "mcpRuntimes": {
+        "openalex-public": {
+          "type": "python",
+          "version": "~3.13.0",
+          "dependencies": []
+        }
+      }
+    },
+    "io.github.chogng.ash": {
+      "id": "ash/openalex",
+      "displayName": "OpenAlex",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "permissions": [
+        {
+          "type": "process",
+          "executable": "server/openalex.py"
+        },
+        {
+          "type": "network",
+          "hosts": [
+            "api.openalex.org",
+            "mcp.openalex.org"
+          ]
+        }
+      ],
+      "contributions": {
+        "connectors": [
+          {
+            "id": "openalex",
+            "displayName": "OpenAlex",
+            "description": "Optional sign-in for the official OpenAlex MCP service.",
+            "mcpServer": "openalex"
+          }
+        ]
+      },
+      "credentialSlots": [
+        {
+          "name": "openalex",
+          "kind": "secretText",
+          "requiredFor": [
+            "connector:openalex",
+            "mcp:openalex"
+          ]
+        }
+      ]
+    }
+  }
+}

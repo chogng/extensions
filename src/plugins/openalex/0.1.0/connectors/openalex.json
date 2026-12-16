@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "openalex",
+  "displayName": "OpenAlex",
+  "authentication": "oauth",
+  "mcpServer": "openalex"
+}
