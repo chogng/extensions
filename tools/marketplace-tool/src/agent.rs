@@ -60,7 +60,7 @@ struct Listing {
 }
 
 mod source;
-pub(crate) use source::compile_source;
+pub(crate) use source::{check_new_source, compile_source};
 
 fn object(bytes: &[u8]) -> Result<(Value, Option<Vec<u8>>, bool), String> {
     let compiled = compile_source(bytes, None)?;

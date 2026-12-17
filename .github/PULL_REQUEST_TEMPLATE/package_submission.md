@@ -19,7 +19,7 @@
 - [ ] The release has one source manifest at `src/<family>/<id>/<version>/plugin.json`.
 - [ ] I checked the registered publisher, supported windows and capabilities.
 - [ ] The plugin provides a connector, MCP service, CLI or supported asset. Standalone workflows use the Skill family.
-- [ ] Official plugins provide English and Simplified Chinese `summary` and `description` entries.
+- [ ] Plugin summaries, descriptions and server preview labels use English strings.
 
 - [ ] I preserved published versions and used a fresh version that has never been revoked.
 - [ ] The package contains no token, cookie, private key, credential, or user data.

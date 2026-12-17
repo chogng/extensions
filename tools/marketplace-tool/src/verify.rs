@@ -15,8 +15,8 @@ use crate::homepage::catalog_data_bytes;
 use crate::model::Submission;
 use crate::package::verify_archive_bytes;
 use crate::signing::runtime;
+use crate::translations::localized_repository;
 use crate::validate::ValidatedRepository;
-use crate::validate::validate_repository;
 
 pub(crate) fn verify_distribution(
     repository_root: &Path,
@@ -25,7 +25,7 @@ pub(crate) fn verify_distribution(
 ) -> Result<(), String> {
     let script = crate::homepage::catalog_script(repository_root)?;
     verify_site_file(distribution_root, crate::homepage::CATALOG_SCRIPT, &script)?;
-    let source = validate_repository(repository_root)?;
+    let source = localized_repository(repository_root)?;
     let submissions = &source.submissions;
     for (name, contents) in crate::docs::pages()? {
         verify_site_file(distribution_root, &name, contents.as_bytes())?;

@@ -423,6 +423,18 @@ mod tests {
             ..current.clone()
         };
         let mut submissions = [submission(legacy), submission(current)];
+        let mut copy = crate::translations::extract(&submissions);
+        for fields in copy.values_mut() {
+            fields
+                .get_mut("summary")
+                .unwrap()
+                .insert("zh-CN".into(), "跟踪任务".into());
+            fields
+                .get_mut("description")
+                .unwrap()
+                .insert("zh-CN".into(), "连接账号并查询任务。".into());
+        }
+        crate::translations::apply(&mut submissions, &copy).unwrap();
         let cards = |versions: &[Submission]| -> Vec<serde_json::Value> {
             serde_json::from_slice(&catalog_data_bytes(versions)).unwrap()
         };

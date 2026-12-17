@@ -1,0 +1,56 @@
+{
+  "id": "openalex",
+  "name": "OpenAlex",
+  "version": "0.1.2",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Find papers and follow their references and citations.",
+  "description": "Search works by topic, DOI or OpenAlex ID and follow citations. The public service uses a shared network allowance. Sign in with OpenAlex for the official connector and the account’s own budget.",
+  "servers": {
+    "openalex": {
+      "api_url": null,
+      "mcp_url": "https://mcp.openalex.org/mcp",
+      "auth": "oauth",
+      "connector": {
+        "description": "Optional sign-in for the official OpenAlex MCP service."
+      },
+      "tools": []
+    },
+    "openalex-public": {
+      "label": "OpenAlex public search",
+      "api_url": "https://api.openalex.org",
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/openalex.py",
+      "mcp_runtimes": {
+        "type": "python",
+        "version": "~3.13.0",
+        "dependencies": []
+      },
+      "tools": [
+        "search_public_works",
+        "get_public_work",
+        "find_citing_works"
+      ]
+    }
+  },
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/openalex.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "api.openalex.org",
+        "mcp.openalex.org"
+      ]
+    }
+  ]
+}

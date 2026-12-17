@@ -17,6 +17,7 @@ mod model;
 mod package;
 mod revocation;
 mod signing;
+mod translations;
 mod validate;
 mod verify;
 
@@ -30,6 +31,12 @@ fn main() {
 fn run() -> Result<(), String> {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
     match arguments.as_slice() {
+        [command, root, output] if command == "translation-source" => {
+            let repo = validate::validate_repository(Path::new(root))?;
+            let bytes = serde_json::to_vec_pretty(&translations::extract(&repo.submissions))
+                .map_err(|e| e.to_string())?;
+            std::fs::write(output, bytes).map_err(|e| e.to_string())
+        }
         [command, output] if command == "build-docs" => homepage::write_docs(Path::new(output)),
         [command, repository_root] if command == "validate" => {
             validate::validate_repository(Path::new(repository_root))?;
@@ -103,5 +110,5 @@ fn run() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool build-docs <site-root>\n  marketplace-tool validate <repository-root> [<family>/<name>/<version>]\n  marketplace-tool validate-changed <repository-root> <base-revision>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
+    "usage:\n  marketplace-tool translation-source <repository-root> <output>\n  marketplace-tool build-docs <site-root>\n  marketplace-tool validate <repository-root> [<family>/<name>/<version>]\n  marketplace-tool validate-changed <repository-root> <base-revision>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
 }

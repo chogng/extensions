@@ -18,6 +18,38 @@
 
 根私钥离线保管。仓库只保存[受信任的根元数据](distribution/trusted-root.json)。
 
+## 市场翻译
+
+发布任务从 Ash 主分支读取 `localization/languages.json` 和 `extensions/*/package.json` 中的界面语言。私有仓库需要在 `marketplace-production` 环境配置只读的 `ASH_READ_TOKEN`。
+
+自动翻译需要该环境的 `OPENAI_API_KEY`。可用变量 `TRANSLATION_MODEL` 指定模型，默认使用 `gpt-4.1-mini`。任务只提交缺少译文的英文摘要、说明和 MCP 服务预览。缺少密钥或服务失败时，未翻译的字段回退到英文。摘要和说明一起回退。
+
+市场按语言、插件、字段和英文原文的 SHA-256 复用译文。人工修订优先于历史版本和自动翻译缓存。修订写入 [translation-overrides.json](policy/translation-overrides.json)，仅在英文原文完全一致时生效。下面的示例修改 OpenAlex 的服务名称。
+
+```json
+{
+  "zh-CN": {
+    "ash/openalex": {
+      "servers/openalex-public/label": {
+        "en": "OpenAlex public search",
+        "text": "OpenAlex 公开检索"
+      }
+    }
+  }
+}
+```
+
+本地可从扩展市场仓库生成相同的翻译文件。下列命令假设 Ash 位于相邻目录。
+
+```bash
+mkdir -p dist
+cargo run --locked -p marketplace-tool -- translation-source . dist/listings.json
+python3 tools/translate_catalog.py ../ash dist/listings.json dist/translation-cache.json dist/translations.json
+export MARKETPLACE_TRANSLATIONS="$PWD/dist/translations.json"
+```
+
+`build` 和 `verify` 使用同一份翻译文件。译文进入签名元数据和网站目录，发布包内容保持不变。
+
 ## 发布
 
 打开 [Publish Extensions](https://github.com/chogng/extensions/actions/workflows/publish.yml)，

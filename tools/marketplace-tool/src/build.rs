@@ -8,7 +8,7 @@ use crate::package::write_package;
 use crate::signing::require_signing_material;
 use crate::signing::runtime;
 use crate::signing::sign_distribution;
-use crate::validate::validate_repository;
+use crate::translations::localized_repository;
 
 pub(crate) fn build_distribution(
     repository_root: &Path,
@@ -20,7 +20,7 @@ pub(crate) fn build_distribution(
     let version = NonZeroU64::new(metadata_version)
         .ok_or_else(|| "metadata version must be greater than zero".to_owned())?;
     let script = crate::homepage::catalog_script(repository_root)?;
-    let source = validate_repository(repository_root)?;
+    let source = localized_repository(repository_root)?;
     let submissions = &source.submissions;
     if submissions.is_empty() {
         return Err("the distribution must contain at least one package".into());

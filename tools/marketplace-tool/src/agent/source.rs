@@ -80,7 +80,43 @@ pub(crate) struct CompiledSource {
     pub(crate) connectors: BTreeMap<PackagePath, Vec<u8>>,
 }
 
-fn server_source(value: Value) -> Result<ServerSource, String> {
+// Published source maps must keep compiling to byte-identical archives.
+fn normalize_copy(value: &mut Value, fields: &[&str]) {
+    for key in fields {
+        if let Some(text @ Value::String(_)) = value.get_mut(*key) {
+            *text = json!({"en": text.take()});
+        }
+    }
+}
+
+pub(crate) fn check_new_source(bytes: &[u8]) -> Result<(), String> {
+    let source: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+    if source.get("id").is_none() {
+        // Imported Agent Plugin manifests already use a plain English description.
+        let listing = &source["extensions"][NAMESPACE];
+        if listing.get("translations").is_some() || listing.get("overview").is_some() {
+            return Err("new listings must use English strings in the plugin source".into());
+        }
+        return Ok(());
+    }
+    for key in ["summary", "description"] {
+        if !source[key].is_string() {
+            return Err(format!("{key} must be an English string"));
+        }
+    }
+    if let Some(servers) = source["servers"].as_object() {
+        for server in servers.values() {
+            for key in ["label", "description"] {
+                if server.get(key).is_some_and(|v| !v.is_string()) {
+                    return Err(format!("server {key} must be an English string"));
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn server_source(mut value: Value) -> Result<ServerSource, String> {
     for key in [
         "mcp_command",
         "mcp_args",
@@ -92,6 +128,7 @@ fn server_source(value: Value) -> Result<ServerSource, String> {
             return Err(format!("omit {key} when unused"));
         }
     }
+    normalize_copy(&mut value, &["label", "description"]);
     serde_json::from_value(value).map_err(|e| format!("invalid server source: {e}"))
 }
 
@@ -153,6 +190,7 @@ pub(crate) fn compile_source(
     if value.get("$schema").is_some() || value.get("id").is_none() {
         return Ok(None);
     }
+    normalize_copy(&mut value, &["summary", "description"]);
     let (single, sources) = take_servers(&mut value)?;
     let mut plugin: PluginSource =
         serde_json::from_value(value).map_err(|e| format!("invalid plugin source: {e}"))?;

@@ -13,7 +13,7 @@
 
 维护者核实上游归属后，在 [plugin-owners.json](policy/plugin-owners.json) 登记 ID。
 `publisher` 从[允许名单](policy/allowed-publishers.txt)选取，`source` 填 `official` 或 `thirdParty`。
-已有归属保持不变。官方插件需提供作者及英文、简体中文的摘要和说明。
+已有归属保持不变。摘要、说明和服务预览使用英文字符串。官方插件还需提供作者。
 
 发布工具从登记表读取来源，按 `plugin.json` 的 UTC 提交日期生成更新日期。
 清单无需填写 `source` 和 `updated_at`。
@@ -63,7 +63,7 @@ cargo run --locked -p marketplace-tool -- validate .
 
 维护者直接更新 `main` 前必须完成这些检查。外部投稿在分支提交后还要执行历史检查。
 下面以 `origin/main` 为基线，请按实际目标分支替换。检查通过 `<base>...HEAD` 选择变动路径，
-未提交的新文件不会进入历史比较。此步骤会核对版本不可变性和新增官方插件的双语文案。
+未提交的新文件不会进入历史比较。此步骤会核对版本不可变性和新插件的英文文案格式。
 
 ```bash
 cargo run --locked -p marketplace-tool -- check-history . origin/main

@@ -7,14 +7,8 @@
   "supported_windows": [
     "ide"
   ],
-  "summary": {
-    "en": "A minimal static language, grammar, and snippet package.",
-    "zh-CN": "示例语言的语法和代码片段。"
-  },
-  "description": {
-    "en": "Open a .example file to use the example grammar and snippets.",
-    "zh-CN": "打开 .example 文件即可使用示例语法和代码片段。"
-  },
+  "summary": "A minimal static language, grammar, and snippet package.",
+  "description": "Open a .example file to use the example grammar and snippets.",
   "capabilities": [
     {
       "kind": "asset",

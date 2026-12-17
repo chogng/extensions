@@ -137,8 +137,10 @@ fn check_changes(
                 "{catalog}: archived catalogs are read-only. New versions require plugin.json"
             ));
         }
-        let manifest =
-            crate::validate::read_manifest(&repository_root.join(&source).join("plugin.json"))?;
+        let path = repository_root.join(&source).join("plugin.json");
+        let manifest = crate::validate::read_manifest(&path)?;
+        crate::agent::check_new_source(&fs::read(&path).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("{source}: {e}"))?;
         if prior_revocations
             .iter()
             .any(|revoked| (&revoked.id, &revoked.version) == manifest.identity())

@@ -8,14 +8,8 @@
     "ide",
     "agents"
   ],
-  "summary": {
-    "en": "A minimal product-independent locale catalog.",
-    "zh-CN": "示例界面翻译。"
-  },
-  "description": {
-    "en": "Use the bundled locale catalog in a compatible application.",
-    "zh-CN": "支持该目录格式的应用可以加载包内的翻译。"
-  },
+  "summary": "A minimal product-independent locale catalog.",
+  "description": "Use the bundled locale catalog in a compatible application.",
   "capabilities": [
     {
       "kind": "asset",

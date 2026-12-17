@@ -42,8 +42,7 @@
 
 - Author plugins in `src/plugins/<id>/<version>/plugin.json` with inline MCP declarations.
   The publisher generates Agent Plugins 1.0 files, derives publisher and source from
-  `policy/plugin-owners.json`, and supplies the update date. Official plugins require
-  `author` and matching English and Simplified Chinese `summary` and `description` entries.
+  `policy/plugin-owners.json`, and supplies the update date. Use English strings for `summary`, `description` and server preview copy. Official plugins require `author`.
 - Keep archived releases downloadable at their original addresses.
   Use `check-history` against the base revision to check committed releases.
 - Published payload directories and catalog manifests cannot be overwritten. A published version may be

@@ -132,7 +132,7 @@ fn publication_uses_the_manifest_commit_in_utc_and_registered_provenance() {
 }
 
 #[test]
-fn history_requires_bilingual_copy_only_for_new_official_plugins() {
+fn history_requires_english_strings_for_new_plugins() {
     let root = test_repo();
     let repo = root.path();
     let catalog = repo.join("catalog/plugins/example-integration");
@@ -165,22 +165,23 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     .unwrap();
     manifest["id"] = serde_json::json!("github");
     manifest["author"] = serde_json::json!("Ash");
-    let mut english = manifest.clone();
+    let mut localized = manifest.clone();
     for field in ["summary", "description"] {
-        english[field].as_object_mut().unwrap().remove("zh-CN");
+        localized[field] =
+            serde_json::json!({"en":manifest[field],"zh-CN":format!("翻译 {field}")});
     }
-    fs::write(&path, english.to_string()).unwrap();
+    fs::write(&path, localized.to_string()).unwrap();
     assert!(
         validate_changed(repo, base.trim())
             .unwrap_err()
-            .contains("zh-CN")
+            .contains("English string")
     );
     git(repo, &["add", "."]);
-    git(repo, &["commit", "-m", "missing translation"]);
+    git(repo, &["commit", "-m", "inline translation"]);
     let check = || check_release_history(repo, base.trim(), TrustedRootChange::Reject);
-    assert!(check().unwrap_err().contains("zh-CN"));
+    assert!(check().unwrap_err().contains("English string"));
     fs::write(path, manifest.to_string()).unwrap();
-    git(repo, &["commit", "-am", "add translation"]);
+    git(repo, &["commit", "-am", "English strings"]);
     check().unwrap();
 }
 

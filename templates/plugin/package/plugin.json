@@ -10,14 +10,8 @@
     "agents"
   ],
   "icon": "assets/icon.svg",
-  "summary": {
-    "en": "Track tasks in Example.",
-    "zh-CN": "跟踪 Example 中的任务。"
-  },
-  "description": {
-    "en": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
-    "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
-  },
+  "summary": "Track tasks in Example.",
+  "description": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
   "api_url": null,
   "mcp_url": "https://example.invalid/mcp",
   "auth": "oauth",

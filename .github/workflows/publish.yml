@@ -42,6 +42,33 @@ jobs:
       - name: Verify release history
         run: |
           cargo +stable run --locked -p marketplace-tool -- check-history . HEAD^ --allow-trust-root-rotation
+      - name: Read Ash display languages
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: chogng/ash
+          ref: main
+          token: ${{ secrets.ASH_READ_TOKEN || github.token }}
+          persist-credentials: false
+          path: .ash-locales
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /localization/languages.json
+            /extensions/*/package.json
+      - uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+        with:
+          path: ${{ runner.temp }}/translation-cache.json
+          key: listing-translations-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: listing-translations-v1-
+      - name: Export validated listing copy
+        run: cargo +stable run --locked -p marketplace-tool -- translation-source . "$RUNNER_TEMP/listings.json"
+      - name: Translate listings for Ash
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TRANSLATION_MODEL: ${{ vars.TRANSLATION_MODEL }}
+        run: |
+          python3 tools/translate_catalog.py .ash-locales "$RUNNER_TEMP/listings.json" \
+            "$RUNNER_TEMP/translation-cache.json" "$RUNNER_TEMP/translations.json"
+          echo "MARKETPLACE_TRANSLATIONS=$RUNNER_TEMP/translations.json" >> "$GITHUB_ENV"
       - name: Materialize online signing keys
         env:
           TARGETS_KEY: ${{ secrets.TUF_TARGETS_KEY_PK8_BASE64 }}

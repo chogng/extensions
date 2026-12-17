@@ -7,14 +7,8 @@
   "supported_windows": [
     "ide"
   ],
-  "summary": {
-    "en": "An editor extension distributed as an opaque standard extension directory.",
-    "zh-CN": "示例编辑器扩展。"
-  },
-  "description": {
-    "en": "Install the bundled extension in a compatible editor.",
-    "zh-CN": "可在兼容的编辑器中安装包内的扩展。"
-  },
+  "summary": "An editor extension distributed as an opaque standard extension directory.",
+  "description": "Install the bundled extension in a compatible editor.",
   "capabilities": [
     {
       "kind": "asset",

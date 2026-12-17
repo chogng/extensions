@@ -262,7 +262,7 @@ pub(crate) struct McpPreview {
 }
 
 impl McpPreview {
-    fn validate(&self) -> Result<(), String> {
+    pub(crate) fn validate(&self) -> Result<(), String> {
         if let Some(url) = &self.api_url {
             validate_display_url(url, "api_url")?;
         }
@@ -387,19 +387,11 @@ impl PackageManifest {
         if !matches!(self.package_type, PackageType::Plugin | PackageType::Skill) {
             return Err("publish assets as a plugin under src/plugins".into());
         }
-        if self.package_type == PackageType::Plugin && self.source == PackageSource::Official {
-            if !self
-                .overview
-                .as_ref()
-                .is_some_and(|copy| copy.contains_key("zh-CN"))
-            {
-                return Err(
-                    "new official plugins require description and overview in en and zh-CN".into(),
-                );
-            }
-            if self.developer.is_none() || self.updated_at.is_none() {
-                return Err("new official plugins require developer and updatedAt".into());
-            }
+        if self.package_type == PackageType::Plugin
+            && self.source == PackageSource::Official
+            && (self.developer.is_none() || self.updated_at.is_none())
+        {
+            return Err("new official plugins require developer and updatedAt".into());
         }
         Ok(())
     }

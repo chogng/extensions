@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 连接已有的 HTTPS 服务 | [远程 MCP](#远程-mcp) | [任务查询](package/) |
 | 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [GitHub Checks](../../src/plugins/github-checks/0.1.0/) |
-| 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.1.1/plugin.json) |
+| 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json) |
 | 提供终端命令 | [CLI](#cli) | [Playwright CLI](../../src/plugins/playwright-cli/0.1.27/) |
 | 提供语法、编辑器扩展、配色或翻译 | [资源插件](#资源插件) | [四种资源示例](examples/) |
 | 教智能体如何组合工具 | [附带 Skill](#附带-skill) | [任务查询工作流](package/skills/example-workflow/SKILL.md) |
@@ -45,14 +45,8 @@ cp -R templates/plugin/package src/plugins/my-tasks/0.1.0
     "agents"
   ],
   "icon": "assets/icon.svg",
-  "summary": {
-    "en": "Track tasks in Example.",
-    "zh-CN": "跟踪 Example 中的任务。"
-  },
-  "description": {
-    "en": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
-    "zh-CN": "连接 Example 账号后，可以查询本周到期的任务，或查找受阻任务的负责人。"
-  },
+  "summary": "Track tasks in Example.",
+  "description": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
   "api_url": null,
   "mcp_url": "https://example.invalid/mcp",
   "auth": "oauth",
@@ -130,11 +124,11 @@ python3 tests/run_plugin.py github-checks 0.1.0
 }
 ```
 
-登录任务服务后分别调用两边的工具。退出登录后，公开帮助仍应可用。需要同时启动本地和远程服务时，可参考 [OpenAlex](../../src/plugins/openalex/0.1.1/plugin.json)。
+登录任务服务后分别调用两边的工具。退出登录后，公开帮助仍应可用。需要同时启动本地和远程服务时，可参考 [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json)。
 
 ### 工具预览与连接器
 
-每个服务最多列出 256 个不同工具。名称为 1 到 128 个 ASCII 字母、数字、点、下划线或连字符。保留上游原名，省略宿主添加的前缀。多服务条目可提供 `label` 和 `description`，每项最多 32 种语言且包含 `en`。使用单行纯文本，每种语言分别限 128 和 512 个 UTF-8 字节。
+每个服务最多列出 256 个不同工具。名称为 1 到 128 个 ASCII 字母、数字、点、下划线或连字符。保留上游原名，省略宿主添加的前缀。多服务条目可提供 `label` 和 `description`，使用单行英文字符串，分别限 128 和 512 个 UTF-8 字节。
 
 OAuth 服务会自动生成连接器和独立的凭据绑定。需要定制时，使用 `connector` 的 `id`、`name`、`description`。本地应用绑定和工具命名见 [MCP 进阶说明](mcp.md#工具命名与文档连接器)。
 
@@ -175,7 +169,7 @@ cp -R templates/plugin/examples/theme src/plugins/my-theme/0.1.0
 ## 清单与素材检查
 
 - `supported_windows` 至少选择 `ide` 或 `agents` 中的一项，按实际支持范围填写。窗口声明与运行时、权限相互独立。
-- `summary` 和 `description` 的语言键一致，包含 `en`，最多 32 种语言。官方插件还需 `zh-CN` 和 `author`。每种语言的简介为单行，最多 120 个字符，正文最多 4096 个 UTF-8 字节。
+- `summary` 和 `description` 均为英文字符串，市场发布时自动翻译。官方插件还需 `author`。简介为单行，最多 120 个字符，正文最多 4096 个 UTF-8 字节。
 - `homepage` 使用无凭据、无片段的 HTTPS 地址。`license` 可填写许可标识。能力路径相对包根目录，禁止绝对路径、`..`、反斜杠、软链接和硬链接。各项手写能力的路径不能重复。
 - 更新已发布插件时新建版本目录，修改 `version`，同步更新工具预览。测试入口、增量校验和提交要求见[投稿指南](../../CONTRIBUTING.md#验证与测试)。
 
