@@ -7,7 +7,27 @@
 | 服务、命令、编辑器资源或附带工作流的插件 | [如何开发插件](templates/plugin/README.md) | `src/plugins/<id>/<version>/` |
 | 独立工作流 | [如何开发 Skill](templates/skill/README.md) | `src/skills/<name>/<version>/` |
 
-新插件 ID 由维护者[登记发布者和来源](publishing.md#plugin-registration)。提交时附上插件 ID、作者和上游项目地址。更新已有包时沿用原 ID，新建未发布且未撤销的 SemVer 目录。包根目录包含 `plugin.json`、`README.md` 和适用的 `LICENSE`。
+新插件 ID 由维护者[登记发布者和来源](#登记插件)。提交时附上插件 ID、作者和上游项目地址。更新已有包时沿用原 ID，新建未发布且未撤销的 SemVer 目录。包根目录包含 `plugin.json`、`README.md` 和适用的 `LICENSE`。
+
+### 登记插件
+
+维护者核实上游归属后，在 [plugin-owners.json](policy/plugin-owners.json) 登记 ID。
+`publisher` 从[允许名单](policy/allowed-publishers.txt)选取，`source` 填 `official` 或 `thirdParty`。
+已有归属保持不变。官方插件需提供作者及英文、简体中文的摘要和说明。
+
+发布工具从登记表读取来源，按 `plugin.json` 的 UTC 提交日期生成更新日期。
+清单无需填写 `source` 和 `updated_at`。
+
+### 导入 MCP 服务
+
+安装 `curl` 后，可从官方 MCP Registry 生成插件草稿。
+
+```bash
+cargo run --locked -p marketplace-tool -- import-mcp . marketplace io.github.microsoft/playwright-mcp latest
+```
+
+导入器将 `latest` 固定为具体版本，仅支持免凭据的 HTTPS Streamable HTTP 服务，
+或无需必填环境变量和参数的固定版本 npm stdio 包。提交前核对上游身份、许可证、运行环境、网络权限和默认参数。
 
 ## 验证与测试
 

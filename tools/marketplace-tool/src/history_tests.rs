@@ -31,7 +31,7 @@ fn either_half_of_a_release_resolves_to_the_same_paths_for_every_family() {
             Some(release)
         );
     }
-    for path in ["publishing.md", "src/README.md", "src/languages/README.md"] {
+    for path in ["PUBLISH.md", "src/README.md", "src/languages/README.md"] {
         assert_eq!(ReleasePaths::from_git_path(path).unwrap(), None);
     }
 }

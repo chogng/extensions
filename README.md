@@ -94,5 +94,5 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
 远端分发边界见 [`marketplace-distribution-api-v1.md`](marketplace-distribution-api-v1.md)，
-发布与密钥职责见
-[`publishing.md`](publishing.md)。
+[目录排序与依赖更新](policy/README.md)，发布与密钥职责见
+[`PUBLISH.md`](PUBLISH.md)。

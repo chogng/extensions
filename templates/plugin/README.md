@@ -90,7 +90,7 @@ cargo run --locked -p marketplace-tool -- validate . plugins/my-tasks/0.1.0
 | `tools` | 填 `tools/list` 返回的公开工具原名。登录后才能确定工具时填 `[]`。 |
 | `api_url` | 可选的公开 HTTPS API 展示地址。省略或填 `null` 可隐藏。禁止凭据、查询参数和片段。此字段不会授予网络权限。 |
 
-测试时核对登录前后的工具列表、一次成功调用和一次无权限调用。公开服务应能跳过登录。需要从官方 Registry 导入时，参见[导入 MCP 服务](../../publishing.md#importing-from-the-official-mcp-registry)。
+测试时核对登录前后的工具列表、一次成功调用和一次无权限调用。公开服务应能跳过登录。需要从官方 Registry 导入时，参见[导入 MCP 服务](../../CONTRIBUTING.md#导入-mcp-服务)。
 
 ## 本地 MCP
 
