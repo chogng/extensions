@@ -2,7 +2,7 @@
   "name": "marketplace-site",
   "private": true,
   "scripts": {
-    "build:web": "tsc --project site/tsconfig.json"
+    "build:web": "tsc --project site/tsconfig.json && cargo run --locked -q -p marketplace-tool -- build-docs site"
   },
   "devDependencies": {
     "typescript": "5.8.3"

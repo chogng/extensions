@@ -25,6 +25,9 @@ pub(crate) fn verify_distribution(
 ) -> Result<(), String> {
     let source = validate_repository(repository_root)?;
     let submissions = &source.submissions;
+    for (name, contents) in crate::docs::pages()? {
+        verify_site_file(distribution_root, &name, contents.as_bytes())?;
+    }
     for &(name, contents) in STATIC_FILES {
         verify_site_file(distribution_root, name, contents.as_bytes())?;
     }

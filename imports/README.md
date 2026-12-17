@@ -42,6 +42,6 @@ reported before any selected package is written. Revoked identities are rejected
 even after their payload and catalog have been removed; a new version is required.
 Published versions are never overwritten.
 
-After review, use the existing [signed publishing pipeline](../docs/publishing.md).
+After review, use the existing [signed publishing pipeline](../publishing.md).
 The importer neither signs packages nor writes to GitHub. The distribution format,
 trust root, consumer installation API, and publisher policy remain unchanged.

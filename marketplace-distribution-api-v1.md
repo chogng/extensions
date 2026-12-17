@@ -72,6 +72,17 @@ unclassified legacy package. Clients must preserve that absence rather than infe
 New declarations are published under a new immutable package version; old targets and manifests
 remain available with their original bytes.
 
+## Language discovery
+
+The publisher builds the signed `marketplace/languages/index.json` (schema version 2)
+from `languages[]` in listed, unrevoked plugins with a `language/` asset. Each language
+entry groups aliases, file extensions and package references by language ID. Several
+language IDs can reference the same package without duplicating its payload.
+
+For LSP support, a package reference sets `lsp` to true. In schema 2 packages,
+`languageServer` identifies the executable capability in the signed manifest.
+Consumers use that capability's package-relative path and `direct` or `node` runtime.
+
 ## MCP servers
 
 New releases expose MCP servers as `mcp` capabilities of a `plugin`. Each server ID selects an
@@ -107,7 +118,7 @@ capability ID. The publisher emits one entry per server. The strict
 | `api_url` | Optional public HTTPS base URL of the upstream API, omitted when the author leaves it unset or supplies `null` |
 | `mcp_url` | Public HTTPS MCP endpoint, or `null` for local servers and endpoints with credentials, query parameters, fragments or no displayable address |
 | `tools` | Raw public tool names in declaration order, or `[]` when unspecified |
-| `label`, `description` | Optional localized text from the [release](../templates/plugin/README.md#工具预览与连接器) |
+| `label`, `description` | Optional localized text from the [release](templates/plugin/README.md#工具预览与连接器) |
 | `connectors` | Optional map of connector IDs to display names derived from each connector's `mcpServer` binding |
 
 A server running locally can call an external API. The API address is display data
@@ -137,7 +148,7 @@ signed developer name against its policy. The `source` field describes content p
 
 A signed target with `marketplaceUnlisted: true` remains available by package ID and version.
 Omit the package from search and browsing. The publisher applies this flag to all releases
-of an ID in [the unlisted policy](../policy/unlisted-packages.txt). It leaves the archived
+of an ID in [the unlisted policy](policy/unlisted-packages.txt). It leaves the archived
 bytes and release identity unchanged. Revocations still take precedence.
 
 ## Package artwork

@@ -4,6 +4,7 @@ use std::process;
 
 mod agent;
 mod build;
+mod docs;
 mod history;
 mod homepage;
 mod icon;
@@ -29,6 +30,7 @@ fn main() {
 fn run() -> Result<(), String> {
     let arguments = env::args().skip(1).collect::<Vec<_>>();
     match arguments.as_slice() {
+        [command, output] if command == "build-docs" => homepage::write_docs(Path::new(output)),
         [command, repository_root] if command == "validate" => {
             validate::validate_repository(Path::new(repository_root))?;
             Ok(())
@@ -101,5 +103,5 @@ fn run() -> Result<(), String> {
 }
 
 fn usage() -> &'static str {
-    "usage:\n  marketplace-tool validate <repository-root> [<family>/<name>/<version>]\n  marketplace-tool validate-changed <repository-root> <base-revision>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
+    "usage:\n  marketplace-tool build-docs <site-root>\n  marketplace-tool validate <repository-root> [<family>/<name>/<version>]\n  marketplace-tool validate-changed <repository-root> <base-revision>\n  marketplace-tool check-history <repository-root> <base-revision> [--allow-trust-root-rotation]\n  marketplace-tool revoke <repository-root> <package-id> <version>\n  marketplace-tool init-keys <key-root> <trusted-root-output>\n  marketplace-tool build <repository-root> <key-root> <trusted-root> <output-root> <metadata-version>\n  marketplace-tool verify <repository-root> <distribution-root> <trusted-root>\n  marketplace-tool import-mcp <repository-root> <publisher> <server-name> <version|latest>"
 }

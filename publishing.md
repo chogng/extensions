@@ -13,14 +13,14 @@
 | Trust anchor | `distribution/trusted-root.json` | versioned TUF root metadata |
 | Online keys | GitHub secrets | targets, delegated targets, snapshot, timestamp signatures |
 
-See [submission guide](../CONTRIBUTING.md#提交新版本) for family directories. The signed ID includes
+See [submission guide](CONTRIBUTING.md#提交新版本) for family directories. The signed ID includes
 the publisher registered for the source ID, so `ash/plugin-starter` yields a ZIP under `targets/packages/ash/plugin-starter/`.
 Marketplace validation and publication require no consumer source tree, dependency, release status or pinned root.
 
 ## Plugin registration
 
-Register each ID in [plugin-owners.json](../policy/plugin-owners.json) with a `publisher` from
-the [allowed list](../policy/allowed-publishers.txt) and the reviewed `source` (`official` or
+Register each ID in [plugin-owners.json](policy/plugin-owners.json) with a `publisher` from
+the [allowed list](policy/allowed-publishers.txt) and the reviewed `source` (`official` or
 `thirdParty`). Verify upstream ownership independently of the publisher name. The publisher
 compiles this map into the tool. Keep existing assignments stable. New official plugins
 require an author and English and Simplified Chinese copy.
@@ -32,7 +32,7 @@ when the catalog should hide the download count.
 
 ## Discovery order
 
-[Recommended packages](../policy/recommended-packages.txt) lists one package ID per line.
+[Recommended packages](policy/recommended-packages.txt) lists one package ID per line.
 Blank lines and comments starting with `#` are ignored. Each latest listed, non-revoked
 release with localized copy receives its one-based `marketplaceListing.recommendationRank`
 when selected. Other entries omit the field. Republish the signed catalog to change order
@@ -58,6 +58,15 @@ The generated files are a draft, not an automatic publication. Review the upstre
 license, runtime and network requirements, permissions, README, and default arguments before
 validation and signing. Entries needing credentials or required configuration stay out of the
 one-click path until the product has a corresponding setup flow.
+
+## Developer documentation
+
+`npm run build:web` compiles the catalog and renders the Markdown guides into the ignored
+`site/docs/` directory. It requires Node.js and Rust. Edit the Markdown linked from the
+[developer guides](README.md#快速开始), then rerun the build to preview changes.
+The page order and routes live in [docs.rs](tools/marketplace-tool/src/docs.rs).
+The distribution builder and verifier render the same inputs independently of the local
+preview. The former `contributeschema/` URL redirects to `docs/contributing/`.
 
 ## Local release rehearsal
 
@@ -97,7 +106,7 @@ custom metadata, target bytes, revocations and one-to-one source identity.
 
 `Update npm dependencies` checks the public npm registry at 01:23 UTC on the first day
 of each month and on manual dispatch from `main`. Only packages listed in
-[policy/npm-dependencies.json](../policy/npm-dependencies.json)
+[policy/npm-dependencies.json](policy/npm-dependencies.json)
 participate. The job reads npm metadata without installing or running upstream code.
 It commits new directories locally, checks release history, validates the registry and
 runs workspace and Python tests before a fast-forward push to `main`. The repository
@@ -163,7 +172,7 @@ valid.
 
 ## CI release
 
-On pull requests, [the validation workflow](../.github/workflows/validate.yml) selects checks from source and archived paths. Package changes run history checks and scoped validation. Language changes
+On pull requests, [the validation workflow](.github/workflows/validate.yml) selects checks from source and archived paths. Package changes run history checks and scoped validation. Language changes
 also need the complete registry to detect conflicts with unchanged language declarations. Site changes
 build the web assets and test catalog rendering. Each affected plugin with tests runs in a separate
 read-only job. The publisher never invokes plugin tests.
@@ -171,7 +180,7 @@ read-only job. The publisher never invokes plugin tests.
 Shared changes, merge queue entries and pushes to `main` run the full suite. The PR check uses the
 `trust-root-rotation` label for reviewed root changes. Queue and main runs repeat the package
 history checks under the same rotation policy as publication. New test suites under
-`tests/plugins/<name>/` are discovered automatically. See [local checks](../CONTRIBUTING.md#验证与测试).
+`tests/plugins/<name>/` are discovered automatically. See [local checks](CONTRIBUTING.md#验证与测试).
 Only full repository validation supplies the catalog, language index and revocations used by
 `build` and `verify`.
 

@@ -11,6 +11,7 @@ version = "0.1.0"
 aws-lc-rs = "1"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 jiff = "0.2"
+pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
 roxmltree = "0.21"
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

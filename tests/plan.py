@@ -22,7 +22,9 @@ def plan(paths, suites):
                 registry = "changed"
         elif path.startswith("site/") or path in {"package.json", "package-lock.json"}:
             web = True
-        elif not path.startswith(("tests/plugins/", "docs/", "imports/")):
+        elif path in {"publishing.md", "marketplace-distribution-api-v1.md"}:
+            continue
+        elif not path.startswith(("tests/plugins/", "imports/")):
             full = True
         if path.startswith(("src/plugins/", "catalog/plugins/", "tests/plugins/")):
             plugins.add(path.split("/")[2])

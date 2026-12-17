@@ -3,3 +3,4 @@
 /node_modules/
 /tests/**/__pycache__/
 .DS_Store
+/site/docs/

@@ -38,4 +38,4 @@ The [version manifest](../templates/plugin/README.md#清单与素材检查) supp
 
 For each signed ZIP target, the publisher derives the English summary and optional localized
 `marketplaceListing` from that exact version. Consumers use the
-[signed v1 catalog](../docs/marketplace-distribution-api-v1.md#package-descriptions) for discovery.
+[signed v1 catalog](../marketplace-distribution-api-v1.md#package-descriptions) for discovery.

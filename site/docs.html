@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='3' y='3' width='26' height='26' rx='7' fill='%2313271f'/%3E%3Crect x='10' y='10' width='12' height='12' rx='3' fill='%23d96f32'/%3E%3C/svg%3E">
+  <title>{{title}} · Extensions 开发文档</title>
+  <script>
+    try {
+      const theme = localStorage.getItem('marketplace-theme');
+      if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="../../catalog.css">
+  <link rel="stylesheet" href="../../docs.css">
+  <script defer src="../../docs.js"></script>
+</head>
+<body>
+  <a class="skip" href="#article">跳到正文</a>
+  <header>
+    <nav class="site-nav shell" aria-label="网站">
+      <a class="wordmark" href="../../"><span class="mark" aria-hidden="true"></span>Extensions</a>
+      <div class="nav-links">
+        <a href="../../#catalog">扩展市场</a>
+        <a href="https://github.com/chogng/extensions">GitHub ↗</a>
+        <select aria-label="主题" id="theme">
+          <option value="system">跟随系统</option>
+          <option value="light">浅色</option>
+          <option value="dark">深色</option>
+        </select>
+      </div>
+    </nav>
+  </header>
+  <div class="layout shell">
+    <aside class="guides">
+      <details open>
+        <summary>开发文档</summary>
+        <nav aria-label="开发文档">{{nav}}</nav>
+      </details>
+    </aside>
+    <aside class="outline">
+      <details open>
+        <summary>本页内容</summary>
+        <nav aria-label="本页内容">{{toc}}</nav>
+      </details>
+    </aside>
+    <main id="article">
+      <article>{{body}}</article>
+      <a class="source" href="https://github.com/chogng/extensions/blob/main/{{source}}">在 GitHub 查看原文 ↗</a>
+      <nav class="pager" aria-label="相邻文档">{{pager}}</nav>
+    </main>
+  </div>
+</body>
+</html>

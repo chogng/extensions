@@ -123,7 +123,7 @@ jobs:
           python3 -m unittest discover -s tests
       - name: Test catalog rendering
         if: needs.plan.outputs.web == 'true' && needs.plan.outputs.full != 'true'
-        run: cargo +stable test --locked --workspace 'homepage::'
+        run: cargo +stable test --locked --workspace -- 'homepage::' 'docs::'
       - name: Validate changed package versions
         if: needs.plan.outputs.registry == 'changed'
         env:

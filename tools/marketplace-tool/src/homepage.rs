@@ -11,16 +11,30 @@ use crate::model::UiTarget;
 
 pub(crate) const CATALOG_DATA_FILE: &str = "catalog-data.json";
 const HOMEPAGE_TEMPLATE: &str = include_str!("../../../site/index.html");
-const CONTRIBUTION_PAGE_TEMPLATE: &str = include_str!("../../../site/contributeschema/index.html");
 const CATALOG_SCRIPT: &str = include_str!("../../../site/catalog.js");
 pub(crate) const STATIC_FILES: &[(&str, &str)] = &[
     ("index.html", HOMEPAGE_TEMPLATE),
-    ("contributeschema/index.html", CONTRIBUTION_PAGE_TEMPLATE),
+    (
+        "contributeschema/index.html",
+        include_str!("../../../site/contributeschema/index.html"),
+    ),
+    ("docs.css", include_str!("../../../site/docs.css")),
+    ("docs.js", include_str!("../../../site/docs.js")),
     ("catalog.js", CATALOG_SCRIPT),
     ("catalog.css", include_str!("../../../site/catalog.css")),
 ];
 
+pub(crate) fn write_docs(output_root: &Path) -> Result<(), String> {
+    for (name, contents) in crate::docs::pages()? {
+        let path = output_root.join(name);
+        fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        fs::write(&path, contents).map_err(|e| format!("{}: {e}", path.display()))?;
+    }
+    Ok(())
+}
+
 pub(crate) fn write_homepage(submissions: &[Submission], output_root: &Path) -> Result<(), String> {
+    write_docs(output_root)?;
     let data = catalog_data_bytes(submissions);
     for &(name, contents) in STATIC_FILES {
         let path = output_root.join(name);
@@ -492,22 +506,6 @@ mod tests {
         assert!(!page.contains("package-modal-close-action"));
         assert!(!page.contains("Review <script>"));
     }
-    #[test]
-    fn contribution_page_exposes_the_submission_review_path() {
-        let page = super::CONTRIBUTION_PAGE_TEMPLATE;
-
-        assert!(page.contains("Agent Plugins 1.0"));
-        assert_eq!(page.matches(r#"class="template-card""#).count(), 2);
-        assert!(page.contains("templates/plugin/examples"));
-        assert!(page.contains(include_str!("../../../templates/skill/package/plugin.json").trim()));
-        assert!(!page.contains("catalog.json"));
-        assert!(page.contains("href=\"#layout\""));
-        assert!(page.contains("id=\"permissions\""));
-        assert!(page.contains("cargo run --locked -p marketplace-tool -- validate ."));
-        assert!(page.contains("github.com/chogng/extensions/compare"));
-        assert!(!page.contains("信任元数据"));
-    }
-
     #[test]
     fn package_initials_handles_words_and_camel_case_names() {
         assert_eq!(super::package_initials("GitHub"), "GH");

@@ -13,4 +13,4 @@ cargo run --locked -p marketplace-tool -- revoke . <package-id> <version>
 
 Root private key 不得进入 GitHub。targets、snapshot、timestamp 或 publisher online key 疑似泄露时，
 立即禁用发布 workflow，轮换受影响 role，发布更高 metadata version，并撤销攻击者可能签出的 exact
-packages。完整操作顺序见 [`docs/publishing.md`](docs/publishing.md)。
+packages。完整操作顺序见 [`publishing.md`](publishing.md)。

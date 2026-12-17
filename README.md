@@ -7,9 +7,9 @@ publisher namespace、精确撤销和 TUF 发行；任何产品都可以选择�
 revocations 和 package targets。每个消费产品在自己的进程内实现 Marketplace Manager，负责下载后的
 校验落盘、安装、更新、卸载、lease 与 capability handoff；本仓库不提供 Manager 进程、JSONL 服务、
 安装数据库或产品专属 adapter。远端消费契约见
-[`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)。
+[`marketplace-distribution-api-v1.md`](marketplace-distribution-api-v1.md)。
 
-在线目录：[chogng.github.io/extensions](https://chogng.github.io/extensions/)，[Agent Plugins 1.0 投稿指南](https://chogng.github.io/extensions/contributeschema/)。
+在线目录：[chogng.github.io/extensions](https://chogng.github.io/extensions/)，[开发文档](https://chogng.github.io/extensions/docs/plugin/)。
 
 ## 快速开始
 
@@ -94,6 +94,6 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | 产品本地 Marketplace Manager | ❌ 不属于本仓库，由各消费产品拥有 |
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
-远端分发边界见 [`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)，
+远端分发边界见 [`marketplace-distribution-api-v1.md`](marketplace-distribution-api-v1.md)，
 发布与密钥职责见
-[`docs/publishing.md`](docs/publishing.md)。
+[`publishing.md`](publishing.md)。
