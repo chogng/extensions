@@ -1,0 +1,69 @@
+{
+  "id": "css",
+  "name": "CSS Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "CSS, SCSS, and Less language metadata, snippets, and a bundled language server.",
+    "zh-CN": "为 CSS、SCSS 和 Less 提供语法、代码片段和语言服务器。"
+  },
+  "description": {
+    "en": "Edit stylesheets with TextMate grammars and snippets. The bundled language server runs on Node.js.",
+    "zh-CN": "编辑样式表时可使用 TextMate 语法和代码片段。随包语言服务器需要 Node.js。"
+  },
+  "languages": [
+    {
+      "id": "css",
+      "displayName": "CSS",
+      "aliases": [
+        "css",
+        "CSS"
+      ],
+      "fileExtensions": [
+        ".css"
+      ],
+      "languageServer": "css-language-server"
+    },
+    {
+      "id": "less",
+      "displayName": "Less",
+      "aliases": [
+        "less",
+        "Less"
+      ],
+      "fileExtensions": [
+        ".less"
+      ],
+      "languageServer": "css-language-server"
+    },
+    {
+      "id": "scss",
+      "displayName": "SCSS",
+      "aliases": [
+        "scss",
+        "SCSS"
+      ],
+      "fileExtensions": [
+        ".scss"
+      ],
+      "languageServer": "css-language-server"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    },
+    {
+      "kind": "executable",
+      "id": "css-language-server",
+      "path": "server/css-language-server",
+      "runtime": "node"
+    }
+  ]
+}

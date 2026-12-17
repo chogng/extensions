@@ -1,0 +1,70 @@
+{
+  "name": "bazel",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "starlark",
+        "aliases": [
+          "Starlark",
+          "Bazel"
+        ],
+        "extensions": [
+          ".BUILD",
+          ".WORKSPACE",
+          ".bazel",
+          ".bzl",
+          ".bzlmod",
+          ".sky",
+          ".star"
+        ],
+        "filenames": [
+          "BUILD",
+          "BUILD.bazel",
+          "WORKSPACE",
+          "WORKSPACE.bazel",
+          "WORKSPACE.bzlmod",
+          "MODULE.bazel"
+        ]
+      },
+      {
+        "id": "bazelrc",
+        "aliases": [
+          "bazelrc"
+        ],
+        "extensions": [
+          ".bazelrc"
+        ],
+        "filenames": [
+          ".bazelrc",
+          "bazel.rc"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "starlark",
+        "wasm": "grammars/starlark.wasm.gz",
+        "highlights": "queries/starlark.highlights.scm",
+        "tags": "queries/starlark.tags.scm",
+        "folds": "queries/starlark.folds.scm",
+        "injections": "queries/starlark.injections.scm"
+      },
+      {
+        "language": "bazelrc",
+        "wasm": "grammars/bazelrc.wasm.gz",
+        "highlights": "queries/bazelrc.highlights.scm",
+        "tags": "queries/bazelrc.tags.scm",
+        "folds": "queries/bazelrc.folds.scm"
+      }
+    ]
+  }
+}

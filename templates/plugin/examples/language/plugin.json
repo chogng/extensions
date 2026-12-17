@@ -1,0 +1,37 @@
+{
+  "id": "example-language",
+  "name": "Example Language",
+  "version": "0.1.0",
+  "author": "Example",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "A minimal static language, grammar, and snippet package.",
+    "zh-CN": "示例语言的语法和代码片段。"
+  },
+  "description": {
+    "en": "Open a .example file to use the example grammar and snippets.",
+    "zh-CN": "打开 .example 文件即可使用示例语法和代码片段。"
+  },
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ],
+  "languages": [
+    {
+      "id": "example",
+      "displayName": "Example",
+      "aliases": [
+        "example"
+      ],
+      "fileExtensions": [
+        ".example"
+      ]
+    }
+  ]
+}

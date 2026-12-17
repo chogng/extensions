@@ -1,0 +1,3 @@
+icon.svg uses the OpenAI Blossom to identify the integrated service.
+Source: https://openai.com/brand/
+The mark belongs to its respective owner and is excluded from the package license.

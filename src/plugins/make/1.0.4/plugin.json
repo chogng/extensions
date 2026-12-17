@@ -1,0 +1,39 @@
+{
+  "id": "make",
+  "name": "Makefile Language Support Tree-sitter Syntax",
+  "version": "1.0.4",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "Tree-sitter highlighting, outline and folding for Makefile Language Support.",
+    "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+  },
+  "description": {
+    "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+    "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+  },
+  "languages": [
+    {
+      "id": "makefile",
+      "displayName": "Makefile",
+      "aliases": [
+        "Makefile",
+        "makefile"
+      ],
+      "fileExtensions": [
+        ".mak",
+        ".mk"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

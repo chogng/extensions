@@ -1,0 +1,46 @@
+{
+  "id": "pubmed",
+  "name": "PubMed",
+  "version": "0.1.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Find biomedical papers and read abstracts by PMID.",
+    "zh-CN": "检索生物医学文献，按 PMID 查看摘要。"
+  },
+  "description": {
+    "en": "Search PubMed using keywords or field tags. Check authors, abstracts, publication types, DOIs and available PubMed Central links. The local tool sends public queries and article IDs to NCBI.",
+    "zh-CN": "用关键词或字段标签检索 PubMed，核对作者、摘要、文献类型和 DOI，查看可用的 PubMed Central 链接。本地工具向 NCBI 发送公开检索条件和文献编号。"
+  },
+  "api_url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/pubmed.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_articles",
+    "get_article"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/pubmed.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "eutils.ncbi.nlm.nih.gov"
+      ]
+    }
+  ]
+}

@@ -13,39 +13,9 @@ revocations 和 package targets。每个消费产品在自己的进程内实现 
 
 ## 快速开始
 
-新版本使用两种包类型。独立 Skill 放在 `src/skills/`，其他集成都放在 `src/plugins/`。主题、语言、编辑器和本地化可以作为插件的唯一能力，也可以组合发布。
-
-每个版本只维护一份市场清单和一个包目录。发布工具从清单生成签名元数据和网站目录。
-多语言简介、概览正文、项目主页和下载量开关都写在[同一份清单](CONTRIBUTING.md#简介与正文)里。
-
-1. 按[包类型与目录对照表](docs/package-authoring.md)选择模板。
-2. 将模板的 `package/` 内容复制到版本目录。例如 [Skill 模板](templates/skill/) 对应 `src/skills/example-workflow/0.1.0/`。
-3. 编辑根目录的 Agent Plugins 1.0 清单 `plugin.json`。在 `extensions["io.github.chogng.extensions"]` 中填写[获准的发布者](policy/allowed-publishers.txt)和来源。更新时创建新的 SemVer。
-4. 在仓库根目录校验，再按[投稿指南](CONTRIBUTING.md#4-验证)完成其余检查。
-
-   ```bash
-   cargo run --locked -p marketplace-tool -- validate .
-   ```
-
-多人并行开发时，每个插件用独立分支。同一台机器上的多个任务可以分配到不同的 Git worktree。
-用下面的命令单独检查一个版本，或检查当前分支和工作区相对基线新增的版本。
-详见[按插件开发与测试](CONTRIBUTING.md#4-验证)。
-
-```bash
-cargo run --locked -p marketplace-tool -- validate . plugins/github/0.1.3
-cargo run --locked -p marketplace-tool -- validate-changed . origin/main
-python3 tests/run_plugin.py github 0.1.3
-```
-
-MCP 服务随插件发布。即使只提供一个服务，也使用[插件模板](templates/plugin/)，在根目录的 `mcp.json` 中配置服务。以下命令可将官方 MCP Registry 条目导入为固定版本的插件。
-
-```bash
-cargo run --locked -p marketplace-tool -- \
-  import-mcp . marketplace <official-registry-server-name> latest
-```
-
-导入只生成待审核源码，不会发布或签名；`latest` 会在导入时解析成精确版本。支持范围与安全限制见
-[`docs/package-authoring.md`](docs/package-authoring.md#importing-from-the-official-mcp-registry)。
+- [如何开发插件](templates/plugin/README.md)涵盖远程和本地 MCP、多服务、CLI、编辑器资源及随包 Skill。
+- [如何开发独立 Skill](templates/skill/README.md)介绍工作流入口、配套文件与试运行。
+- [如何提交新版本](CONTRIBUTING.md)说明发布者登记、单包测试、版本校验和 PR 流程。
 
 ## 本地 Pages 预览
 
@@ -104,14 +74,14 @@ consumer release 或 consumer trust pin 的情况下完成 validate、build 和 
 ## 开发与投稿
 
 仓库所有者在早期开发 Marketplace 工具、schema 和自有 package 时，可以本地验证后直接更新
-`main`；不要求为了个人开发创建 PR。第三方提交 package、Skill、Theme，或修改 publisher、撤销、
+`main`；不要求为了个人开发创建 PR。第三方提交 Plugin 或 Skill，或修改 publisher、撤销、
 trust root 等安全边界时，应使用 PR 和独立审查。
 
 ## 当前状态
 
 | 能力 | 状态 |
 | --- | --- |
-| Plugin（含 MCP）、Skill、Language、Editor、Theme、Localization 独立 packaging | ✅ |
+| Plugin（含 MCP 和静态资源）与独立 Skill 打包 | ✅ |
 | 按语言发现与签名语言索引 | ✅ |
 | 产品无关模板与 catalog schema | ✅ |
 | 新包禁止旧版消费者适配器 | ✅ |
@@ -125,5 +95,5 @@ trust root 等安全边界时，应使用 PR 和独立审查。
 | 第三方 publisher onboarding | 尚未开放，工具和策略边界已具备 |
 
 远端分发边界见 [`docs/marketplace-distribution-api-v1.md`](docs/marketplace-distribution-api-v1.md)，
-Authoring 见 [`docs/package-authoring.md`](docs/package-authoring.md)，发布与密钥职责见
+发布与密钥职责见
 [`docs/publishing.md`](docs/publishing.md)。

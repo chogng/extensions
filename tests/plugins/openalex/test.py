@@ -18,6 +18,10 @@ class OpenAlex(shared.LiteraturePlugin):
     def test_official_connector_is_independent_of_public_tools(self):
         self.assertEqual(shared.SERVER_NAME, "openalex-public")
         self.assertEqual(shared.SERVERS["openalex"], {"type": "streamable-http", "url": "https://mcp.openalex.org/mcp"})
+        if "servers" in shared.MANIFEST:
+            self.assertEqual(shared.MANIFEST["servers"]["openalex"]["auth"], "oauth")
+            self.assertIsNone(shared.MANIFEST["servers"]["openalex-public"]["auth"])
+            return
         extension = shared.MANIFEST["extensions"]
         connector, = extension["io.github.chogng.extensions"]["capabilities"]
         declaration = json.loads((shared.ROOT / connector["path"]).read_bytes())

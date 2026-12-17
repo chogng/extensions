@@ -17,7 +17,7 @@ assert.equal(validate('setValues', { ...target, values: [['one', 'two']] }), fal
 assert.equal(validate('format', { ...target, range: 'A1:Z300', italic: true }), false);
 assert.equal(validate('format', { ...target, fill: 'invalid' }), false);
 
-if (['0.3.0', '0.4.0', '0.5.0', '0.5.1', '0.6.0', '0.6.1'].includes(process.argv[2])) {
+if (['0.3.0', '0.4.0', '0.5.0', '0.5.1', '0.6.0', '0.6.1', '0.6.2'].includes(process.argv[2])) {
   const area = { sheet: '预算', range: 'D2:D3' };
   assert.ok(validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=A3*2']] }));
   assert.ok(!validate('setFormulas', { ...area, formulas: [['=A2*2'], ['=INDIRECT(A3)']] }));
@@ -29,7 +29,7 @@ if (['0.3.0', '0.4.0', '0.5.0', '0.5.1', '0.6.0', '0.6.1'].includes(process.argv
   assert.ok(!validate('format', { ...area, size: 14.5 }));
 }
 
-if (['0.5.0', '0.5.1', '0.6.0', '0.6.1'].includes(process.argv[2])) {
+if (['0.5.0', '0.5.1', '0.6.0', '0.6.1', '0.6.2'].includes(process.argv[2])) {
   const sort = { ...target, range: 'B2:D5', column: 2, order: 'ascending', header: true };
   assert.ok(validate('sortRange', sort));
   for (const invalid of [{ range: 'B2:D3' }, { column: 4 }, { header: 1 }, { order: 'asc' }, { extra: 1 }]) {

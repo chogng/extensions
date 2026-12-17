@@ -14,7 +14,7 @@ manifest = release(package)
 capabilities = {item["kind"]: item for item in manifest["capabilities"]
                 if item["kind"] != "mcp" or item["id"] == "linear"}
 
-connector = json.loads((package / capabilities["connector"]["path"]).read_bytes())
+connector = capabilities["connector"].get("declaration") or json.loads((package / capabilities["connector"]["path"]).read_bytes())
 assert connector["id"] == "linear"
 assert connector["authentication"] == "oauth"
 assert connector.get("mcpServer") == capabilities.get("mcp", {}).get("id")

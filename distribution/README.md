@@ -7,7 +7,7 @@ Root private material never belongs in this repository or CI. Online targets, sn
 keys are ephemeral runner inputs. Publisher delegations are generated from `policy/allowed-publishers.txt` and may
 sign only `packages/<publisher>/*`.
 
-Each [package family](../docs/package-authoring.md) uses the manifest at
+Each [package family](../CONTRIBUTING.md#提交新版本) uses the manifest at
 `src/<family>/<name>/<version>/plugin.json`. Older releases retain their archived manifests under `catalog/`.
 The publisher derives the ZIP target path `packages/<manifest-id>/<version>.zip` from that
 manifest. The ID includes the publisher namespace.
@@ -34,7 +34,7 @@ published Language packages and cannot drift from the signed package metadata.
 The static `index.html` loads `catalog-data.json`, generated from each package's latest
 non-revoked version. The verifier checks both against repository sources. The website can
 resolve GitHub Release mirrors for public download counts and falls back to the Pages ZIP.
-The [version manifest](../CONTRIBUTING.md#简介与正文) supplies all copy and display options.
+The [version manifest](../templates/plugin/README.md#清单与素材检查) supplies all copy and display options.
 
 For each signed ZIP target, the publisher derives the English summary and optional localized
 `marketplaceListing` from that exact version. Consumers use the

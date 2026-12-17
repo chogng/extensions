@@ -1,0 +1,52 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "version": "1.2.2",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Track issues, projects, and cycles in Linear.",
+    "zh-CN": "跟踪 Linear 中的事项、项目和周期。"
+  },
+  "description": {
+    "en": "Connect a Linear account to review open issues in the current cycle, find blocked tasks, or summarize project progress. The bundled workflow checks the latest issue details before reassigning work or updating a status. Analyze supplied issue dependencies and cycles locally with Node.js 20+.",
+    "zh-CN": "连接 Linear 账号后，可以查看当前周期内未完成的事项，找出受阻的任务，或汇总项目进展。随插件提供的工作流会先查看事项的最新信息，再重新分配任务或更新状态。可用 Node.js 20+ 在本地梳理所提供事项的依赖并识别循环依赖。"
+  },
+  "servers": {
+    "linear-dependencies": {
+      "label": {
+        "en": "Linear dependency analysis",
+        "zh-CN": "Linear 依赖分析"
+      },
+      "api_url": null,
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/linear-dependencies.mjs",
+      "mcp_runtimes": {
+        "type": "node",
+        "version": ">=20",
+        "dependencies": []
+      },
+      "tools": [
+        "analyze_dependencies"
+      ]
+    },
+    "linear": {
+      "api_url": null,
+      "mcp_url": "https://mcp.linear.app/mcp",
+      "auth": "oauth",
+      "tools": []
+    }
+  },
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/linear-dependencies.mjs"
+    }
+  ]
+}

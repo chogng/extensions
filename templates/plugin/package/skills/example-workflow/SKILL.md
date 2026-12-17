@@ -1,9 +1,7 @@
 ---
 name: example-workflow
-description: Demonstrates a workflow backed by the Example Service Connector.
+description: Look up task deadlines and owners in Example.
 ---
 
-# Example workflow
-
-Use the Plugin's Connector to complete one focused workflow. Replace this example with real
-integration instructions and document every required permission.
+Use `list_tasks` to find tasks in the requested date range. Use `get_task` for the
+selected task. Report the owner and deadline, and mention missing values explicitly.

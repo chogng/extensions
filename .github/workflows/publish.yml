@@ -81,7 +81,7 @@ jobs:
           shopt -s nullglob
           for catalog_path in catalog/*/*/*.json src/*/*/*/plugin.json; do
             if grep -Fxq "unpublished  $catalog_path" policy/archived-releases.sha256; then continue; fi
-            package_id="$(jq -er '.id // (.extensions["io.github.chogng.extensions"].publisher + "/" + .name)' "$catalog_path")"
+            package_id="$(jq -er --slurpfile owners policy/plugin-owners.json -f tools/package-id.jq "$catalog_path")"
             version="$(jq -r '.version' "$catalog_path")"
             release_key="${package_id//\//--}"
             release_tag="package-${release_key}-v${version}"
@@ -166,7 +166,8 @@ jobs:
           shopt -s nullglob
           for catalog_path in catalog/*/*/*.json src/*/*/*/plugin.json; do
             if grep -Fxq "unpublished  $catalog_path" policy/archived-releases.sha256; then continue; fi
-            package_path="$(jq -er '(.id // (.extensions["io.github.chogng.extensions"].publisher + "/" + .name)) + "/" + .version' "$catalog_path")"
+            package_id="$(jq -er --slurpfile owners policy/plugin-owners.json -f tools/package-id.jq "$catalog_path")"
+            package_path="$package_id/$(jq -er '.version' "$catalog_path")"
             check_marketplace_path "targets/packages/${package_path}.zip"
             if jq -e '(.icon // .extensions["io.github.chogng.extensions"].icon) != null' "$catalog_path" >/dev/null; then
               check_marketplace_path "targets/packages/${package_path}/icon.svg"

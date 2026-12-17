@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { exercise } from '../../local_analysis.mjs';
 
-if (['1.2.0', '1.2.1'].includes(process.argv[2])) {
+if (['1.2.0', '1.2.1', '1.2.2'].includes(process.argv[2])) {
   const issues = [[], ['A-3'], ['A-2'], ['A-2', 'B-1'], ['A-5']].map((blockedBy, i) =>
     ({ id: 'A-' + (i + 1), blockedBy }));
   const [result, duplicate, invalid] = exercise('linear', 'linear-dependencies', 'analyze_dependencies', [

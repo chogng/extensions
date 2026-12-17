@@ -4,6 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::mcp_runtime::RuntimeLock;
@@ -49,10 +50,24 @@ struct Listing {
     localizations: Vec<LocalizationDeclaration>,
     #[serde(default)]
     mcp_runtimes: BTreeMap<String, RuntimeLock>,
+    #[serde(rename = "mcp_runtimes")]
+    single_runtime: Option<RuntimeLock>,
+    #[serde(rename = "api_url")]
+    api_url: Option<String>,
+    tools: Option<Vec<String>>,
+    #[serde(default)]
+    mcp_previews: BTreeMap<String, crate::model::McpPreview>,
 }
 
-fn object(bytes: &[u8]) -> Result<Value, String> {
-    let value: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+mod source;
+pub(crate) use source::compile_source;
+
+fn object(bytes: &[u8]) -> Result<(Value, Option<Vec<u8>>, bool), String> {
+    let compiled = compile_source(bytes, None)?;
+    let plugin = compiled
+        .as_ref()
+        .map_or(bytes, |files| files.plugin.as_slice());
+    let value: Value = serde_json::from_slice(plugin).map_err(|e| e.to_string())?;
     let fields = value.as_object().ok_or("expected a plugin object")?;
     for (key, field) in fields {
         let valid = match key.as_str() {
@@ -77,11 +92,16 @@ fn object(bytes: &[u8]) -> Result<Value, String> {
     if value["$schema"] != SCHEMA {
         return Err(format!("expected {SCHEMA}"));
     }
-    Ok(value)
+    let generated = compiled.is_some();
+    Ok((value, compiled.and_then(|files| files.mcp), generated))
 }
 
-pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String> {
-    let mut plugin = object(bytes)?;
+pub(crate) fn parse(
+    root: &Path,
+    bytes: &[u8],
+    release_date: impl FnOnce() -> Result<String, String>,
+) -> Result<PackageManifest, String> {
+    let (mut plugin, inline, generated) = object(bytes)?;
     let name = plugin["name"]
         .as_str()
         .filter(|s| s.len() <= 64)
@@ -101,6 +121,13 @@ pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String
         .and_then(|ext| ext.get_mut(NAMESPACE))
         .filter(|value| value.is_object())
         .ok_or("missing registry extension")?;
+    for (flat, named) in [("mcp_runtimes", "mcpRuntimes"), ("tools", "mcpPreviews")] {
+        if let Some(value) = registry.get(flat)
+            && (value.is_null() || registry.get(named).is_some())
+        {
+            return Err(format!("expected a non-null {flat} without {named}"));
+        }
+    }
     let mut listing: Listing = serde_json::from_value(registry.take())
         .map_err(|e| format!("invalid extensions.{NAMESPACE}: {e}"))?;
     let id = PackageId::new(format!("{}/{name}", listing.publisher))?;
@@ -150,22 +177,40 @@ pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String
             }
         }
     }
-    if root
-        .join("mcp.json")
-        .try_exists()
-        .map_err(|e| e.to_string())?
-    {
-        for (id, server) in servers(root)? {
-            if matches!(server, Server::Stdio { .. }) {
-                listing.mcp_runtimes.remove(&id);
-            }
-            capabilities.push(Capability {
-                kind: CapabilityKind::Mcp,
-                id,
-                path: PackagePath::new("mcp.json")?,
-                runtime: None,
-            });
+    let declared = servers(root, inline)?;
+    let single_preview = listing.tools.is_some() || listing.api_url.is_some();
+    if listing.single_runtime.is_some() || single_preview {
+        if declared.len() != 1 {
+            return Err("mcp_runtimes, api_url and tools require exactly one MCP server".into());
         }
+        let (id, server) = declared.first_key_value().expect("one MCP server");
+        if listing.single_runtime.is_some() && !matches!(server, Server::Stdio { .. }) {
+            return Err("mcp_runtimes requires a single stdio server".into());
+        }
+        if single_preview {
+            if !listing.mcp_previews.is_empty() {
+                return Err("use api_url and tools or per-server mcpPreviews".into());
+            }
+            listing.mcp_previews.insert(
+                id.clone(),
+                crate::model::McpPreview {
+                    api_url: listing.api_url,
+                    tools: listing.tools.unwrap_or_default(),
+                    ..Default::default()
+                },
+            );
+        }
+    }
+    for (id, server) in declared {
+        if matches!(server, Server::Stdio { .. }) {
+            listing.mcp_runtimes.remove(&id);
+        }
+        capabilities.push(Capability {
+            kind: CapabilityKind::Mcp,
+            id,
+            path: PackagePath::new("mcp.json")?,
+            runtime: None,
+        });
     }
     if !listing.mcp_runtimes.is_empty() {
         return Err("mcpRuntimes requires a matching stdio server".into());
@@ -179,8 +224,13 @@ pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String
         display_name: listing.display_name,
         description,
         developer: plugin["author"]["name"].as_str().map(str::to_owned),
-        updated_at: listing.updated_at,
+        updated_at: if generated {
+            Some(release_date()?)
+        } else {
+            listing.updated_at
+        },
         overview: listing.overview,
+        mcp_previews: listing.mcp_previews,
         homepage: plugin["homepage"].as_str().map(str::to_owned),
         show_download_count: listing.show_download_count,
         legacy_license: None,
@@ -196,7 +246,7 @@ pub(crate) fn parse(root: &Path, bytes: &[u8]) -> Result<PackageManifest, String
     Ok(manifest)
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct Servers {
     #[serde(rename = "$schema")]
@@ -205,7 +255,7 @@ struct Servers {
     servers: BTreeMap<String, Server>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(tag = "type", deny_unknown_fields)]
 enum Server {
     #[serde(rename = "streamable-http")]
@@ -218,8 +268,14 @@ enum Server {
     },
 }
 
-fn servers(root: &Path) -> Result<BTreeMap<String, Server>, String> {
-    let bytes = crate::validate::read_regular(&root.join("mcp.json"), 65536)?;
+fn servers(root: &Path, inline: Option<Vec<u8>>) -> Result<BTreeMap<String, Server>, String> {
+    let path = root.join("mcp.json");
+    let bytes = match (inline, path.try_exists().map_err(|e| e.to_string())?) {
+        (Some(_), true) => return Err("inline MCP and mcp.json cannot be combined".into()),
+        (Some(bytes), false) => bytes,
+        (None, true) => crate::validate::read_regular(&path, 65536)?,
+        (None, false) => return Ok(BTreeMap::new()),
+    };
     let config: Servers =
         serde_json::from_slice(&bytes).map_err(|e| format!("invalid mcp.json: {e}"))?;
     if config.schema != MCP_SCHEMA || config.servers.is_empty() {
@@ -229,7 +285,14 @@ fn servers(root: &Path) -> Result<BTreeMap<String, Server>, String> {
 }
 
 pub(crate) fn definition(root: &Path, id: &str) -> Result<McpDefinition, String> {
-    match servers(root)?.remove(id).ok_or("missing MCP server")? {
+    let (plugin, inline, _) = object(&crate::validate::read_regular(
+        &root.join("plugin.json"),
+        1024 * 1024,
+    )?)?;
+    match servers(root, inline)?
+        .remove(id)
+        .ok_or("missing MCP server")?
+    {
         Server::Http { url } => {
             crate::model::validate_credential_free_https_url(&url, "MCP endpoint")?;
             Ok(McpDefinition::Http {
@@ -252,12 +315,10 @@ pub(crate) fn definition(root: &Path, id: &str) -> Result<McpDefinition, String>
                     .strip_prefix("./")
                     .ok_or("packaged stdio command must start with ./")?,
             )?;
-            let plugin = object(&crate::validate::read_regular(
-                &root.join("plugin.json"),
-                1024 * 1024,
-            )?)?;
-            let runtime = plugin["extensions"][NAMESPACE]["mcpRuntimes"]
-                .get(id)
+            let listing = &plugin["extensions"][NAMESPACE];
+            let runtime = listing
+                .get("mcp_runtimes")
+                .or_else(|| listing["mcpRuntimes"].get(id))
                 .map(|value| serde_json::from_value(value.clone()))
                 .transpose()
                 .map_err(|e| e.to_string())?;

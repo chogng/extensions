@@ -9,6 +9,260 @@ use super::verify_archive_bytes;
 use super::write_deterministic_archive;
 use crate::model::PackageManifest;
 
+#[test]
+fn flat_source_builds_a_standard_release_and_preserves_the_previous_zip_manifest() {
+    use std::io::Read;
+
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/plugins/crossref");
+    let tmp = TempDir::new().unwrap();
+    let archive = |version: &str| {
+        let source = root.join(version);
+        let manifest = crate::validate::read_manifest(&source.join("plugin.json")).unwrap();
+        let snapshot = load_package(&source, &manifest).unwrap();
+        let path = tmp.path().join(format!("{version}.zip"));
+        write_deterministic_archive(&source, &path, manifest.updated_at.as_deref()).unwrap();
+        verify_archive_bytes(&fs::read(&path).unwrap(), &snapshot).unwrap();
+        let mut zip = ZipArchive::new(fs::File::open(&path).unwrap()).unwrap();
+        let mut bytes = Vec::new();
+        zip.by_name("plugin.json")
+            .unwrap()
+            .read_to_end(&mut bytes)
+            .unwrap();
+        let unpacked = tmp.path().join(version);
+        zip.extract(&unpacked).unwrap();
+        let standard = unpacked.join("plugin.json");
+        assert_eq!(crate::validate::read_manifest(&standard).unwrap(), manifest);
+        assert_eq!(
+            load_package(&unpacked, &manifest).unwrap().digest,
+            snapshot.digest
+        );
+        let config: serde_json::Value =
+            serde_json::from_slice(&fs::read(unpacked.join("mcp.json")).unwrap()).unwrap();
+        assert_eq!(config["$schema"], crate::agent::MCP_SCHEMA);
+        assert_eq!(
+            config["mcpServers"],
+            json!({"crossref":{
+                "type":"stdio", "command":"./server/crossref.py", "args":[]
+            }})
+        );
+        bytes
+    };
+
+    assert_eq!(
+        archive("0.1.0"),
+        fs::read(root.join("0.1.0/plugin.json")).unwrap()
+    );
+    let source: serde_json::Value =
+        serde_json::from_slice(&fs::read(root.join("0.1.1/plugin.json")).unwrap()).unwrap();
+    assert!(!root.join("0.1.1/mcp.json").exists());
+    assert_eq!(source["mcp_url"], serde_json::Value::Null);
+    assert_eq!(source["mcp_command"], "./server/crossref.py");
+    let output: serde_json::Value = serde_json::from_slice(&archive("0.1.1")).unwrap();
+    let listing = &output["extensions"][crate::agent::NAMESPACE];
+    assert_eq!(output["$schema"], crate::agent::SCHEMA);
+    assert_eq!(output["name"], source["id"]);
+    assert_eq!(output["author"]["name"], source["author"]);
+    assert_eq!(listing["publisher"], "ash");
+    assert_eq!(listing["displayName"], source["name"]);
+    assert_eq!(listing["uiTargets"], source["supported_windows"]);
+    assert_eq!(output["description"], source["summary"]["en"]);
+    assert_eq!(listing["translations"]["zh-CN"], source["summary"]["zh-CN"]);
+    assert_eq!(listing["overview"], source["description"]);
+    assert_eq!(listing["tools"], source["tools"]);
+    assert_eq!(listing["api_url"], "https://api.crossref.org");
+    assert_eq!(
+        output["extensions"]["io.github.chogng.ash"]["permissions"],
+        source["permissions"]
+    );
+}
+
+#[test]
+fn github_and_checks_install_independently_from_generated_archives() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/plugins");
+    let tmp = TempDir::new().unwrap();
+    for (id, version) in [("github", "0.2.2"), ("github-checks", "0.1.0")] {
+        let source = root.join(id).join(version);
+        let manifest = crate::validate::read_manifest(&source.join("plugin.json")).unwrap();
+        let snapshot = load_package(&source, &manifest).unwrap();
+        let path = tmp.path().join(format!("{id}.zip"));
+        write_deterministic_archive(&source, &path, manifest.updated_at.as_deref()).unwrap();
+        verify_archive_bytes(&fs::read(&path).unwrap(), &snapshot).unwrap();
+        let unpacked = tmp.path().join(id);
+        ZipArchive::new(fs::File::open(path).unwrap())
+            .unwrap()
+            .extract(&unpacked)
+            .unwrap();
+        let standard = crate::validate::read_manifest(&unpacked.join("plugin.json")).unwrap();
+        assert_eq!(standard, manifest);
+        assert_eq!(
+            load_package(&unpacked, &standard).unwrap().digest,
+            snapshot.digest
+        );
+        let read = |name: &str| {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(unpacked.join(name)).unwrap())
+                .unwrap()
+        };
+        let plugin = read("plugin.json");
+        let listing = &plugin["extensions"][crate::agent::NAMESPACE];
+        let ash = &plugin["extensions"]["io.github.chogng.ash"];
+        let servers = &read("mcp.json")["mcpServers"];
+        assert_eq!(servers.as_object().unwrap().len(), 1);
+        if id == "github" {
+            assert_eq!(
+                servers[id],
+                json!({"type":"streamable-http","url":"https://api.githubcopilot.com/mcp/"})
+            );
+            assert_eq!(listing["api_url"], "https://api.github.com");
+            assert_eq!(listing["tools"], json!([]));
+            assert!(listing.get("mcp_runtimes").is_none());
+            assert!(!unpacked.join("server").exists());
+            let connector = read("connectors/github.json");
+            assert_eq!(connector["authentication"], "oauth");
+            assert_eq!(connector["mcpServer"], id);
+            assert_eq!(
+                ash["credentialSlots"][0]["requiredFor"],
+                json!(["connector:github", "mcp:github"])
+            );
+        } else {
+            assert_eq!(servers[id]["type"], "stdio");
+            assert_eq!(servers[id]["command"], "./server/github-checks.mjs");
+            assert_eq!(listing["tools"], json!(["summarize_checks"]));
+            assert_eq!(listing["mcp_runtimes"]["type"], "node");
+            assert!(!unpacked.join("connectors").exists());
+            assert!(ash.get("credentialSlots").is_none());
+            assert_eq!(
+                ash["permissions"],
+                json!([{"type":"process","executable":"server/github-checks.mjs"}])
+            );
+        }
+    }
+}
+
+#[test]
+fn plugin_guide_starts_with_the_complete_template_manifest() {
+    let template = include_str!("../../../templates/plugin/package/plugin.json").trim();
+    let guide = include_str!("../../../templates/plugin/README.md");
+    let (_, example) = guide.split_once("```json\n").unwrap();
+    assert_eq!(example.split_once("\n```").unwrap().0, template);
+}
+
+#[test]
+fn inline_oauth_servers_have_independent_bindings_and_reject_duplicate_connectors() {
+    let mut source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../templates/plugin/package/plugin.json"
+    ))
+    .unwrap();
+    for field in ["auth", "mcp_url", "api_url", "tools"] {
+        source.as_object_mut().unwrap().remove(field);
+    }
+    source["servers"] = json!({
+        "docs":{"auth":"oauth","mcp_url":"https://example.invalid/docs","tools":[]},
+        "chat":{"auth":"oauth","mcp_url":"https://example.invalid/chat","tools":["read_chat"],
+            "connector":{"id":"messages"}}
+    });
+    let compile = |source: &serde_json::Value| {
+        crate::agent::compile_source(source.to_string().as_bytes(), None)
+    };
+    let compiled = compile(&source).unwrap().unwrap();
+    let plugin: serde_json::Value = serde_json::from_slice(&compiled.plugin).unwrap();
+    assert_eq!(compiled.connectors.len(), 2);
+    let slots = &plugin["extensions"]["io.github.chogng.ash"]["credentialSlots"];
+    assert_eq!(
+        slots[0]["requiredFor"],
+        json!(["connector:messages", "mcp:chat"])
+    );
+    assert_eq!(
+        slots[1]["requiredFor"],
+        json!(["connector:docs", "mcp:docs"])
+    );
+    source["servers"]["chat"]["connector"]["id"] = json!("docs");
+    assert!(compile(&source).is_err());
+}
+
+#[test]
+fn a_flat_source_cannot_choose_a_publisher_or_override_the_generated_fields() {
+    let source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../src/plugins/crossref/0.1.1/plugin.json"
+    ))
+    .unwrap();
+    for (key, value) in [
+        ("id", json!("unknown-owner")),
+        ("mcp_url", json!("https://example.org/mcp")),
+        ("mcp_command", json!(null)),
+        ("auth", json!("oauth")),
+        ("auth", json!("api-key")),
+        (
+            "servers",
+            json!({"second":{"mcp_url":"https://example.org/mcp"}}),
+        ),
+        ("mcp_args", json!("--search")),
+        ("publisher", json!("ash")),
+        ("source", json!("official")),
+        ("updated_at", json!("2026-01-01")),
+        ("extensions", json!({})),
+        ("author", json!({"name":"Ash"})),
+        ("summary", json!({"zh-CN":"查找论文"})),
+    ] {
+        let mut changed = source.clone();
+        changed[key] = value;
+        assert!(
+            crate::agent::compile_source(changed.to_string().as_bytes(), None).is_err(),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn inline_mcp_resolves_one_transport_and_rejects_an_ambiguous_source() {
+    let mut source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../src/plugins/crossref/0.1.1/plugin.json"
+    ))
+    .unwrap();
+    let root = TempDir::new().unwrap();
+    let path = root.path().join("plugin.json");
+    let read = |value: &serde_json::Value| {
+        fs::write(&path, value.to_string()).unwrap();
+        crate::validate::read_manifest(&path)
+    };
+    source["mcp_args"] = json!(["--public"]);
+    read(&source).unwrap();
+    assert!(
+        matches!(crate::agent::definition(root.path(), "crossref").unwrap(),
+        super::McpDefinition::Stdio {args, runtime:Some(_), ..} if args == ["--public"])
+    );
+    source["mcp_command"] = json!("./../outside");
+    read(&source).unwrap();
+    assert!(crate::agent::definition(root.path(), "crossref").is_err());
+
+    source.as_object_mut().unwrap().remove("mcp_command");
+    source["mcp_url"] = json!("https://example.org/mcp");
+    assert!(read(&source).is_err());
+    source.as_object_mut().unwrap().remove("mcp_args");
+    assert!(read(&source).is_err());
+    source.as_object_mut().unwrap().remove("mcp_runtimes");
+    source.as_object_mut().unwrap().remove("icon");
+    source.as_object_mut().unwrap().remove("permissions");
+    for name in ["LICENSE", "README.md"] {
+        fs::write(root.path().join(name), "sample").unwrap();
+    }
+    let manifest = read(&source).unwrap();
+    let snapshot = load_package(root.path(), &manifest).unwrap();
+    let preview = &snapshot.mcp_previews["crossref"];
+    assert_eq!(preview.hosting, "crossref_hosted");
+    assert_eq!(preview.mcp_url.as_deref(), Some("https://example.org/mcp"));
+    for invalid in [
+        json!(null),
+        json!("http://example.org/mcp"),
+        json!("https://token@example.org/mcp"),
+    ] {
+        let mut changed = source.clone();
+        changed["mcp_url"] = invalid;
+        assert!(read(&changed).is_err());
+    }
+    fs::write(root.path().join("mcp.json"), "{}").unwrap();
+    assert!(read(&source).unwrap_err().contains("cannot be combined"));
+}
+
 #[cfg(any(unix, windows))]
 #[test]
 fn scanning_and_archiving_reject_hard_links() {
@@ -20,10 +274,11 @@ fn scanning_and_archiving_reject_hard_links() {
     fs::hard_link(original, source.join("linked")).unwrap();
 
     assert!(matches!(
-        super::scan_and_digest(&source),
+        super::scan_and_digest(&source, None),
         Err(error) if error.contains("independent regular file")
     ));
-    let error = write_deterministic_archive(&source, &root.path().join("package.zip")).unwrap_err();
+    let error =
+        write_deterministic_archive(&source, &root.path().join("package.zip"), None).unwrap_err();
     assert!(error.contains("independent regular file"), "{error}");
 }
 
@@ -73,7 +328,7 @@ fn editor_assets_are_archived_unchanged_without_interpreting_host_owned_fields()
     assert!(package.consumer_metadata.is_empty());
     let archive_root = TempDir::new().unwrap();
     let archive_path = archive_root.path().join("editor.zip");
-    write_deterministic_archive(root.path(), &archive_path).unwrap();
+    write_deterministic_archive(root.path(), &archive_path, None).unwrap();
     let archive_bytes = fs::read(&archive_path).unwrap();
     verify_archive_bytes(&archive_bytes, &package).unwrap();
     let mut archive = ZipArchive::new(std::io::Cursor::new(archive_bytes)).unwrap();
@@ -212,8 +467,14 @@ fn bundled_mcp_requires_verified_archives_for_every_declared_target() {
     }
     let manifest = crate::model::PackagePath::new("mcp/package.json").unwrap();
     let validate = || {
-        let package = super::scan_and_digest(dir)?;
-        super::validate_mcp_manifest(dir, &manifest, "example", &package.entries)
+        let package = super::scan_and_digest(dir, None)?;
+        super::validate_mcp_manifest(
+            dir,
+            &manifest,
+            "example",
+            &package.entries,
+            &mut Default::default(),
+        )
     };
     let artifact = |target, platform| {
         json!({
@@ -706,7 +967,7 @@ fn deterministic_archive_preserves_executable_server_mode() {
     fs::set_permissions(&server, fs::Permissions::from_mode(0o755)).unwrap();
     let archive = root.path().join("package.zip");
 
-    write_deterministic_archive(root.path(), &archive).unwrap();
+    write_deterministic_archive(root.path(), &archive, None).unwrap();
 
     let mut zip = ZipArchive::new(fs::File::open(archive).unwrap()).unwrap();
     let entry = zip.by_name("server").unwrap();
@@ -743,7 +1004,7 @@ fn archive_verification_rejects_bytes_from_a_different_package() {
 
     let archive_root = TempDir::new().unwrap();
     let archive_path = archive_root.path().join("package.zip");
-    write_deterministic_archive(other_root.path(), &archive_path).unwrap();
+    write_deterministic_archive(other_root.path(), &archive_path, None).unwrap();
     let bytes = fs::read(archive_path).unwrap();
 
     let error = verify_archive_bytes(&bytes, &snapshot).unwrap_err();

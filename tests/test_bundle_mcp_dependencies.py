@@ -79,6 +79,34 @@ class OfflineDependenciesTests(unittest.TestCase):
             self.assertEqual(lock["dependencySource"], "bundled")
         self.assertEqual(json.loads((self.source / "plugin.json").read_bytes()), plugin)
 
+    def test_single_server_runtime_lock(self):
+        key = "io.github.chogng.extensions"
+        plugin = {"extensions": {key: {"mcp_runtimes": self.lock}}}
+        (self.source / "plugin.json").write_text(json.dumps(plugin))
+        self.assertEqual(bundler.stage(self.root, self.selector, self.output, self.archives), 1)
+        staged = json.loads((self.output / "plugin.json").read_bytes())
+        self.assertEqual(staged["extensions"][key]["mcp_runtimes"]["dependencySource"], "bundled")
+
+    def test_flat_source_preserves_the_authoring_format(self):
+        plugin = {"id": "example", "mcp_runtimes": self.lock, "tools": ["search"]}
+        (self.source / "plugin.json").write_text(json.dumps(plugin))
+        self.assertEqual(bundler.stage(self.root, self.selector, self.output, self.archives), 1)
+        staged = json.loads((self.output / "plugin.json").read_bytes())
+        self.assertEqual(staged["mcp_runtimes"].pop("dependencySource"), "bundled")
+        self.assertEqual(staged, plugin)
+
+    def test_flat_servers_stage_only_their_local_locks(self):
+        plugin = {"id": "example", "servers": {
+            "public": {"mcp_url": "https://example.org/mcp", "auth": None},
+            "one": {"mcp_runtimes": self.lock}, "two": {"mcp_runtimes": self.lock},
+        }}
+        (self.source / "plugin.json").write_text(json.dumps(plugin))
+        self.assertEqual(bundler.stage(self.root, self.selector, self.output, self.archives), 1)
+        staged = json.loads((self.output / "plugin.json").read_bytes())
+        for key in ("one", "two"):
+            self.assertEqual(staged["servers"][key]["mcp_runtimes"].pop("dependencySource"), "bundled")
+        self.assertEqual(staged, plugin)
+
     def test_invalid_archive_leaves_no_output(self):
         self.archive.write_bytes(b"changed")
         with self.assertRaisesRegex(ValueError, "SHA-256"):

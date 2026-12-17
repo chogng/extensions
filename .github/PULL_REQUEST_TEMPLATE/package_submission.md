@@ -1,7 +1,6 @@
 ## Marketplace package release
 
-- Package type: <!-- plugin / skill / language / editor / theme / localization -->
-- Source: <!-- official / thirdParty -->
+- Package type: <!-- plugin / skill -->
 - Package ID: <!-- publisher/name -->
 - Version:
 - Capabilities:
@@ -16,12 +15,12 @@
 
 ## Supply-chain checklist
 
-- [ ] I used the matching template and family directory in `docs/package-authoring.md`.
-- [ ] The release has one Agent Plugins 1.0 manifest at `src/<family>/<name>/<version>/plugin.json`.
-- [ ] I checked `packageType`, publisher, `source`, `uiTargets` and capabilities against the actual package.
-- [ ] A Plugin declares a `connector` or `mcp`. Standalone workflows use the Skill family.
-- [ ] The version manifest contains all Marketplace copy and display settings. For official Plugins
-      the English `description`, Chinese `translations.zh-CN` and bilingual `overview` are present.
+- [ ] I used the matching template and family directory in `CONTRIBUTING.md`.
+- [ ] The release has one source manifest at `src/<family>/<id>/<version>/plugin.json`.
+- [ ] I checked the registered publisher, supported windows and capabilities.
+- [ ] The plugin provides a connector, MCP service, CLI or supported asset. Standalone workflows use the Skill family.
+- [ ] Official plugins provide English and Simplified Chinese `summary` and `description` entries.
+
 - [ ] I preserved published versions and used a fresh version that has never been revoked.
 - [ ] The package contains no token, cookie, private key, credential, or user data.
 - [ ] Every capability path is package-relative and every permission is necessary.

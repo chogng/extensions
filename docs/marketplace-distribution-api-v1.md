@@ -95,6 +95,39 @@ Select the requested language or fall back to `en`. Treat both fields as plain t
 listing is absent, use the manifest description alone. Copy belongs to the exact release.
 Website options `homepage` and `showDownloadCount` stay out of the v1 wire manifest.
 
+## MCP previews
+
+The signed ZIP target may include `marketplaceMcpPreviews`, keyed by declared MCP
+capability ID. The publisher emits one entry per server. The strict
+`marketplaceCatalog.manifest` stays unchanged.
+
+| Field | Signed value |
+| --- | --- |
+| `hosting` | `local` for stdio or `<server-id>_hosted` for a remote service |
+| `api_url` | Optional public HTTPS base URL of the upstream API, omitted when the author leaves it unset or supplies `null` |
+| `mcp_url` | Public HTTPS MCP endpoint, or `null` for local servers and endpoints with credentials, query parameters, fragments or no displayable address |
+| `tools` | Raw public tool names in declaration order, or `[]` when unspecified |
+| `label`, `description` | Optional localized text from the [release](../templates/plugin/README.md#工具预览与连接器) |
+| `connectors` | Optional map of connector IDs to display names derived from each connector's `mcpServer` binding |
+
+A server running locally can call an external API. The API address is display data
+and grants no permissions. Only the transport between the
+client and the MCP server determines `hosting` and `mcp_url`. For example
+
+```json
+{
+  "marketplaceMcpPreviews": {
+    "search": { "hosting": "local", "api_url": "https://api.example.org", "mcp_url": null, "tools": ["search_papers"] },
+    "library": { "hosting": "library_hosted", "mcp_url": "https://example.org/mcp", "tools": [] }
+  }
+}
+```
+
+Consumers match the source, package, version and digest before showing the preview.
+Ignore missing or invalid preview data. Show each unbound server separately. A binding
+groups the preview under its connector and grants no account or tool authority. Only
+the installed runtime supplies connection actions and the current tool list.
+
 ## Developer and discovery metadata
 
 The signed target may include `marketplaceListing.developer` (plain name) and

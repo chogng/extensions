@@ -45,10 +45,18 @@ def update(root, identity, rule, metadata, write=False):
     if any(r["id"] == identity and semver(r["version"]) >= semver(old) for r in revoked):
         raise ValueError(f"{identity}: review revocations before resuming updates")
     manifest = json.loads((current / "plugin.json").read_bytes())
-    listing = manifest["extensions"]["io.github.chogng.extensions"]
-    if (manifest["name"], listing["publisher"], manifest["version"], listing["source"], listing["packageType"]) != (
-        name, publisher, old, "thirdParty", kind
-    ):
+    flat = "id" in manifest
+    if flat:
+        listing = manifest
+        owners = json.loads((root / "policy/plugin-owners.json").read_bytes())
+        owner = owners.get(manifest["id"], {})
+        declared = (manifest["id"], owner.get("publisher"), manifest["type"])
+        source = owner.get("source")
+    else:
+        listing = manifest["extensions"]["io.github.chogng.extensions"]
+        declared = (manifest["name"], listing["publisher"], listing["packageType"])
+        source = listing["source"]
+    if declared != (name, publisher, kind) or manifest["version"] != old or source != "thirdParty":
         raise ValueError(f"{identity}: expected a matching third-party manifest")
     docs = ["README.md", "THIRD_PARTY_NOTICES.md"]
     if "cli" in rule:
@@ -61,9 +69,14 @@ def update(root, identity, rule, metadata, write=False):
             raise ValueError(f"{identity}: expected a packaged CLI launcher")
         docs.extend(path.relative_to(current) for path in current.glob("skills/*/SKILL.md"))
     elif "server" in rule:
-        server = json.loads((current / "mcp.json").read_bytes())["mcpServers"][rule["server"]]
-        command = server["command"]
-        if server["type"] != "stdio" or not re.fullmatch(r"\./server/[\w.-]+", command):
+        if flat:
+            servers = manifest.get("servers", {manifest.get("mcp_id", name): manifest})
+            server = servers.get(rule["server"], {})
+            command = server.get("mcp_command", "") if not server.get("mcp_url") else ""
+        else:
+            server = json.loads((current / "mcp.json").read_bytes())["mcpServers"][rule["server"]]
+            command = server["command"] if server["type"] == "stdio" else ""
+        if not re.fullmatch(r"\./server/[\w.-]+", command):
             raise ValueError(f"{identity}: expected a packaged stdio launcher")
     else:
         command = rule["script"]
@@ -100,7 +113,7 @@ def update(root, identity, rule, metadata, write=False):
         dest = Path(tmp) / new
         shutil.copytree(current, dest)
         manifest["version"] = new
-        if "updatedAt" in listing:
+        if not flat and "updatedAt" in listing:
             listing["updatedAt"] = datetime.now(timezone.utc).date().isoformat()
         (dest / "plugin.json").write_bytes(
             (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()

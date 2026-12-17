@@ -11,7 +11,11 @@ from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
 PACKAGE = Path(__file__).resolve().parents[3] / "src/plugins/science" / sys.argv.pop(1)
-SERVERS = json.loads((PACKAGE / "mcp.json").read_bytes())["mcpServers"]
+sys.path.insert(0, str(PACKAGE.parents[3] / "tests"))
+from release import mcp_servers
+
+MANIFEST = json.loads((PACKAGE / "plugin.json").read_bytes())
+SERVERS = mcp_servers(PACKAGE, MANIFEST)
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(PACKAGE / "server"))
 LEGACY = PACKAGE.name == "0.3.0"
@@ -41,7 +45,10 @@ def call(name, server="science", error=False, **args):
 
 class Science(unittest.TestCase):
     def test_agent_window_only(self):
-        manifests = json.loads((PACKAGE / "plugin.json").read_bytes())["extensions"]
+        if "supported_windows" in MANIFEST:
+            self.assertEqual(MANIFEST["supported_windows"], ["agents"])
+            return
+        manifests = MANIFEST["extensions"]
         for namespace in ("io.github.chogng.extensions", "io.github.chogng.ash"):
             self.assertEqual(manifests[namespace]["uiTargets"], ["agents"])
 
@@ -60,7 +67,7 @@ class Science(unittest.TestCase):
 
     def test_discovery(self):
         manifest = json.loads((PACKAGE / "plugin.json").read_bytes())
-        permissions = manifest["extensions"]["io.github.chogng.ash"]["permissions"]
+        permissions = manifest["permissions"] if "id" in manifest else manifest["extensions"]["io.github.chogng.ash"]["permissions"]
         expected = {"science": {"inspect_dataset", "create_report", "create_3d_plot", "verify_report"}}
         if LEGACY:
             expected["literature"] = {"search_papers", "lookup_doi"}

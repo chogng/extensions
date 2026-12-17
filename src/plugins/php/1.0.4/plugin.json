@@ -1,0 +1,41 @@
+{
+  "id": "php",
+  "name": "PHP Language Support Tree-sitter Syntax",
+  "version": "1.0.4",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "Tree-sitter highlighting, outline and folding for PHP Language Support.",
+    "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+  },
+  "description": {
+    "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+    "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+  },
+  "languages": [
+    {
+      "id": "php",
+      "displayName": "PHP",
+      "aliases": [
+        "PHP"
+      ],
+      "fileExtensions": [
+        ".php",
+        ".php4",
+        ".php5",
+        ".phtml",
+        ".ctp"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

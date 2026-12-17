@@ -73,18 +73,29 @@ pub(crate) fn validate_repository(repository_root: &Path) -> Result<ValidatedRep
         collect_catalog_files(&repository_root.join("catalog"), &mut catalogs)?;
     }
     let mut submissions = Vec::new();
-    for package_type in PackageType::all() {
-        let template = repository_root
-            .join("templates")
-            .join(package_type.to_string());
-        if package_type != PackageType::Mcp {
-            let expected = if package_type == PackageType::Skill {
-                PackageType::Skill
-            } else {
-                PackageType::Plugin
-            };
-            validate_template(&template, expected)?;
+    let templates = repository_root.join("templates");
+    validate_template(&templates.join("plugin/package"), PackageType::Plugin)?;
+    validate_template(&templates.join("skill/package"), PackageType::Skill)?;
+    for asset in [
+        PackageType::Language,
+        PackageType::Editor,
+        PackageType::Theme,
+        PackageType::Localization,
+    ] {
+        let example = templates.join("plugin/examples").join(asset.to_string());
+        let manifest = validate_template(&example, PackageType::Plugin)?;
+        if !manifest
+            .capabilities
+            .iter()
+            .any(|cap| cap.asset_type() == Some(asset))
+        {
+            return Err(format!(
+                "{} must include a {asset} asset",
+                example.display()
+            ));
         }
+    }
+    for package_type in PackageType::all() {
         let source_root = repository_root
             .join("src")
             .join(package_type.family_directory());
@@ -355,20 +366,19 @@ fn validate_release(
     })
 }
 
-fn validate_template(template_root: &Path, expected_type: PackageType) -> Result<(), String> {
-    if template_root.join("catalog.json").exists() {
-        return Err("templates must use package/plugin.json only".into());
+fn validate_template(root: &Path, expected_type: PackageType) -> Result<PackageManifest, String> {
+    if root.join("catalog.json").exists() {
+        return Err(format!("{} must use plugin.json only", root.display()));
     }
-    let manifest = read_manifest(&template_root.join("package/plugin.json"))?;
+    let manifest = read_manifest(&root.join("plugin.json"))?;
     if manifest.package_type != expected_type {
         return Err(format!(
-            "{} must declare packageType '{}'",
-            template_root.display(),
-            expected_type
+            "{} must declare packageType '{expected_type}'",
+            root.display()
         ));
     }
-    load_package(&template_root.join("package"), &manifest)?;
-    Ok(())
+    load_package(root, &manifest)?;
+    Ok(manifest)
 }
 
 pub(crate) fn read_regular(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
@@ -386,8 +396,10 @@ pub(crate) fn read_regular(path: &Path, limit: u64) -> Result<Vec<u8>, String> {
 pub(crate) fn read_manifest(path: &Path) -> Result<PackageManifest, String> {
     let bytes = read_regular(path, MAX_CATALOG_MANIFEST_BYTES)?;
     if path.file_name().is_some_and(|name| name == "plugin.json") {
-        let manifest = crate::agent::parse(path.parent().unwrap(), &bytes)
-            .map_err(|error| format!("{}: {error}", path.display()))?;
+        let manifest = crate::agent::parse(path.parent().unwrap(), &bytes, || {
+            crate::history::release_date(path.parent().unwrap(), "HEAD", "plugin.json")
+        })
+        .map_err(|error| format!("{}: {error}", path.display()))?;
         manifest
             .validate_new_release()
             .map_err(|error| format!("{}: {error}", path.display()))?;

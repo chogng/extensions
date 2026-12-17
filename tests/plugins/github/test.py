@@ -16,7 +16,7 @@ capabilities = {item["kind"]: item for item in manifest["capabilities"]
 
 assert manifest["uiTargets"] == ["ide", "agents"]
 assert {"connector", "mcp", "skill"} <= capabilities.keys()
-connector = json.loads((package / capabilities["connector"]["path"]).read_bytes())
+connector = capabilities["connector"].get("declaration") or json.loads((package / capabilities["connector"]["path"]).read_bytes())
 server = server_definition(package, capabilities["mcp"])
 assert connector["mcpServer"] == capabilities["mcp"]["id"] == "github"
 assert server["transport"] == "http"

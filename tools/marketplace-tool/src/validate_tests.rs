@@ -266,3 +266,171 @@ fn agent_plugins_discover_fixed_components_and_reject_duplicate_declarations() {
             .contains("schemaVersion")
     );
 }
+
+#[test]
+fn previews_are_signed_separately_and_bind_only_declared_servers() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    for file in ["README.md", "LICENSE"] {
+        std::fs::write(root.join(file), "Sample").unwrap();
+    }
+    std::fs::write(
+        root.join("mcp.json"),
+        json!({
+            "$schema": crate::agent::MCP_SCHEMA,
+            "mcpServers": {
+                "public": {"type":"streamable-http", "url":"https://example.org/public"},
+                "private": {"type":"streamable-http", "url":"https://example.org/private"}
+            }
+        })
+        .to_string(),
+    )
+    .unwrap();
+    std::fs::create_dir(root.join("connectors")).unwrap();
+    std::fs::write(
+        root.join("connectors/team.json"),
+        json!({
+            "id":"team","displayName":"Team","mcpServer":"private","authentication":"oauth"
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let path = root.join("plugin.json");
+    let read = |previews: Value| {
+        let plugin = json!({
+            "$schema":crate::agent::SCHEMA, "name":"demo", "version":"1.0.0", "description":"Demo",
+            "extensions":{(crate::agent::NAMESPACE):{
+                "publisher":"example","packageType":"plugin","source":"thirdParty","displayName":"Demo",
+                "mcpPreviews":previews,
+                "capabilities":[{"kind":"connector","id":"team","path":"connectors/team.json"}]
+            }}
+        });
+        std::fs::write(&path, plugin.to_string()).unwrap();
+        super::read_manifest(&path)
+    };
+    for invalid in [
+        json!({"missing":{"tools":["list"]}}),
+        json!({"public":{"tools":["list","list"]}}),
+        json!({"public":{"tools":["bad name"]}}),
+        json!({"public":{"tools":[],"connectors":{"team":"Other"}}}),
+        json!({"public":{"tools":[],"label":{"zh-CN":"检索"}}}),
+        json!({"public":{"tools":[],"description":{"en":"bad\ntext"}}}),
+    ] {
+        assert!(read(invalid).is_err());
+    }
+    let preview = json!({"label":{"en":"Search","zh-CN":"检索"},"tools":["find","get"]});
+    let manifest = read(json!({"public":preview})).unwrap();
+    let snapshot = crate::package::load_package(root, &manifest).unwrap();
+    let signed = crate::metadata::package_metadata(&manifest, &snapshot);
+    assert!(
+        signed["marketplaceCatalog"]["manifest"]
+            .get("mcpPreviews")
+            .is_none()
+    );
+    let entries = &signed["marketplaceMcpPreviews"];
+    assert_eq!(entries["public"]["label"], preview["label"]);
+    assert_eq!(entries["public"]["tools"], preview["tools"]);
+    assert_eq!(entries["public"]["hosting"], "public_hosted");
+    assert_eq!(entries["public"]["mcp_url"], "https://example.org/public");
+    assert_eq!(
+        entries["private"],
+        json!({"tools":[],"connectors":{"team":"Team"},"hosting":"private_hosted","mcp_url":"https://example.org/private"})
+    );
+}
+
+#[test]
+fn flat_server_fields_are_unambiguous_and_transport_supplies_hosting() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    for file in ["README.md", "LICENSE"] {
+        std::fs::write(root.join(file), "Demo").unwrap();
+    }
+    std::fs::create_dir(root.join("server")).unwrap();
+    let script = root.join("server/search.py");
+    std::fs::write(&script, "#!/usr/bin/env python3\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let read = |servers: Value, fields: Value| {
+        std::fs::write(
+            root.join("mcp.json"),
+            json!({
+                "$schema":crate::agent::MCP_SCHEMA,"mcpServers":servers
+            })
+            .to_string(),
+        )
+        .unwrap();
+        let mut listing = json!({"publisher":"example","packageType":"plugin","source":"thirdParty","displayName":"Demo"});
+        listing
+            .as_object_mut()
+            .unwrap()
+            .extend(fields.as_object().unwrap().clone());
+        let manifest = json!({
+            "$schema":crate::agent::SCHEMA,"name":"demo","version":"1.0.0","description":"Demo",
+            "extensions":{(crate::agent::NAMESPACE):listing}
+        });
+        std::fs::write(root.join("plugin.json"), manifest.to_string()).unwrap();
+        super::read_manifest(&root.join("plugin.json"))
+    };
+    let local = json!({"type":"stdio","command":"./server/search.py"});
+    let http = json!({"type":"streamable-http","url":"https://example.org/mcp?private=value"});
+    let lock = json!({"type":"python","version":"~3.13.0","dependencies":[]});
+    for invalid in [
+        json!({"mcp_runtimes":lock,"mcpRuntimes":{"search":lock}}),
+        json!({"mcp_runtimes":lock,"mcpRuntimes":{}}),
+        json!({"mcp_runtimes":null}),
+        json!({"tools":["a"],"mcpPreviews":{}}),
+        json!({"tools":null}),
+        json!({"tools":["a"],"mcpPreviews":{"search":{"tools":["a"]}}}),
+        json!({"tools":["a","a"]}),
+        json!({"api_url":"http://api.example.org"}),
+        json!({"api_url":"https://user:secret@api.example.org"}),
+        json!({"api_url":"https://api.example.org?token=secret"}),
+        json!({"api_url":"https://api.example.org#secret"}),
+        json!({"api_url":"https://api.example.org","mcpPreviews":{"search":{"tools":[]}}}),
+        json!({"hosting":"local","mcp_url":null}),
+    ] {
+        assert!(read(json!({"search":local}), invalid).is_err());
+    }
+    for fields in [
+        json!({"tools":["a"]}),
+        json!({"mcp_runtimes":lock}),
+        json!({"api_url":"https://api.example.org"}),
+    ] {
+        assert!(read(json!({"search":local,"another":http}), fields).is_err());
+    }
+    assert!(read(json!({"search":http}), json!({"mcp_runtimes":lock})).is_err());
+    let manifest = read(
+        json!({"search":local}),
+        json!({"api_url":"https://api.example.org"}),
+    )
+    .unwrap();
+    let snapshot = crate::package::load_package(root, &manifest).unwrap();
+    let signed = crate::metadata::package_metadata(&manifest, &snapshot);
+    assert_eq!(
+        signed["marketplaceMcpPreviews"]["search"],
+        json!({"api_url":"https://api.example.org","tools":[],"mcp_url":null,"hosting":"local"})
+    );
+    for (server, fields, hosting) in [
+        (
+            local,
+            json!({"tools":["find"],"mcp_runtimes":lock}),
+            "local",
+        ),
+        (
+            http,
+            json!({"tools":["find"],"api_url":null}),
+            "search_hosted",
+        ),
+    ] {
+        let manifest = read(json!({"search":server}), fields).unwrap();
+        let snapshot = crate::package::load_package(root, &manifest).unwrap();
+        let signed = crate::metadata::package_metadata(&manifest, &snapshot);
+        assert_eq!(
+            signed["marketplaceMcpPreviews"]["search"],
+            json!({"tools":["find"],"mcp_url":null,"hosting":hosting})
+        );
+    }
+}

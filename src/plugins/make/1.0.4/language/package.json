@@ -1,0 +1,42 @@
+{
+  "name": "make",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "makefile",
+        "aliases": [
+          "Makefile",
+          "makefile"
+        ],
+        "extensions": [
+          ".mak",
+          ".mk"
+        ],
+        "filenames": [
+          "Makefile",
+          "GNUmakefile",
+          "OCamlMakefile"
+        ],
+        "firstLine": "^#!\\s*/usr/bin/make\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "makefile",
+        "wasm": "grammars/make.wasm.gz",
+        "highlights": "queries/make.highlights.scm",
+        "tags": "queries/make.tags.scm",
+        "folds": "queries/make.folds.scm"
+      }
+    ]
+  }
+}

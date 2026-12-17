@@ -1,0 +1,46 @@
+{
+  "id": "crossref",
+  "name": "Crossref",
+  "version": "0.1.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Find papers by title or topic and check DOIs.",
+    "zh-CN": "按标题或主题查找论文，核对 DOI。"
+  },
+  "description": {
+    "en": "Search journal articles, conference papers and preprints, or enter a DOI to check the title, authors, publication and year. The local tool sends the search terms or DOI to Crossref and returns matching records and links.",
+    "zh-CN": "检索期刊论文、会议论文和预印本，或输入 DOI 核对标题、作者、出版物和年份。本地工具会将检索词或 DOI 发送给 Crossref，返回匹配的文献记录和链接。"
+  },
+  "api_url": "https://api.crossref.org",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/crossref.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_papers",
+    "lookup_doi"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/crossref.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "api.crossref.org"
+      ]
+    }
+  ]
+}

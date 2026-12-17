@@ -1,0 +1,34 @@
+{
+  "name": "dart",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "dart",
+        "aliases": [
+          "Dart"
+        ],
+        "extensions": [
+          ".dart"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "dart",
+        "wasm": "grammars/dart.wasm.gz",
+        "highlights": "queries/dart.highlights.scm",
+        "tags": "queries/dart.tags.scm",
+        "folds": "queries/dart.folds.scm"
+      }
+    ]
+  }
+}

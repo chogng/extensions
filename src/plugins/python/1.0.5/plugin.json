@@ -1,0 +1,46 @@
+{
+  "id": "python",
+  "name": "Python Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "Python language metadata, indentation configuration, and TextMate grammars.",
+    "zh-CN": "提供 Python 缩进配置和 TextMate 语法。"
+  },
+  "description": {
+    "en": "Edit Python scripts with indentation rules and syntax highlighting from the MagicPython grammars.",
+    "zh-CN": "编辑 Python 脚本时，编辑器会应用缩进规则并使用 MagicPython 语法高亮代码。"
+  },
+  "languages": [
+    {
+      "id": "python",
+      "displayName": "Python",
+      "aliases": [
+        "Python",
+        "py"
+      ],
+      "fileExtensions": [
+        ".py",
+        ".rpy",
+        ".pyw",
+        ".cpy",
+        ".gyp",
+        ".gypi",
+        ".pyi",
+        ".ipy",
+        ".pyt"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

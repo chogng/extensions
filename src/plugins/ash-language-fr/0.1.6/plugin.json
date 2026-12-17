@@ -1,0 +1,34 @@
+{
+  "id": "ash-language-fr",
+  "name": "Français for Ash",
+  "version": "0.1.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "show_download_count": false,
+  "summary": {
+    "en": "Partial French display-language catalog for Ash; untranslated messages use English.",
+    "zh-CN": "为 Ash 提供部分法语界面翻译。"
+  },
+  "description": {
+    "en": "Select Français as the display language. Messages without a French translation appear in English.",
+    "zh-CN": "将显示语言设为 Français 后，尚未翻译的文案会显示为英语。"
+  },
+  "localizations": [
+    {
+      "locale": "fr",
+      "languageName": "French",
+      "localizedLanguageName": "Français"
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "fr",
+      "path": "localization"
+    }
+  ]
+}

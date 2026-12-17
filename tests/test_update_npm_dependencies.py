@@ -39,6 +39,24 @@ class NpmUpdateTest(unittest.TestCase):
     def run_update(self, write=True, **changes):
         return update(self.root, "test/sample", self.rule, self.metadata | changes, write)
 
+    def test_flat_plugin_uses_registered_owner_and_retains_server_id(self):
+        (self.root / "policy").mkdir()
+        (self.root / "policy/plugin-owners.json").write_text('{"sample":{"publisher":"test","source":"thirdParty"}}')
+        manifest = {"id": "sample", "name": "Sample", "version": "1.0.9", "type": "plugin",
+                    "mcp_id": "mcp",
+                    "mcp_command": "./server/sample", "mcp_url": None}
+        (self.old / "mcp.json").unlink()
+        (self.old / "plugin.json").write_text(json.dumps(manifest))
+        self.rule["versioning"] = "patch"
+        self.assertTrue(self.run_update(version="2.0.0"))
+        updated = json.loads((self.base / "1.0.10/plugin.json").read_bytes())
+        self.assertEqual(updated["mcp_id"], "mcp")
+        self.assertNotIn("updated_at", updated)
+        self.assertNotIn("source", updated)
+        self.assertEqual((self.base / "1.0.10/server/sample").read_bytes(), b'"@test/sample@2.0.0"')
+        with self.assertRaises(ValueError):
+            update(self.root, "other/sample", self.rule, self.metadata)
+
     def test_cli_plugin_updates_launcher_and_bundled_skill(self):
         base = self.root / "src/plugins/playwright-cli"
         shutil.copytree(ROOT / "src/plugins/playwright-cli/0.1.26", base / "0.1.26")

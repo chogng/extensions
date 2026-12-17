@@ -1,0 +1,49 @@
+{
+  "id": "science",
+  "name": "Science",
+  "version": "0.4.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Analyze local CSV and TSV data, reproduce figures and start a literature review with separate research plugins.",
+    "zh-CN": "分析本地 CSV 和 TSV 数据，复现图表，搭配独立检索插件开展文献调研。"
+  },
+  "description": {
+    "en": "Open Science from the Agent Window Chat sidebar and choose a local dataset. Inspect columns, compare groups or plot two or three measurements. The interactive 3D report embeds the plotted data and opens offline. Each report includes a figure, sample counts, exclusions, input checksum and the Python code to verify the results. Reports stay in a new folder beside the source file. The model receives column names and results.\n\nLocal analysis works offline with Python 3.13. Install research plugins separately to find papers. For reviews, add the Literature Review skill.",
+    "zh-CN": "在 Agent Window 的 Chat 侧栏中打开 Science，指定本地数据文件，即可查看列信息、比较分组或绘制二维、三维散点图。三维报告包含绘图所用的测量值，可离线打开。报告记录样本量、排除项、数据校验值和复现用的 Python 代码，保存在原文件旁的新目录中。模型会收到列名和分析结果。\n\n本地分析可离线运行，托管版本使用 Python 3.13。检索文献需要另装数据库插件，撰写综述可搭配 Literature Review 技能。"
+  },
+  "api_url": null,
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/science.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "inspect_dataset",
+    "verify_report",
+    "create_3d_plot",
+    "create_report"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/science.py"
+    },
+    {
+      "type": "directory",
+      "access": "read"
+    },
+    {
+      "type": "directory",
+      "access": "write"
+    }
+  ]
+}

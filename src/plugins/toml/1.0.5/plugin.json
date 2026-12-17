@@ -1,0 +1,37 @@
+{
+  "id": "toml",
+  "name": "TOML Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "TOML language metadata, TextMate grammars, and Markdown frontmatter support.",
+    "zh-CN": "提供 TOML 语法和 Markdown 文件头支持。"
+  },
+  "description": {
+    "en": "Highlight TOML settings in configuration files and in Markdown front matter.",
+    "zh-CN": "编辑器会高亮配置文件和 Markdown 文件头中的 TOML 设置。"
+  },
+  "languages": [
+    {
+      "id": "toml",
+      "displayName": "TOML",
+      "aliases": [
+        "TOML"
+      ],
+      "fileExtensions": [
+        ".toml"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

@@ -1,0 +1,96 @@
+{
+  "id": "json",
+  "name": "JSON Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "JSON, JSON with Comments, JSON Lines, and code-snippet language metadata and TextMate grammars.",
+    "zh-CN": "为 JSON、带注释的 JSON、JSON Lines 和代码片段提供语法支持。"
+  },
+  "description": {
+    "en": "Edit JSON documents, settings files and snippet definitions with highlighting for each format.",
+    "zh-CN": "编辑 JSON 文档、设置文件和代码片段定义时，编辑器会按相应格式高亮语法。"
+  },
+  "languages": [
+    {
+      "id": "json",
+      "displayName": "JSON",
+      "aliases": [
+        "JSON",
+        "json"
+      ],
+      "fileExtensions": [
+        ".json",
+        ".bowerrc",
+        ".jscsrc",
+        ".webmanifest",
+        ".js.map",
+        ".css.map",
+        ".ts.map",
+        ".har",
+        ".jslintrc",
+        ".jsonld",
+        ".geojson",
+        ".ipynb",
+        ".vuerc",
+        ".tsbuildinfo"
+      ]
+    },
+    {
+      "id": "jsonc",
+      "displayName": "JSON with Comments",
+      "aliases": [
+        "JSON with Comments"
+      ],
+      "fileExtensions": [
+        ".jsonc",
+        ".eslintrc",
+        ".eslintrc.json",
+        ".jsfmtrc",
+        ".jshintrc",
+        ".swcrc",
+        ".hintrc",
+        ".babelrc",
+        ".toolset.jsonc",
+        ".ash-workspace",
+        ".code-workspace"
+      ]
+    },
+    {
+      "id": "jsonl",
+      "displayName": "JSON Lines",
+      "aliases": [
+        "JSON Lines",
+        "%jsonl.alias%",
+        "jsonl"
+      ],
+      "fileExtensions": [
+        ".jsonl",
+        ".ndjson"
+      ]
+    },
+    {
+      "id": "snippets",
+      "displayName": "Code Snippets",
+      "aliases": [
+        "Code Snippets",
+        "%snippets.alias%",
+        "snippets"
+      ],
+      "fileExtensions": [
+        ".code-snippets"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

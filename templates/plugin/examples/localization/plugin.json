@@ -1,0 +1,33 @@
+{
+  "id": "example-localization",
+  "name": "Example French Localization",
+  "version": "0.1.0",
+  "author": "Example",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "summary": {
+    "en": "A minimal product-independent locale catalog.",
+    "zh-CN": "示例界面翻译。"
+  },
+  "description": {
+    "en": "Use the bundled locale catalog in a compatible application.",
+    "zh-CN": "支持该目录格式的应用可以加载包内的翻译。"
+  },
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "localization-catalog",
+      "path": "localization"
+    }
+  ],
+  "localizations": [
+    {
+      "locale": "fr",
+      "languageName": "French",
+      "localizedLanguageName": "Français"
+    }
+  ]
+}

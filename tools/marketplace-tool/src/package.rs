@@ -44,6 +44,7 @@ enum ScannedEntryKind {
 }
 
 struct ScannedPackage {
+    connectors: BTreeMap<PackagePath, Vec<u8>>,
     digest: PackageDigest,
     entries: BTreeMap<PackagePath, ScannedEntryKind>,
     stats: PackageFileStats,
@@ -152,7 +153,7 @@ pub(crate) fn load_package(
     manifest: &PackageManifest,
 ) -> Result<PackageSnapshot, String> {
     let root = validate_root(root)?;
-    let scanned = scan_and_digest(&root)?;
+    let scanned = scan_and_digest(&root, manifest.updated_at.as_deref())?;
     if manifest.schema_version == 2
         && scanned.entries.keys().any(|path| {
             path.as_str() == ".marketplace/consumers"
@@ -177,10 +178,12 @@ pub(crate) fn load_package(
             .map_err(|error| format!("cannot read icon: {error}"))?;
         validate_icon(&bytes)?;
     }
-    let mcp_downloads = validate_capabilities(&root, manifest, &scanned.entries)?;
+    let mut mcp_previews = manifest.mcp_previews.clone();
+    let mcp_downloads = validate_capabilities(&root, manifest, &scanned, &mut mcp_previews)?;
     validate_package_layout(&root, manifest, &scanned.entries)?;
     let consumer_metadata = read_consumer_metadata(&root, manifest, &scanned.entries)?;
     Ok(PackageSnapshot {
+        mcp_previews,
         mcp_downloads,
         digest: scanned.digest,
         stats: scanned.stats,
@@ -213,7 +216,11 @@ pub(crate) fn write_package(submission: &Submission, targets_root: &Path) -> Res
         .ok_or_else(|| "package target has no parent directory".to_owned())?;
     fs::create_dir_all(parent)
         .map_err(|error| format!("{} cannot be created: {error}", parent.display()))?;
-    write_deterministic_archive(&submission.root, &destination)?;
+    write_deterministic_archive(
+        &submission.root,
+        &destination,
+        submission.manifest.updated_at.as_deref(),
+    )?;
     let archive = fs::read(&destination)
         .map_err(|error| format!("{} cannot be read: {error}", destination.display()))?;
     verify_archive_bytes(&archive, &submission.snapshot).map_err(|error| {
@@ -234,37 +241,46 @@ pub(crate) fn write_package(submission: &Submission, targets_root: &Path) -> Res
     Ok(())
 }
 
-pub(crate) fn write_deterministic_archive(source: &Path, destination: &Path) -> Result<(), String> {
+pub(crate) fn write_deterministic_archive(
+    source: &Path,
+    destination: &Path,
+    updated_at: Option<&str>,
+) -> Result<(), String> {
     // The ZIP uses filesystem component order. The digest uses portable path string order.
     let mut files = Vec::new();
-    walk_directory(source, source, &mut BTreeMap::new(), &mut files)?;
+    walk_directory(source, source, &mut BTreeMap::new(), &mut files, updated_at)?;
     files.sort_by(|a, b| a.1.cmp(&b.1));
     let output = fs::File::create(destination)
         .map_err(|error| format!("{} cannot be created: {error}", destination.display()))?;
     let mut archive = ZipWriter::new(output);
 
-    for (relative, path, expected) in files {
-        let metadata = fs::symlink_metadata(&path)
-            .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
-        if independent_file(&path, &metadata)? != Some(expected) {
-            return Err(format!(
-                "{} changed during archive creation",
-                path.display()
-            ));
-        }
+    for (relative, path, content) in files {
+        let (bytes, permissions) = match content {
+            FileContent::Generated(bytes) => (bytes, 0o644),
+            FileContent::Original(expected) => {
+                let metadata = fs::symlink_metadata(&path)
+                    .map_err(|error| format!("{} cannot be inspected: {error}", path.display()))?;
+                if independent_file(&path, &metadata)? != Some(expected) {
+                    return Err(format!(
+                        "{} changed during archive creation",
+                        path.display()
+                    ));
+                }
+                let bytes = fs::read(&path)
+                    .map_err(|error| format!("{} cannot be read: {error}", path.display()))?;
+                (bytes, archive_file_permissions(&metadata))
+            }
+        };
         let options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
             .compression_level(Some(9))
             .last_modified_time(DateTime::default())
-            .unix_permissions(archive_file_permissions(&metadata));
+            .unix_permissions(permissions);
         archive
             .start_file(relative.as_str(), options)
             .map_err(|error| format!("{} cannot be archived: {error}", path.display()))?;
         archive
-            .write_all(
-                &fs::read(&path)
-                    .map_err(|error| format!("{} cannot be read: {error}", path.display()))?,
-            )
+            .write_all(&bytes)
             .map_err(|error| format!("{} cannot be archived: {error}", path.display()))?;
     }
     archive
@@ -406,32 +422,59 @@ fn validate_root(root: &Path) -> Result<PathBuf, String> {
         .map_err(|error| format!("{} cannot be canonicalized: {error}", root.display()))
 }
 
-fn scan_and_digest(root: &Path) -> Result<ScannedPackage, String> {
+// Both the digest and the ZIP consume the same file projection. Standard
+// submissions keep the exact bytes of their checked-in manifests.
+enum FileContent {
+    Original(FileSnapshot),
+    Generated(Vec<u8>),
+}
+
+fn scan_and_digest(root: &Path, updated_at: Option<&str>) -> Result<ScannedPackage, String> {
     let mut entries = BTreeMap::new();
     let mut files = Vec::new();
-    walk_directory(root, root, &mut entries, &mut files)?;
+    walk_directory(root, root, &mut entries, &mut files, updated_at)?;
     files.sort_by(|left, right| left.0.cmp(&right.0));
 
     let mut hasher = Sha256::new();
     hasher.update(PACKAGE_DIGEST_DOMAIN);
     let mut total_bytes = 0_u64;
-    for (relative, absolute, expected) in &files {
+    for (relative, absolute, content) in &files {
+        let size = match content {
+            FileContent::Original(snapshot) => snapshot.size,
+            FileContent::Generated(bytes) => bytes.len() as u64,
+        };
         total_bytes = total_bytes
-            .checked_add(expected.size)
+            .checked_add(size)
             .ok_or_else(|| "package total size overflowed".to_owned())?;
         if total_bytes > MAX_PACKAGE_TOTAL_BYTES {
             return Err("package exceeds the 256 MiB total size limit".into());
         }
         update_length(&mut hasher, relative.as_str().len() as u64);
         hasher.update(relative.as_str().as_bytes());
-        update_length(&mut hasher, expected.size);
-        hash_file(&mut hasher, absolute, relative, *expected)?;
+        update_length(&mut hasher, size);
+        match content {
+            FileContent::Generated(bytes) => hasher.update(bytes),
+            FileContent::Original(snapshot) => {
+                hash_file(&mut hasher, absolute, relative, *snapshot)?
+            }
+        }
     }
+    let file_count = files.len() as u64;
+    let connectors = files
+        .into_iter()
+        .filter_map(|(path, _, content)| match content {
+            FileContent::Generated(bytes) if path.as_str().starts_with("connectors/") => {
+                Some((path, bytes))
+            }
+            _ => None,
+        })
+        .collect();
     Ok(ScannedPackage {
+        connectors,
         digest: PackageDigest::from_hex(hasher.finalize()),
         entries,
         stats: PackageFileStats {
-            file_count: files.len() as u64,
+            file_count,
             total_bytes,
         },
     })
@@ -441,7 +484,8 @@ fn walk_directory(
     root: &Path,
     directory: &Path,
     entries: &mut BTreeMap<PackagePath, ScannedEntryKind>,
-    files: &mut Vec<(PackagePath, PathBuf, FileSnapshot)>,
+    files: &mut Vec<(PackagePath, PathBuf, FileContent)>,
+    updated_at: Option<&str>,
 ) -> Result<(), String> {
     let mut children = fs::read_dir(directory)
         .map_err(|error| format!("{} cannot be read: {error}", directory.display()))?
@@ -466,7 +510,7 @@ fn walk_directory(
         }
         if metadata.is_dir() {
             entries.insert(relative, ScannedEntryKind::Directory);
-            walk_directory(root, &absolute, entries, files)?;
+            walk_directory(root, &absolute, entries, files, updated_at)?;
             continue;
         }
         let Some(snapshot) = independent_file(&absolute, &metadata)? else {
@@ -481,7 +525,48 @@ fn walk_directory(
             return Err("package exceeds the 10000-file limit".into());
         }
         entries.insert(relative.clone(), ScannedEntryKind::File);
-        files.push((relative, absolute, snapshot));
+        if relative.as_str() == "plugin.json" {
+            let bytes = crate::validate::read_regular(&absolute, 1024 * 1024)?;
+            let observed = fs::symlink_metadata(&absolute).map_err(|e| e.to_string())?;
+            if bytes.len() as u64 != snapshot.size
+                || independent_file(&absolute, &observed)? != Some(snapshot)
+            {
+                return Err("plugin.json changed during validation".into());
+            }
+            if let Some(compiled) = crate::agent::compile_source(&bytes, updated_at)? {
+                files.push((relative, absolute, FileContent::Generated(compiled.plugin)));
+                if !compiled.connectors.is_empty()
+                    && root
+                        .join("connectors")
+                        .try_exists()
+                        .map_err(|e| e.to_string())?
+                {
+                    return Err("inline connectors and connectors/ cannot be combined".into());
+                }
+                for (name, bytes) in compiled.connectors {
+                    if files.len() as u64 >= MAX_PACKAGE_FILES {
+                        return Err("package exceeds the 10000-file limit".into());
+                    }
+                    entries.insert(name.clone(), ScannedEntryKind::File);
+                    let path = root.join(name.as_str());
+                    files.push((name, path, FileContent::Generated(bytes)));
+                }
+                if let Some(mcp) = compiled.mcp {
+                    let path = root.join("mcp.json");
+                    if path.try_exists().map_err(|e| e.to_string())? {
+                        return Err("inline MCP and mcp.json cannot be combined".into());
+                    }
+                    if files.len() as u64 >= MAX_PACKAGE_FILES {
+                        return Err("package exceeds the 10000-file limit".into());
+                    }
+                    let name = PackagePath::new("mcp.json")?;
+                    entries.insert(name.clone(), ScannedEntryKind::File);
+                    files.push((name, path, FileContent::Generated(mcp)));
+                }
+                continue;
+            }
+        }
+        files.push((relative, absolute, FileContent::Original(snapshot)));
     }
     Ok(())
 }
@@ -489,8 +574,10 @@ fn walk_directory(
 fn validate_capabilities(
     root: &Path,
     manifest: &PackageManifest,
-    entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    scanned: &ScannedPackage,
+    previews: &mut BTreeMap<String, crate::model::McpPreview>,
 ) -> Result<Vec<Vec<DownloadArtifact>>, String> {
+    let entries = &scanned.entries;
     let mut downloads = Vec::new();
     for capability in &manifest.capabilities {
         match capability.kind {
@@ -516,6 +603,7 @@ fn validate_capabilities(
                     &capability.path,
                     &capability.id,
                     entries,
+                    previews.entry(capability.id.clone()).or_default(),
                 )?);
             }
             CapabilityKind::Executable | CapabilityKind::Cli => {
@@ -541,10 +629,29 @@ fn validate_capabilities(
                     ScannedEntryKind::File,
                     "connector definition",
                 )?;
-                read_json_object::<serde_json::Value>(
-                    &root.join(capability.path.as_str()),
-                    "connector definition",
-                )?;
+                let connector = match scanned.connectors.get(&capability.path) {
+                    Some(bytes) => serde_json::from_slice(bytes).map_err(|e| e.to_string())?,
+                    None => read_json_object::<serde_json::Value>(
+                        &root.join(capability.path.as_str()),
+                        "connector definition",
+                    )?,
+                };
+                if let (Some(server), Some(name)) = (
+                    connector["mcpServer"].as_str(),
+                    connector["displayName"].as_str(),
+                ) && connector["id"] == capability.id
+                    && crate::model::valid_developer_name(name)
+                    && manifest
+                        .capabilities
+                        .iter()
+                        .any(|c| c.kind == CapabilityKind::Mcp && c.id == server)
+                {
+                    previews
+                        .entry(server.to_owned())
+                        .or_default()
+                        .connectors
+                        .insert(capability.id.clone(), name.to_owned());
+                }
             }
             CapabilityKind::Asset => {
                 if !entries.contains_key(&capability.path) {
@@ -741,6 +848,7 @@ fn validate_mcp_manifest(
     manifest_path: &PackagePath,
     id: &str,
     entries: &BTreeMap<PackagePath, ScannedEntryKind>,
+    preview: &mut crate::model::McpPreview,
 ) -> Result<Vec<Vec<DownloadArtifact>>, String> {
     let mut downloads = Vec::new();
     let path = root.join(manifest_path.as_str());
@@ -759,15 +867,18 @@ fn validate_mcp_manifest(
             if schema_version != 1 {
                 return Err("MCP definition schemaVersion must be 1".into());
             }
+            preview.hosting = "local".into();
             if args.len() > 64 || args.iter().any(|argument| argument.len() > 4096) {
                 return Err("MCP stdio args are too large".into());
             }
             require_entry(entries, &command, ScannedEntryKind::File, "MCP command")?;
             if let Some(runtime) = runtime {
-                if fs::metadata(&path)
-                    .map_err(|error| error.to_string())?
-                    .len()
-                    > 64 * 1024
+                // The Agent Plugins reader enforces the same bound on generated and on-disk mcp.json.
+                if manifest_path.as_str() != "mcp.json"
+                    && fs::metadata(&path)
+                        .map_err(|error| error.to_string())?
+                        .len()
+                        > 64 * 1024
                 {
                     return Err("MCP runtime definition exceeds 64 KiB".into());
                 }
@@ -806,6 +917,10 @@ fn validate_mcp_manifest(
             }
             if url.len() > 4096 || !(url.starts_with("https://") || url.starts_with("http://")) {
                 return Err("MCP HTTP url must be an http or https URL".into());
+            }
+            preview.hosting = format!("{id}_hosted");
+            if crate::model::validate_display_url(&url, "MCP endpoint").is_ok() {
+                preview.mcp_url = Some(url);
             }
         }
     }

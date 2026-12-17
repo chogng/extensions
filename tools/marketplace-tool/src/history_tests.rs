@@ -105,6 +105,37 @@ fn unregistered_catalogs_cannot_be_submitted_as_archives() {
 }
 
 #[test]
+fn publication_uses_the_manifest_commit_in_utc_and_registered_provenance() {
+    let root = test_repo();
+    let repo = root.path();
+    let dir = repo.join("src/plugins/playwright-cli/0.1.27");
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("plugin.json");
+    let mut source: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../templates/plugin/package/plugin.json"
+    ))
+    .unwrap();
+    source["id"] = serde_json::json!("playwright-cli");
+    source["version"] = serde_json::json!("0.1.27");
+    fs::write(&path, source.to_string()).unwrap();
+    git(repo, &["add", "."]);
+    assert!(
+        Command::new("git")
+            .current_dir(repo)
+            .env("GIT_COMMITTER_DATE", "2024-02-28T22:30:00-05:00")
+            .args(["commit", "-qm", "plugin"])
+            .status()
+            .unwrap()
+            .success()
+    );
+    git(repo, &["commit", "--allow-empty", "-m", "unrelated"]);
+    let manifest = crate::validate::read_manifest(&path).unwrap();
+    assert_eq!(manifest.id.to_string(), "ash/playwright-cli");
+    assert_eq!(manifest.source, crate::model::PackageSource::ThirdParty);
+    assert_eq!(manifest.updated_at.as_deref(), Some("2024-02-29"));
+}
+
+#[test]
 fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     let root = test_repo();
     let repo = root.path();
@@ -130,19 +161,17 @@ fn history_requires_bilingual_copy_only_for_new_official_plugins() {
     git(repo, &["commit", "-m", "legacy"]);
     let base = git(repo, &["rev-parse", "HEAD"]);
 
-    let path = repo.join("src/plugins/example-integration/0.1.0/plugin.json");
+    let path = repo.join("src/plugins/github/0.1.0/plugin.json");
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     let mut manifest: serde_json::Value = serde_json::from_str(include_str!(
         "../../../templates/plugin/package/plugin.json"
     ))
     .unwrap();
-    manifest["extensions"][crate::agent::NAMESPACE]["source"] = serde_json::json!("official");
+    manifest["id"] = serde_json::json!("github");
+    manifest["author"] = serde_json::json!("Ash");
     let mut english = manifest.clone();
-    for field in ["translations", "overview"] {
-        english["extensions"][crate::agent::NAMESPACE][field]
-            .as_object_mut()
-            .unwrap()
-            .remove("zh-CN");
+    for field in ["summary", "description"] {
+        english[field].as_object_mut().unwrap().remove("zh-CN");
     }
     fs::write(&path, english.to_string()).unwrap();
     assert!(
@@ -270,6 +299,39 @@ fn moving_a_published_file_still_checks_the_original_release() {
     git(repo, &["commit", "-m", "move published file"]);
     let error = check_release_history(repo, "HEAD^", TrustedRootChange::Reject).unwrap_err();
     assert!(error.contains("cannot be overwritten"), "{error}");
+}
+
+#[test]
+fn committed_history_and_worktree_check_their_own_revocations() {
+    let root = test_repo();
+    let repo = root.path();
+    let path = repo.join("revocations/revocations.json");
+    let empty = fs::read(&path).unwrap();
+    let revoked = serde_json::json!({
+        "schemaVersion": 1,
+        "revoked": [{
+            "id": "ash/syntax-example",
+            "version": "1.0.3",
+            "digest": format!("sha256:{}", "0".repeat(64))
+        }]
+    });
+    fs::write(&path, revoked.to_string()).unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-m", "revoked"]);
+    fs::write(&path, empty).unwrap();
+    check_release_history(repo, "HEAD", TrustedRootChange::Reject).unwrap();
+    assert!(
+        validate_changed(repo, "HEAD")
+            .unwrap_err()
+            .contains("append-only")
+    );
+    git(repo, &["commit", "-am", "remove revocation"]);
+    fs::write(&path, revoked.to_string()).unwrap();
+    assert!(
+        check_release_history(repo, "HEAD^", TrustedRootChange::Reject)
+            .unwrap_err()
+            .contains("append-only")
+    );
 }
 
 #[test]

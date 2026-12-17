@@ -260,6 +260,7 @@ fn prepare_import(
         description: Description::Plain(response.server.description),
         developer: None,
         updated_at: None,
+        mcp_previews: Default::default(),
         overview: None,
         homepage: None,
         show_download_count: None,

@@ -1,0 +1,37 @@
+{
+  "id": "go",
+  "name": "Go Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "Go language metadata, configuration, and TextMate grammar.",
+    "zh-CN": "提供 Go 语言配置和 TextMate 语法。"
+  },
+  "description": {
+    "en": "Open Go source files with language-specific editing rules and syntax highlighting.",
+    "zh-CN": "打开 Go 源文件时，编辑器会应用 Go 编辑规则并高亮语法。"
+  },
+  "languages": [
+    {
+      "id": "go",
+      "displayName": "Go",
+      "aliases": [
+        "Go"
+      ],
+      "fileExtensions": [
+        ".go"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "id": "javascript",
+  "name": "JavaScript JSX, JavaScript, jsx-tags Tree-sitter Syntax",
+  "version": "1.0.4",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "Tree-sitter highlighting, outline and folding for JavaScript JSX, JavaScript, jsx-tags.",
+    "zh-CN": "提供基于 Tree-sitter 的语法高亮、大纲和折叠。"
+  },
+  "description": {
+    "en": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+    "zh-CN": "内置解析器根据语法树高亮代码、在大纲中列出符号并折叠代码块。"
+  },
+  "languages": [
+    {
+      "id": "javascriptreact",
+      "displayName": "JavaScript JSX",
+      "aliases": [
+        "JavaScript JSX",
+        "JavaScript React",
+        "jsx"
+      ],
+      "fileExtensions": [
+        ".jsx"
+      ]
+    },
+    {
+      "id": "javascript",
+      "displayName": "JavaScript",
+      "aliases": [
+        "JavaScript",
+        "javascript",
+        "js"
+      ],
+      "fileExtensions": [
+        ".js",
+        ".es6",
+        ".mjs",
+        ".cjs",
+        ".pac"
+      ]
+    },
+    {
+      "id": "jsx-tags",
+      "displayName": "JSX Tags",
+      "aliases": [],
+      "fileExtensions": []
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

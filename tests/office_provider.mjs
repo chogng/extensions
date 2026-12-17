@@ -10,12 +10,12 @@ export async function verifyProvider(plugin, application, format) {
   const root = resolve('src/plugins', plugin, process.argv[2]);
   const manifest = release(plugin, process.argv[2]);
   const connector = manifest.capabilities.find(cap => cap.kind === 'connector');
-  const declaration = JSON.parse(readFileSync(join(root, connector.path)));
+  const declaration = connector.declaration ?? JSON.parse(readFileSync(join(root, connector.path)));
   const { mcpServer } = declaration;
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1'] : ['0.5.1', '0.6.0', '0.6.1']).includes(process.argv[2]);
+  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1', '0.12.2'] : ['0.5.1', '0.6.0', '0.6.1', '0.6.2']).includes(process.argv[2]);
   const expanded = agentOnly || process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
   if (expanded) assert.deepEqual(manifest.uiTargets, agentOnly ? ['agents'] : ['ide', 'agents']);
   const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
@@ -30,7 +30,7 @@ export async function verifyProvider(plugin, application, format) {
     assert.equal(content.split(/\r?\n/)[1], 'name: ' + name.toLowerCase());
   }
   const split = mcpServer !== 'document-provider';
-  const targeted = plugin === 'docs' && ['0.12.0', '0.12.1'].includes(process.argv[2]);
+  const targeted = plugin === 'docs' && ['0.12.0', '0.12.1', '0.12.2'].includes(process.argv[2]);
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
   const descriptor = liveServer.server ?? JSON.parse(readFileSync(join(root, liveServer.path)));
   assert.deepEqual(descriptor.runtime, { type: 'node', version: '>=20', dependencies: [] });

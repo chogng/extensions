@@ -1,5 +1,6 @@
 # Plugin sources
 
-Plugins are complete product integrations such as GitHub or Linear. A Plugin must provide a
-Connector or MCP capability and may bundle Skills that use the integration. Skill-only workflows
-belong under `src/skills/`.
+Start with the [plugin developer guide](../../templates/plugin/README.md) and the
+[editable manifest](../../templates/plugin/package/plugin.json). Each release lives
+under `src/plugins/<id>/<version>/`. Plugins can provide MCP servers, connectors,
+CLI commands or supported assets. Standalone workflows belong under `src/skills/`.

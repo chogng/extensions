@@ -8,11 +8,13 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from release import mcp_servers
+
 sys.dont_write_bytecode = True
 NAME = Path(sys.argv[0]).resolve().parent.name
 ROOT = Path(__file__).resolve().parents[1] / "src/plugins" / NAME / sys.argv.pop(1)
 MANIFEST = json.loads((ROOT / "plugin.json").read_bytes())
-SERVERS = json.loads((ROOT / "mcp.json").read_bytes())["mcpServers"]
+SERVERS = mcp_servers(ROOT, MANIFEST)
 SERVER_NAME, = [name for name, entry in SERVERS.items() if entry["type"] == "stdio"]
 SERVER = SERVERS[SERVER_NAME]
 sys.path.insert(0, str(ROOT / "server"))
@@ -46,7 +48,7 @@ class LiteraturePlugin(unittest.TestCase):
     def test_packaged_process(self):
         remotes = getattr(self, "remotes", {})
         self.assertEqual(set(SERVERS), {SERVER_NAME, *remotes})
-        ash = MANIFEST["extensions"]["io.github.chogng.ash"]
+        ash = MANIFEST if "id" in MANIFEST else MANIFEST["extensions"]["io.github.chogng.ash"]
         self.assertCountEqual(ash["permissions"], [
             {"type": "process", "executable": SERVER["command"][2:]},
             {"type": "network", "hosts": [self.host, *remotes.values()]},
@@ -63,6 +65,8 @@ class LiteraturePlugin(unittest.TestCase):
         self.assertEqual(init["result"]["serverInfo"], {"name": SERVER_NAME, "version": ROOT.name})
         tools = listed["result"]["tools"]
         self.assertEqual([t["name"] for t in tools], self.names)
+        if "id" in MANIFEST:
+            self.assertEqual(MANIFEST.get("servers", {}).get(SERVER_NAME, MANIFEST)["tools"], self.names)
         self.assertTrue(all(t["annotations"]["readOnlyHint"] and t["annotations"]["openWorldHint"] for t in tools))
         self.assertTrue(missing["result"]["isError"])
         self.assertEqual(unknown["error"]["code"], -32602)

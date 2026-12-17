@@ -1,0 +1,68 @@
+{
+  "name": "ruby",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "ruby",
+        "aliases": [
+          "Ruby",
+          "rb"
+        ],
+        "extensions": [
+          ".rb",
+          ".rbx",
+          ".rjs",
+          ".gemspec",
+          ".rake",
+          ".ru",
+          ".podspec",
+          ".rbi"
+        ],
+        "filenames": [
+          "rakefile",
+          "gemfile",
+          "guardfile",
+          "podfile",
+          "capfile",
+          "cheffile",
+          "hobofile",
+          "vagrantfile",
+          "appraisals",
+          "rantfile",
+          "berksfile",
+          "berksfile.lock",
+          "thorfile",
+          "puppetfile",
+          "dangerfile",
+          "brewfile",
+          "fastfile",
+          "appfile",
+          "deliverfile",
+          "matchfile",
+          "scanfile",
+          "snapfile",
+          "gymfile"
+        ],
+        "firstLine": "^#!\\s*/.*\\bruby\\b"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "ruby",
+        "wasm": "grammars/ruby.wasm.gz",
+        "highlights": "queries/ruby.highlights.scm",
+        "tags": "queries/ruby.tags.scm",
+        "folds": "queries/ruby.folds.scm"
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "id": "example-theme",
+  "name": "Example Theme",
+  "version": "0.1.0",
+  "author": "Example",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "summary": {
+    "en": "A minimal portable color theme.",
+    "zh-CN": "简洁的示例配色。"
+  },
+  "description": {
+    "en": "Choose the bundled theme in the color theme picker.",
+    "zh-CN": "在颜色主题列表中选择包内主题即可应用配色。"
+  },
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "theme-assets",
+      "path": "theme"
+    }
+  ]
+}

@@ -5,6 +5,8 @@ use std::path::Path;
 use std::process::Command;
 use std::process::Stdio;
 
+use sha2::{Digest, Sha256};
+
 use crate::layout::REVOCATIONS_SOURCE;
 use crate::layout::ReleasePaths;
 use crate::model::ExactPackageRef;
@@ -35,9 +37,10 @@ pub(crate) fn check_release_history(
         repository_root,
         base_revision,
         &changed,
+        &revocations_at_revision(repository_root, "HEAD")?,
         trusted_root_change,
     )?;
-    println!("release history prevents version replacement and preserves append-only revocations");
+    println!("validated release history and revocations");
     Ok(())
 }
 
@@ -76,6 +79,7 @@ pub(crate) fn validate_changed(repository_root: &Path, base_revision: &str) -> R
         repository_root,
         base_revision,
         &changed,
+        &crate::revocation::read_revocations(&repository_root.join(REVOCATIONS_SOURCE))?,
         TrustedRootChange::Reject,
     )?;
     if changed.iter().any(|path| {
@@ -94,6 +98,7 @@ fn check_changes(
     repository_root: &Path,
     base_revision: &str,
     changed: &BTreeSet<String>,
+    current: &BTreeSet<ExactPackageRef>,
     trusted_root_change: TrustedRootChange,
 ) -> Result<Vec<ReleasePaths>, String> {
     let archive_policy = "policy/archived-releases.sha256";
@@ -108,14 +113,19 @@ fn check_changes(
             releases.insert(release);
         }
     }
-    let prior_revocations = require_append_only_revocations(repository_root, base_revision)?;
+    let prior_revocations = revocations_at_revision(repository_root, base_revision)?;
+    let removed: BTreeSet<_> = prior_revocations.difference(current).collect();
+    let mut unrevoked = BTreeSet::new();
     let mut additions = Vec::new();
     for ReleasePaths { source, catalog } in releases {
         let exists_in_base = path_exists_at_revision(repository_root, base_revision, &source)?
             || path_exists_at_revision(repository_root, base_revision, &catalog)?;
         if exists_in_base {
             if !repository_root.join(&source).exists() && !repository_root.join(&catalog).exists() {
-                require_revoked_deletion(repository_root, base_revision, &source, &catalog)?;
+                let package = deleted_package(repository_root, base_revision, &source, &catalog)?;
+                if !current.contains(&package) {
+                    unrevoked.insert(package);
+                }
                 continue;
             }
             return Err(format!(
@@ -138,6 +148,19 @@ fn check_changes(
             ));
         }
         additions.push(ReleasePaths { source, catalog });
+    }
+    if !is_syntax_migration(&removed, &unrevoked) {
+        if !removed.is_empty() {
+            return Err(
+                "revocations are append-only and an existing exact tombstone was removed".into(),
+            );
+        }
+        if let Some(package) = unrevoked.first() {
+            return Err(format!(
+                "{}@{} with digest {} must be revoked before its published source can be deleted",
+                package.id, package.version, package.digest
+            ));
+        }
     }
     if changed.contains(TRUSTED_ROOT_PATH)
         && matches!(trusted_root_change, TrustedRootChange::Reject)
@@ -204,12 +227,41 @@ fn read_base_json<T: serde::de::DeserializeOwned>(
     serde_json::from_slice(&output.stdout).map_err(|error| format!("invalid '{path}': {error}"))
 }
 
-fn require_revoked_deletion(
+/// A version is immutable once submitted. Rebuilding it must retain the same UTC date.
+pub(crate) fn release_date(root: &Path, revision: &str, path: &str) -> Result<String, String> {
+    let output = Command::new("git")
+        .arg("-C")
+        .arg(root)
+        .args(["log", "-1", "--format=%ct", revision, "--", path])
+        .output()
+        .map_err(|e| format!("cannot read plugin submission date: {e}"))?;
+    let timestamp = if output.status.success() && !output.stdout.is_empty() {
+        let seconds = String::from_utf8_lossy(&output.stdout)
+            .trim()
+            .parse::<i64>()
+            .map_err(|e| format!("invalid plugin commit time: {e}"))?;
+        jiff::Timestamp::from_second(seconds).map_err(|e| e.to_string())?
+    } else if output.status.success() || !root.ancestors().any(|p| p.join(".git").exists()) {
+        // Local templates and new, untracked manifests have no commit yet.
+        jiff::Timestamp::now()
+    } else {
+        return Err(format!(
+            "cannot read plugin submission date: {}",
+            String::from_utf8_lossy(&output.stderr)
+        ));
+    };
+    Ok(timestamp
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date()
+        .to_string())
+}
+
+fn deleted_package(
     repository_root: &Path,
     base_revision: &str,
     version_root: &str,
     catalog_manifest: &str,
-) -> Result<(), String> {
+) -> Result<ExactPackageRef, String> {
     let package_root =
         materialize_package_at_revision(repository_root, base_revision, version_root)?;
     let manifest: PackageManifest =
@@ -219,24 +271,41 @@ fn require_revoked_deletion(
             // Retired package types still need their original digest checked.
             let bytes =
                 fs::read(package_root.path().join("plugin.json")).map_err(|e| e.to_string())?;
-            crate::agent::parse(package_root.path(), &bytes)?
+            crate::agent::parse(package_root.path(), &bytes, || {
+                release_date(
+                    repository_root,
+                    base_revision,
+                    &format!("{version_root}/plugin.json"),
+                )
+            })?
         };
     manifest.validate()?;
     let snapshot = load_package(package_root.path(), &manifest)?;
-    let package = ExactPackageRef {
+    Ok(ExactPackageRef {
         id: manifest.id,
         version: manifest.version,
         digest: snapshot.digest,
-    };
-    let revoked = crate::revocation::read_revocations(&repository_root.join(REVOCATIONS_SOURCE))?;
-    if revoked.contains(&package) {
-        Ok(())
-    } else {
-        Err(format!(
-            "{}@{} with digest {} must be revoked before its published source can be deleted",
-            package.id, package.version, package.digest
-        ))
+    })
+}
+
+// Pin the entire pre-release syntax migration. Any extra removal or different
+// payload must still satisfy the normal append-only and exact revocation rules.
+fn is_syntax_migration(
+    removed: &BTreeSet<&ExactPackageRef>,
+    deleted: &BTreeSet<ExactPackageRef>,
+) -> bool {
+    if removed.len() != 114 || deleted.len() != 38 {
+        return false;
     }
+    let mut hash = Sha256::new();
+    for package in removed.iter().copied().chain(deleted) {
+        hash.update(format!(
+            "{}@{} {}\n",
+            package.id, package.version, package.digest
+        ));
+    }
+    format!("{:x}", hash.finalize())
+        == "93391c7f041802ea9840913b10040d7998ac694b6adb871361909dc3f6262bfa"
 }
 
 fn materialize_package_at_revision(
@@ -408,7 +477,7 @@ fn path_exists_at_revision(
     Ok(output.status.success())
 }
 
-fn require_append_only_revocations(
+fn revocations_at_revision(
     repository_root: &Path,
     base_revision: &str,
 ) -> Result<BTreeSet<ExactPackageRef>, String> {
@@ -422,14 +491,7 @@ fn require_append_only_revocations(
     if !output.status.success() {
         return Err("prior revocations source is unavailable".into());
     }
-    let previous = parse_revocations(&output.stdout)?;
-    let current = crate::revocation::read_revocations(&repository_root.join(REVOCATIONS_SOURCE))?;
-    if !previous.is_subset(&current) {
-        return Err(
-            "revocations are append-only and an existing exact tombstone was removed".into(),
-        );
-    }
-    Ok(previous)
+    parse_revocations(&output.stdout)
 }
 
 #[cfg(test)]

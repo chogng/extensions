@@ -13,9 +13,51 @@
 | Trust anchor | `distribution/trusted-root.json` | versioned TUF root metadata |
 | Online keys | GitHub secrets | targets, delegated targets, snapshot, timestamp signatures |
 
-See [package authoring](package-authoring.md) for family directories. The manifest ID includes
-the publisher, so `ash/plugin-starter` yields a ZIP under `targets/packages/ash/plugin-starter/`.
+See [submission guide](../CONTRIBUTING.md#提交新版本) for family directories. The signed ID includes
+the publisher registered for the source ID, so `ash/plugin-starter` yields a ZIP under `targets/packages/ash/plugin-starter/`.
 Marketplace validation and publication require no consumer source tree, dependency, release status or pinned root.
+
+## Plugin registration
+
+Register each ID in [plugin-owners.json](../policy/plugin-owners.json) with a `publisher` from
+the [allowed list](../policy/allowed-publishers.txt) and the reviewed `source` (`official` or
+`thirdParty`). Verify upstream ownership independently of the publisher name. The publisher
+compiles this map into the tool. Keep existing assignments stable. New official plugins
+require an author and English and Simplified Chinese copy.
+
+The signed listing and generated manifest use the UTC commit date of the version's
+`plugin.json` for `updatedAt`. Local previews of uncommitted releases use the current UTC date.
+The author manifest rejects `source` and `updated_at`. Set `show_download_count` to `false`
+when the catalog should hide the download count.
+
+## Discovery order
+
+[Recommended packages](../policy/recommended-packages.txt) lists one package ID per line.
+Blank lines and comments starting with `#` are ignored. Each latest listed, non-revoked
+release with localized copy receives its one-based `marketplaceListing.recommendationRank`
+when selected. Other entries omit the field. Republish the signed catalog to change order
+without altering package bytes or update dates. Clients sorting by date put missing dates last.
+
+## Importing from the official MCP Registry
+
+The importer creates a plugin under `src/plugins/<name>/<version>/` from one Registry record.
+
+```bash
+cargo run --locked -p marketplace-tool -- \
+  import-mcp . marketplace io.github.microsoft/playwright-mcp latest
+```
+
+`latest` is resolved once and the generated plugin.json, Registry link, npm launcher, and package
+version all use the returned exact SemVer. Existing identities are never overwritten. The importer
+requires `curl` and currently accepts only:
+
+- credential-free HTTPS Streamable HTTP endpoints; or
+- exact-version npm stdio packages with no required environment variables or package arguments.
+
+The generated files are a draft, not an automatic publication. Review the upstream identity,
+license, runtime and network requirements, permissions, README, and default arguments before
+validation and signing. Entries needing credentials or required configuration stay out of the
+one-click path until the product has a corresponding setup flow.
 
 ## Local release rehearsal
 
@@ -69,16 +111,14 @@ To enroll a third-party package, copy the matching policy entry. Use the manifes
 ID as the key and specify the npm name, full bin mapping, Node range and license.
 Choose one launcher per entry with a single double-quoted `"package@x.y.z"` pin.
 
-- For a plugin, set `server` to the local stdio server key in mcp.json. Its launcher
-  must be under `./server/`. Playwright MCP uses `versioning: upstream`, keeping
-  the manifest version equal to the npm version.
-- For a Skill, set `script` to `skills/<id>/scripts/<file>`. A standalone Skill may use `versioning: patch`, incrementing its own patch version when the CLI advances.
-  A separate MCP server is optional.
-- For a CLI plugin, set `cli` to the ID of a Node CLI in the manifest. Playwright CLI
-  uses `versioning: upstream` and ships its instructions alongside the launcher.
+- For an MCP plugin, set `server` to the service ID. Single services default to the plugin `id` unless `mcp_id` is present. Multiple services use the keys of `servers`. The local launcher must be under `./server/`.
+- For a Skill, set `script` to `skills/<id>/scripts/<file>`.
+- For a CLI plugin, set `cli` to the ID of a Node CLI in the manifest.
 
-The updater copies the highest release, preserves launcher permissions and updates
-the pin, manifest version and existing updatedAt field. Use exact npm pins or
+Playwright MCP and CLI use `versioning: patch` so a manifest-only update can retain the same npm pin.
+The updater copies the highest release and preserves launcher permissions.
+
+It updates the pin, manifest version and existing release date. Use exact npm pins or
 backtick-quoted upstream versions in README.md, THIRD_PARTY_NOTICES.md and SKILL.md.
 Tracking follows stable npm latest across major versions. Review compatibility
 before enrolling tools that need tighter controls.
@@ -131,7 +171,7 @@ read-only job. The publisher never invokes plugin tests.
 Shared changes, merge queue entries and pushes to `main` run the full suite. The PR check uses the
 `trust-root-rotation` label for reviewed root changes. Queue and main runs repeat the package
 history checks under the same rotation policy as publication. New test suites under
-`tests/plugins/<name>/` are discovered automatically. See [local checks](../CONTRIBUTING.md#4-验证).
+`tests/plugins/<name>/` are discovered automatically. See [local checks](../CONTRIBUTING.md#验证与测试).
 Only full repository validation supplies the catalog, language index and revocations used by
 `build` and `verify`.
 

@@ -498,7 +498,7 @@ fn official_plugin_identity_and_calendar_date_are_release_metadata() {
 fn retired_asset_families_are_only_for_history() {
     let mut manifest = crate::validate::read_manifest(
         &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../templates/theme/package/plugin.json"),
+            .join("../../templates/plugin/examples/theme/plugin.json"),
     )
     .unwrap();
     manifest.validate_new_release().unwrap();

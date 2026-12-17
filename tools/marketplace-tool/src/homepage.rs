@@ -292,6 +292,7 @@ mod tests {
             recommendation_rank: None,
             manifest,
             snapshot: PackageSnapshot {
+                mcp_previews: Default::default(),
                 mcp_downloads: Vec::new(),
                 digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
                 stats: PackageFileStats {
@@ -394,6 +395,7 @@ mod tests {
         let legacy = PackageManifest {
             version: crate::model::PackageVersion::new("0.0.1").unwrap(),
             description: crate::model::Description::Plain("Original summary.".into()),
+            mcp_previews: Default::default(),
             overview: None,
             homepage: None,
             show_download_count: Some(false),
@@ -495,6 +497,8 @@ mod tests {
         let page = super::CONTRIBUTION_PAGE_TEMPLATE;
 
         assert!(page.contains("Agent Plugins 1.0"));
+        assert_eq!(page.matches(r#"class="template-card""#).count(), 2);
+        assert!(page.contains("templates/plugin/examples"));
         assert!(page.contains(include_str!("../../../templates/skill/package/plugin.json").trim()));
         assert!(!page.contains("catalog.json"));
         assert!(page.contains("href=\"#layout\""));

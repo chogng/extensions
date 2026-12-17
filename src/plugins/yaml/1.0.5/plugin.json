@@ -1,0 +1,63 @@
+{
+  "id": "yaml",
+  "name": "YAML Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": {
+    "en": "YAML language metadata, snippets, and a bundled language server.",
+    "zh-CN": "提供 YAML 语言配置、代码片段和语言服务器。"
+  },
+  "description": {
+    "en": "Use YAML snippets in the editor. The bundled language server runs on Node.js.",
+    "zh-CN": "在编辑器中使用 YAML 代码片段。随包语言服务器需要 Node.js。"
+  },
+  "languages": [
+    {
+      "id": "yaml",
+      "displayName": "YAML",
+      "aliases": [
+        "yaml",
+        "yml",
+        "YAML"
+      ],
+      "fileExtensions": [
+        ".yaml",
+        ".yml",
+        ".eyaml",
+        ".eyml",
+        ".cff",
+        ".yaml-tmlanguage",
+        ".yaml-tmpreferences",
+        ".yaml-tmtheme",
+        ".winget"
+      ],
+      "languageServer": "yaml-language-server"
+    },
+    {
+      "id": "dockercompose",
+      "displayName": "Compose",
+      "aliases": [
+        "Compose",
+        "compose"
+      ],
+      "fileExtensions": []
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    },
+    {
+      "kind": "executable",
+      "id": "yaml-language-server",
+      "path": "server/yaml-language-server",
+      "runtime": "node"
+    }
+  ]
+}

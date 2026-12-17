@@ -259,7 +259,7 @@
     }
     .template-grid, .principle-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
       margin: 30px 0;
     }
@@ -463,7 +463,6 @@
       font-weight: 800;
     }
     @media (max-width: 900px) {
-      .template-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
       .hero { grid-template-columns: 1fr; gap: 30px; }
       .hero-actions { display: flex; flex-wrap: wrap; min-width: 0; }
     }
@@ -523,15 +522,11 @@
       <div class="section-heading">
         <p class="section-number">01 / AGENT PLUGINS 1.0</p>
         <h2>先从匹配的模板开始。</h2>
-        <p>每个新版本使用一份 <strong>plugin.json</strong> 清单。选择对应的模板，用获准的发布者名称替换 <code>example</code>，并填写来源、适用窗口和实际能力。</p>
+        <p>每个新版本使用一份 <strong>plugin.json</strong> 清单。独立发布的工作流使用 Skill 模板。插件可以附带工作流。</p>
       </div>
       <div class="template-grid">
-        <article class="template-card"><h3>Plugin</h3><p>插件可组合连接器、MCP 服务、CLI 和资源，也可以只包含一种能力。</p><a href="https://github.com/chogng/extensions/tree/main/templates/plugin" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skills/&lt;名称&gt;/SKILL.md。</p><a href="https://github.com/chogng/extensions/tree/main/templates/skill" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Language</h3><p>语言资产与可选的、明确 runtime 的 LSP server。</p><a href="https://github.com/chogng/extensions/tree/main/templates/language" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Editor</h3><p>标准 editor/ 扩展资产与可选 executable；运行和授权由消费产品管理。</p><a href="https://github.com/chogng/extensions/tree/main/templates/editor" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Theme</h3><p>可移植的静态主题，暴露 theme/ asset。</p><a href="https://github.com/chogng/extensions/tree/main/templates/theme" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
-        <article class="template-card"><h3>Localization</h3><p>为产品界面提供一种语言的静态翻译资源。</p><a href="https://github.com/chogng/extensions/tree/main/templates/localization" target="_blank" rel="noopener noreferrer">打开模板 ↗</a></article>
+        <article class="template-card"><h3>Plugin</h3><p>插件可组合 MCP 服务、连接器、CLI、语言、编辑器扩展、主题和本地化资源。</p><a href="https://github.com/chogng/extensions/blob/main/templates/plugin/README.md" target="_blank" rel="noopener noreferrer">查看开发指南 ↗</a></article>
+        <article class="template-card"><h3>Skill</h3><p>一个可独立安装的工作流，入口是 skills/&lt;名称&gt;/SKILL.md。</p><a href="https://github.com/chogng/extensions/blob/main/templates/skill/README.md" target="_blank" rel="noopener noreferrer">查看开发指南 ↗</a></article>
       </div>
       <div class="code-panel">
         <div class="code-label">Skill 清单示例 · 英文简介</div>
@@ -554,22 +549,22 @@
   }
 }</code></pre>
       </div>
-      <div class="callout"><strong>需要详情正文或翻译时</strong>，英文简介写在 <code>description</code>，其他简介写在 <code>translations</code>，各语言正文写在 <code>overview</code>。新发布的官方插件还必须提供 <code>zh-CN</code>。项目主页 <code>homepage</code> 和下载量开关 <code>showDownloadCount</code> 也写在这份清单里。<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#简介与正文">查看双语示例 ↗</a></div>
+      <div class="callout"><strong>插件简介与正文</strong>分别填写在 <code>summary</code> 和 <code>description</code> 中。官方插件需提供英文和简体中文。<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/templates/plugin/README.md#完整的-pluginjson" target="_blank" rel="noopener noreferrer">查看双语示例 ↗</a></div>
     </section>
 
     <section class="guide-section" id="layout">
       <div class="section-heading">
         <p class="section-number">02 / TEMPLATE &amp; LAYOUT</p>
         <h2>每个版本提交一个包目录。</h2>
-        <p>发布者名称只出现在包 ID 中。目录使用包类型、名称和版本号，来源由清单的 <code>source</code> 字段标记。</p>
+        <p>发布者名称只出现在包 ID 中。目录使用包类型、名称和版本号，发布工具自动填写插件来源和更新日期。</p>
       </div>
       <div class="split">
         <div class="info-card">
           <h3>对应关系</h3>
-          <p>独立 Skill 使用 <code>src/skills/</code>。其他模板均使用 <code>src/plugins/</code> 和 <code>packageType: plugin</code>。将 <code>package/</code> 里的内容复制到版本目录，编辑其中的 <code>plugin.json</code>。</p>
-          <p>根目录已有 <code>plugin.json</code> 的项目可参考<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md#从本地插件投稿" target="_blank" rel="noopener noreferrer">本地插件投稿说明 ↗</a>。</p>
+          <p>独立 Skill 使用 <code>src/skills/</code>。插件使用 <code>src/plugins/</code> 和 <code>"type": "plugin"</code>。将模板中的 <code>package/</code> 或一个完整的<a class="inline-link" href="https://github.com/chogng/extensions/tree/main/templates/plugin/examples" target="_blank" rel="noopener noreferrer">插件资源示例 ↗</a>复制到版本目录，编辑其中的 <code>plugin.json</code>。</p>
+          <p>单个 MCP 在 <code>plugin.json</code> 根部声明，多个服务放在 <code>servers</code> 中。详见<a class="inline-link" href="https://github.com/chogng/extensions/blob/main/templates/plugin/README.md" target="_blank" rel="noopener noreferrer">插件开发指南 ↗</a>。</p>
           <p>在包根目录保留 <code>README.md</code> 和 <code>LICENSE</code>，将示例许可文本替换为适用于该包的许可条款。</p>
-          <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/docs/package-authoring.md" target="_blank" rel="noopener noreferrer">阅读完整 authoring contract ↗</a></p>
+          <p><a class="inline-link" href="https://github.com/chogng/extensions/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">查看测试与投稿流程 ↗</a></p>
         </div>
         <div class="code-panel">
           <div class="code-label">repository layout</div>
@@ -591,7 +586,7 @@ src/skills/example-workflow/0.1.0/
       <div class="section-heading">
         <p class="section-number">03 / PERMISSION REVIEW</p>
         <h2>在 README 和 PR 中说明所需权限。</h2>
-        <p>按实际工作流说明数据流、认证方式和副作用。Agent Plugins 1.0 清单没有 <code>permissions</code> 字段，具体授权由消费产品负责。</p>
+        <p>按实际工作流说明数据流、认证方式和副作用。插件在源清单的 <code>permissions</code> 中声明所需权限，实际授权由消费产品负责。</p>
       </div>
       <div class="principle-grid">
         <article class="principle-card"><span class="principle-index">01</span><h3>Workspace</h3><p>优先 read。只有明确、可复核的写入工作流才能申请 write，并说明读取或修改的文件类型。</p></article>
@@ -649,7 +644,7 @@ cargo run --locked -p marketplace-tool -- check-history . origin/main</code></pr
   </main>
 
   <footer class="shell site-footer">
-    <span>Agent Plugins 1.0 投稿指南与仓库 authoring contract 同步发布。</span>
+    <span>插件与 Skill 开发指南随仓库更新。</span>
     <div class="footer-stack">
       <div class="preference-control">
         <span>主题</span>

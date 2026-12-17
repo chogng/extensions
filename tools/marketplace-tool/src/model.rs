@@ -155,6 +155,7 @@ pub(crate) struct DownloadArtifact {
 /// Result of validating and scanning one package payload.
 #[derive(Clone, Debug)]
 pub(crate) struct PackageSnapshot {
+    pub(crate) mcp_previews: BTreeMap<String, McpPreview>,
     pub(crate) mcp_downloads: Vec<Vec<DownloadArtifact>>,
     pub(crate) digest: PackageDigest,
     pub(crate) stats: PackageFileStats,
@@ -239,10 +240,76 @@ impl Description {
     }
 }
 
+/// Optional display data, separate from the runnable MCP definition.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) struct McpPreview {
+    #[serde(rename = "api_url", skip_serializing_if = "Option::is_none")]
+    pub(crate) api_url: Option<String>,
+    // Derived from the verified transport when building the signed target.
+    #[serde(skip)]
+    pub(crate) mcp_url: Option<String>,
+    #[serde(skip)]
+    pub(crate) hosting: String,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) label: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) description: BTreeMap<String, String>,
+    pub(crate) tools: Vec<String>,
+    // Only connector definitions can supply this relationship.
+    #[serde(skip_deserializing, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) connectors: BTreeMap<String, String>,
+}
+
+impl McpPreview {
+    fn validate(&self) -> Result<(), String> {
+        if let Some(url) = &self.api_url {
+            validate_display_url(url, "api_url")?;
+        }
+        for (field, text, limit) in [
+            ("label", &self.label, 128),
+            ("description", &self.description, 512),
+        ] {
+            if !text.is_empty()
+                && (!text.contains_key("en")
+                    || text.len() > 32
+                    || text.iter().any(|(locale, value)| {
+                        !valid_locale(locale)
+                            || value.trim().is_empty()
+                            || value.len() > limit
+                            || value.chars().any(char::is_control)
+                    }))
+            {
+                return Err(format!("invalid localized MCP preview {field}"));
+            }
+        }
+        if self.tools.len() > 256
+            || self.tools.iter().any(|name| {
+                name.is_empty()
+                    || name.len() > 128
+                    || !name
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+            })
+            || self
+                .tools
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+                != self.tools.len()
+        {
+            return Err("MCP preview requires up to 256 unique tool names of 1–128 ASCII letters, digits, dots, underscores or hyphens".into());
+        }
+        Ok(())
+    }
+}
+
 /// Product-independent catalog metadata signed by the Marketplace.
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct PackageManifest {
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) mcp_previews: BTreeMap<String, McpPreview>,
     pub(crate) schema_version: u32,
     pub(crate) package_type: PackageType,
     pub(crate) source: PackageSource,
@@ -439,6 +506,16 @@ impl PackageManifest {
                 "catalog schemaVersion 2 must use product-local Marketplace integration instead of consumer metadata"
                     .into(),
             );
+        }
+        for (id, preview) in &self.mcp_previews {
+            if !self
+                .capabilities
+                .iter()
+                .any(|cap| cap.kind == CapabilityKind::Mcp && cap.id == *id)
+            {
+                return Err(format!("mcpPreviews refers to unknown MCP server '{id}'"));
+            }
+            preview.validate()?;
         }
         if let Some(upstream) = &self.upstream {
             if self.schema_version != 2
@@ -707,6 +784,19 @@ impl UpstreamReference {
 #[serde(rename_all = "camelCase")]
 pub(crate) enum UpstreamRegistry {
     OfficialMcp,
+}
+
+pub(crate) fn validate_display_url(value: &str, label: &str) -> Result<(), String> {
+    validate_credential_free_https_url(value, label)?;
+    if !value.starts_with("https://")
+        || value.contains(['?', '\\'])
+        || value.chars().any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(format!(
+            "{label} must be a public HTTPS URL without query parameters"
+        ));
+    }
+    Ok(())
 }
 
 pub(crate) fn validate_credential_free_https_url(value: &str, label: &str) -> Result<(), String> {

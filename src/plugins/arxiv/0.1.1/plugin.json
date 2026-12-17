@@ -1,0 +1,46 @@
+{
+  "id": "arxiv",
+  "name": "arXiv",
+  "version": "0.1.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Search preprints and check specific versions.",
+    "zh-CN": "检索预印本，查看指定版本。"
+  },
+  "description": {
+    "en": "Find preprints by topic, author, category or arXiv ID. Read abstracts, compare submission dates and open the original record or PDF. The local tool sends the search terms or ID to arXiv.",
+    "zh-CN": "按主题、作者、分类或 arXiv 编号查找预印本，查看摘要、提交日期和原文链接。本地工具只向 arXiv 发送检索条件或编号。"
+  },
+  "api_url": "https://export.arxiv.org/api",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/arxiv.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_preprints",
+    "get_preprint"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/arxiv.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "export.arxiv.org"
+      ]
+    }
+  ]
+}

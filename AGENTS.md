@@ -28,7 +28,7 @@
 
 ## Language
 
-- Use `"packageType": "plugin"` and declare at least one entry in `languages[]`.
+- Use `"type": "plugin"` and declare at least one entry in `languages[]`.
 - Expose `language/` as an `asset` capability.
 - An LSP-enabled language declares `languageServer` with the ID of an executable capability below `server/`.
 - Every executable declares `runtime: "direct"` or `runtime: "node"`.
@@ -37,15 +37,13 @@
 ## Theme
 
 - Expose `theme/` as an `asset` capability and include `theme/package.json`.
-- Start from `templates/theme/`.
 
 ## Shared rules
 
-- New releases use Agent Plugins 1.0 at `src/<family>/<name>/<version>/plugin.json`.
-  Put registry fields in `extensions["io.github.chogng.extensions"]`. The publisher derives
-  identity from `publisher` and `name` and discovers `skills/<id>/SKILL.md` and `mcp.json`.
-- Declare `source` as `official` or `thirdParty`. New official Plugins require `author.name`,
-  `updatedAt`, English `description`, `translations.zh-CN` and matching bilingual `overview`.
+- Author plugins in `src/plugins/<id>/<version>/plugin.json` with inline MCP declarations.
+  The publisher generates Agent Plugins 1.0 files, derives publisher and source from
+  `policy/plugin-owners.json`, and supplies the update date. Official plugins require
+  `author` and matching English and Simplified Chinese `summary` and `description` entries.
 - Keep archived releases downloadable at their original addresses.
   Use `check-history` against the base revision to check committed releases.
 - Published payload directories and catalog manifests cannot be overwritten. A published version may be

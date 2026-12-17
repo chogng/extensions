@@ -1,0 +1,65 @@
+{
+  "id": "openalex",
+  "name": "OpenAlex",
+  "version": "0.1.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": {
+    "en": "Find papers and follow their references and citations.",
+    "zh-CN": "查找论文，追溯参考文献和后续引用。"
+  },
+  "description": {
+    "en": "Search works by topic, DOI or OpenAlex ID and follow citations. The public service uses a shared network allowance. Sign in with OpenAlex for the official connector and the account’s own budget.",
+    "zh-CN": "按主题、DOI 或 OpenAlex 编号检索论文，追踪引用关系。免登录检索使用当前网络的共享额度，登录后可使用官方连接器和账号额度。"
+  },
+  "servers": {
+    "openalex": {
+      "api_url": null,
+      "mcp_url": "https://mcp.openalex.org/mcp",
+      "auth": "oauth",
+      "connector": {
+        "description": "Optional sign-in for the official OpenAlex MCP service."
+      },
+      "tools": []
+    },
+    "openalex-public": {
+      "label": {
+        "en": "OpenAlex public search",
+        "zh-CN": "OpenAlex 公开检索"
+      },
+      "api_url": "https://api.openalex.org",
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/openalex.py",
+      "mcp_runtimes": {
+        "type": "python",
+        "version": "~3.13.0",
+        "dependencies": []
+      },
+      "tools": [
+        "search_public_works",
+        "get_public_work",
+        "find_citing_works"
+      ]
+    }
+  },
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/openalex.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "api.openalex.org",
+        "mcp.openalex.org"
+      ]
+    }
+  ]
+}

@@ -72,6 +72,16 @@ pub(crate) fn package_metadata(
     if !cli.is_empty() {
         fields.insert("marketplaceCli".into(), Value::Array(cli));
     }
+    // Keep preview copy and connector bindings out of strict v1 manifests.
+    public.remove("mcpPreviews");
+    if !snapshot.mcp_previews.is_empty() {
+        let mut previews = json!(snapshot.mcp_previews);
+        for (id, preview) in &snapshot.mcp_previews {
+            previews[id]["mcp_url"] = json!(preview.mcp_url);
+            previews[id]["hosting"] = json!(preview.hosting);
+        }
+        fields.insert("marketplaceMcpPreviews".into(), previews);
+    }
     public.remove("homepage");
     public.remove("showDownloadCount");
     // Strict v1 clients only accept upstream on standalone MCP targets.

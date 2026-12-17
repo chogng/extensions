@@ -40,6 +40,7 @@ fn signed_metadata_carries_generic_catalog_and_opaque_consumers() {
     }))
     .unwrap();
     let snapshot = crate::model::PackageSnapshot {
+        mcp_previews: Default::default(),
         mcp_downloads: Vec::new(),
         digest: PackageDigest::new(format!("sha256:{}", "a".repeat(64))).unwrap(),
         stats: PackageFileStats {
@@ -91,7 +92,7 @@ fn localized_manifest_generates_a_v1_summary_and_the_signed_translations() {
         listing["description"]["en"]
     );
     assert_eq!(listing["developer"], "Example");
-    assert_eq!(listing["updatedAt"], "2026-12-12");
+    assert_eq!(listing["updatedAt"], serde_json::json!(manifest.updated_at));
     for field in [
         "overview",
         "homepage",
