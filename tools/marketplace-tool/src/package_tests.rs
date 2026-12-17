@@ -142,8 +142,12 @@ fn github_and_checks_install_independently_from_generated_archives() {
 fn plugin_guide_starts_with_the_complete_template_manifest() {
     let template = include_str!("../../../templates/plugin/package/plugin.json").trim();
     let guide = include_str!("../../../templates/plugin/README.md");
-    let (_, example) = guide.split_once("```json\n").unwrap();
-    assert_eq!(example.split_once("\n```").unwrap().0, template);
+    let mut lines = guide.lines();
+    assert!(lines.any(|line| line == "```json"));
+    for expected in template.lines() {
+        assert_eq!(lines.next(), Some(expected));
+    }
+    assert_eq!(lines.next(), Some("```"));
 }
 
 #[test]
