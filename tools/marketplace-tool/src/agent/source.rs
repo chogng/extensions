@@ -186,6 +186,18 @@ pub(crate) fn compile_source(
     bytes: &[u8],
     updated_at: Option<&str>,
 ) -> Result<Option<CompiledSource>, String> {
+    compile_with_owners(
+        bytes,
+        updated_at,
+        include_str!("../../../../policy/plugin-owners.json"),
+    )
+}
+
+pub(crate) fn compile_with_owners(
+    bytes: &[u8],
+    updated_at: Option<&str>,
+    owners_json: &str,
+) -> Result<Option<CompiledSource>, String> {
     let mut value: Value = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
     if value.get("$schema").is_some() || value.get("id").is_none() {
         return Ok(None);
@@ -198,8 +210,7 @@ pub(crate) fn compile_source(
         return Err("flat manifests require type plugin".into());
     }
     let owners: BTreeMap<String, PluginOwner> =
-        serde_json::from_str(include_str!("../../../../policy/plugin-owners.json"))
-            .map_err(|e| format!("invalid plugin owners: {e}"))?;
+        serde_json::from_str(owners_json).map_err(|e| format!("invalid plugin owners: {e}"))?;
     let PluginOwner { publisher, source } = owners
         .get(&plugin.id)
         .ok_or("no registered publisher for plugin id")?;

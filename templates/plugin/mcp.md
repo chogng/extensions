@@ -1,6 +1,6 @@
 # MCP 运行时与依赖
 
-[本地 MCP 入门](README.md#本地-mcp)中的 GitHub Checks 只使用 Node.js 内置模块，依赖列表为空。服务依赖其他库时，在声明 `mcp_command` 的同一对象中填写 `mcp_runtimes`。多服务插件分别锁定各自的依赖。
+[本地 MCP 入门](README.md#本地-mcp)中的 arXiv 只使用 Python 标准库，依赖列表为空。服务依赖其他库时，在声明 `mcp_command` 的同一对象中填写 `mcp_runtimes`。多服务插件分别锁定各自的依赖。
 
 ## 锁定依赖
 

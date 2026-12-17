@@ -31,6 +31,16 @@
       "version": "1.0.3"
     },
     {
+      "digest": "sha256:3c8fee497929b2e207e0c1c54aca28b0900e9796a9db699c3f3935ec928b7ca5",
+      "id": "ash/github-checks",
+      "version": "0.1.0"
+    },
+    {
+      "digest": "sha256:5899833c214a278bc00aa756d456b7d530c658fd4719a4e3a58ef58adf17201b",
+      "id": "ash/github-checks",
+      "version": "0.1.1"
+    },
+    {
       "digest": "sha256:08729f04fd4a99dc77d1bb32762281c9f77e916ce0e4d103b4e344ebc94f32e7",
       "id": "ash/go",
       "version": "1.0.2"

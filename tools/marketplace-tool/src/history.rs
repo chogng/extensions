@@ -270,16 +270,38 @@ fn deleted_package(
         if path_exists_at_revision(repository_root, base_revision, catalog_manifest)? {
             read_base_json(repository_root, base_revision, catalog_manifest)?
         } else {
-            // Retired package types still need their original digest checked.
-            let bytes =
-                fs::read(package_root.path().join("plugin.json")).map_err(|e| e.to_string())?;
-            crate::agent::parse(package_root.path(), &bytes, || {
+            let root = package_root.path();
+            let path = root.join("plugin.json");
+            let mut bytes = fs::read(&path).map_err(|e| e.to_string())?;
+            let date = || {
                 release_date(
                     repository_root,
                     base_revision,
                     &format!("{version_root}/plugin.json"),
                 )
-            })?
+            };
+            // A deleted plugin may also have lost its owner registration. Rebuild
+            // the published files using the policy from the same revision.
+            let value: serde_json::Value =
+                serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+            if value.get("id").is_some() && value.get("$schema").is_none() {
+                let owners: serde_json::Value =
+                    read_base_json(repository_root, base_revision, "policy/plugin-owners.json")?;
+                let compiled =
+                    crate::agent::compile_with_owners(&bytes, Some(&date()?), &owners.to_string())?
+                        .ok_or("expected a flat plugin manifest")?;
+                bytes = compiled.plugin;
+                fs::write(path, &bytes).map_err(|e| e.to_string())?;
+                if let Some(mcp) = compiled.mcp {
+                    fs::write(root.join("mcp.json"), mcp).map_err(|e| e.to_string())?;
+                }
+                for (name, data) in compiled.connectors {
+                    let file = root.join(name.as_str());
+                    fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
+                    fs::write(file, data).map_err(|e| e.to_string())?;
+                }
+            }
+            crate::agent::parse(root, &bytes, date)?
         };
     manifest.validate()?;
     let snapshot = load_package(package_root.path(), &manifest)?;

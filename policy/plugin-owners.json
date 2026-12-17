@@ -24,7 +24,6 @@
   "example-theme": {"publisher": "example", "source": "thirdParty"},
   "git": {"publisher": "ash", "source": "official"},
   "github": {"publisher": "ash", "source": "official"},
-  "github-checks": {"publisher": "ash", "source": "official"},
   "go": {"publisher": "ash", "source": "official"},
   "groovy": {"publisher": "ash", "source": "official"},
   "html": {"publisher": "ash", "source": "official"},

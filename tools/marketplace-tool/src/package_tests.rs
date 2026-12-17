@@ -77,65 +77,51 @@ fn flat_source_builds_a_standard_release_and_preserves_the_previous_zip_manifest
 }
 
 #[test]
-fn github_and_checks_install_independently_from_generated_archives() {
+fn github_archive_uses_only_the_official_remote_server() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/plugins");
     let tmp = TempDir::new().unwrap();
-    for (id, version) in [("github", "0.2.2"), ("github-checks", "0.1.0")] {
-        let source = root.join(id).join(version);
-        let manifest = crate::validate::read_manifest(&source.join("plugin.json")).unwrap();
-        let snapshot = load_package(&source, &manifest).unwrap();
-        let path = tmp.path().join(format!("{id}.zip"));
-        write_deterministic_archive(&source, &path, manifest.updated_at.as_deref()).unwrap();
-        verify_archive_bytes(&fs::read(&path).unwrap(), &snapshot).unwrap();
-        let unpacked = tmp.path().join(id);
-        ZipArchive::new(fs::File::open(path).unwrap())
+    let (id, version) = ("github", "0.2.4");
+    let source = root.join(id).join(version);
+    let manifest = crate::validate::read_manifest(&source.join("plugin.json")).unwrap();
+    let snapshot = load_package(&source, &manifest).unwrap();
+    let path = tmp.path().join(format!("{id}.zip"));
+    write_deterministic_archive(&source, &path, manifest.updated_at.as_deref()).unwrap();
+    verify_archive_bytes(&fs::read(&path).unwrap(), &snapshot).unwrap();
+    let unpacked = tmp.path().join(id);
+    ZipArchive::new(fs::File::open(path).unwrap())
+        .unwrap()
+        .extract(&unpacked)
+        .unwrap();
+    let standard = crate::validate::read_manifest(&unpacked.join("plugin.json")).unwrap();
+    assert_eq!(standard, manifest);
+    assert_eq!(
+        load_package(&unpacked, &standard).unwrap().digest,
+        snapshot.digest
+    );
+    let read = |name: &str| {
+        serde_json::from_slice::<serde_json::Value>(&fs::read(unpacked.join(name)).unwrap())
             .unwrap()
-            .extract(&unpacked)
-            .unwrap();
-        let standard = crate::validate::read_manifest(&unpacked.join("plugin.json")).unwrap();
-        assert_eq!(standard, manifest);
-        assert_eq!(
-            load_package(&unpacked, &standard).unwrap().digest,
-            snapshot.digest
-        );
-        let read = |name: &str| {
-            serde_json::from_slice::<serde_json::Value>(&fs::read(unpacked.join(name)).unwrap())
-                .unwrap()
-        };
-        let plugin = read("plugin.json");
-        let listing = &plugin["extensions"][crate::agent::NAMESPACE];
-        let ash = &plugin["extensions"]["io.github.chogng.ash"];
-        let servers = &read("mcp.json")["mcpServers"];
-        assert_eq!(servers.as_object().unwrap().len(), 1);
-        if id == "github" {
-            assert_eq!(
-                servers[id],
-                json!({"type":"streamable-http","url":"https://api.githubcopilot.com/mcp/"})
-            );
-            assert_eq!(listing["api_url"], "https://api.github.com");
-            assert_eq!(listing["tools"], json!([]));
-            assert!(listing.get("mcp_runtimes").is_none());
-            assert!(!unpacked.join("server").exists());
-            let connector = read("connectors/github.json");
-            assert_eq!(connector["authentication"], "oauth");
-            assert_eq!(connector["mcpServer"], id);
-            assert_eq!(
-                ash["credentialSlots"][0]["requiredFor"],
-                json!(["connector:github", "mcp:github"])
-            );
-        } else {
-            assert_eq!(servers[id]["type"], "stdio");
-            assert_eq!(servers[id]["command"], "./server/github-checks.mjs");
-            assert_eq!(listing["tools"], json!(["summarize_checks"]));
-            assert_eq!(listing["mcp_runtimes"]["type"], "node");
-            assert!(!unpacked.join("connectors").exists());
-            assert!(ash.get("credentialSlots").is_none());
-            assert_eq!(
-                ash["permissions"],
-                json!([{"type":"process","executable":"server/github-checks.mjs"}])
-            );
-        }
-    }
+    };
+    let plugin = read("plugin.json");
+    let listing = &plugin["extensions"][crate::agent::NAMESPACE];
+    let ash = &plugin["extensions"]["io.github.chogng.ash"];
+    let servers = &read("mcp.json")["mcpServers"];
+    assert_eq!(servers.as_object().unwrap().len(), 1);
+    assert_eq!(
+        servers[id],
+        json!({"type":"streamable-http","url":"https://api.githubcopilot.com/mcp/"})
+    );
+    assert_eq!(listing["api_url"], "https://api.github.com");
+    assert_eq!(listing["tools"], json!([]));
+    assert!(listing.get("mcp_runtimes").is_none());
+    assert!(!unpacked.join("server").exists());
+    let connector = read("connectors/github.json");
+    assert_eq!(connector["authentication"], "oauth");
+    assert_eq!(connector["mcpServer"], id);
+    assert_eq!(
+        ash["credentialSlots"][0]["requiredFor"],
+        json!(["connector:github", "mcp:github"])
+    );
 }
 
 #[test]

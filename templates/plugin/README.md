@@ -5,7 +5,7 @@
 | 开发目标 | 从这里开始 | 可复制的示例 |
 | --- | --- | --- |
 | 连接已有的 HTTPS 服务 | [远程 MCP](#远程-mcp) | [任务查询](package/) |
-| 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [GitHub Checks](../../src/plugins/github-checks/0.1.1/) |
+| 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [arXiv](../../src/plugins/arxiv/0.1.2/) |
 | 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json) |
 | 提供终端命令 | [CLI](#cli) | [Playwright CLI](../../src/plugins/playwright-cli/0.1.28/) |
 | 提供语法、编辑器扩展、配色或翻译 | [资源插件](#资源插件) | [四种资源示例](examples/) |
@@ -15,10 +15,10 @@
 
 下面的示例通过 OAuth 登录任务服务，列出本周到期的任务，并按 ID 查询负责人。需要 Rust 和 Cargo。所有命令都在仓库根目录运行。
 
-还没有登记插件 ID 时，可以先校验仓库中的 GitHub Checks，确认本地环境可用。成功时最后一行显示 `validated 1 selected package version(s)`。
+还没有登记插件 ID 时，可以先校验仓库中的 arXiv，确认本地环境可用。成功时最后一行显示 `validated 1 selected package version(s)`。
 
 ```sh
-cargo run --locked -p marketplace-tool -- validate . plugins/github-checks/0.1.1
+cargo run --locked -p marketplace-tool -- validate . plugins/arxiv/0.1.2
 ```
 
 接下来复制[完整模板](package/)，包括图标、许可文件和示例工作流。以下命令假设目标版本目录尚不存在。
@@ -88,25 +88,29 @@ cargo run --locked -p marketplace-tool -- validate . plugins/my-tasks/0.1.0
 
 ## 本地 MCP
 
-[GitHub Checks](../../src/plugins/github-checks/0.1.1/plugin.json) 在本机汇总检查结果。下面的片段替换远程示例中的服务字段，配套文件为 [server/github-checks.mjs](../../src/plugins/github-checks/0.1.1/server/github-checks.mjs)。
+[arXiv](../../src/plugins/arxiv/0.1.2/plugin.json) 通过本地 [Python 脚本](../../src/plugins/arxiv/0.1.2/server/arxiv.py) 查询预印本。下面的片段替换远程示例中的服务字段。
 
 ```json
 {
+  "api_url": "https://export.arxiv.org/api",
   "mcp_url": null,
   "auth": null,
-  "mcp_command": "./server/github-checks.mjs",
-  "mcp_runtimes": { "type": "node", "version": ">=20", "dependencies": [] },
-  "permissions": [{ "type": "process", "executable": "server/github-checks.mjs" }],
-  "tools": ["summarize_checks"]
+  "mcp_command": "./server/arxiv.py",
+  "mcp_runtimes": { "type": "python", "version": "~3.13.0", "dependencies": [] },
+  "permissions": [
+    { "type": "process", "executable": "server/arxiv.py" },
+    { "type": "network", "hosts": ["export.arxiv.org"] }
+  ],
+  "tools": ["search_preprints", "get_preprint"]
 }
 ```
 
 启动入口使用 Git 模式 `100755`。Windows 上可在暂存后运行 `git update-index --chmod=+x -- <路径>`。固定参数写入 `mcp_args`。脚本访问外部 API 时还要声明对应的[网络权限](../../policy/permissions.md)。
 
-以下命令运行仓库中已有示例的测试，检查服务能否启动并按预期汇总结果。测试需要 Node.js 20 或更高版本。
+以下命令运行仓库中已有示例的测试，检查 arXiv 服务。示例使用 Python 3.13。
 
 ```sh
-python3 tests/run_plugin.py github-checks 0.1.0
+python3 tests/run_plugin.py arxiv 0.1.2
 ```
 
 公共软件源已有上游服务时，优先使用固定精确版本的启动器，避免浮动标签。说明运行时、包管理器、首次联网和缓存行为。自带依赖的脚本和离线安装见 [MCP 运行时与依赖](mcp.md)。

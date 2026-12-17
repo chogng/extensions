@@ -132,6 +132,41 @@ fn publication_uses_the_manifest_commit_in_utc_and_registered_provenance() {
 }
 
 #[test]
+fn deleted_plugin_uses_its_original_owner_registration() {
+    let root = test_repo();
+    let repo = root.path();
+    let version = "src/plugins/retired/0.1.0";
+    let dir = repo.join(version);
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("README.md"), "Retired").unwrap();
+    fs::write(dir.join("LICENSE"), "MIT").unwrap();
+    fs::write(
+        dir.join("plugin.json"),
+        r#"{
+        "id":"retired", "version":"0.1.0", "type":"plugin", "name":"Retired",
+        "author":"Ash", "supported_windows":["agents"], "summary":"Read tasks.",
+        "description":"Read tasks from a remote service.", "api_url":"https://example.org",
+        "mcp_url":"https://example.org/mcp", "auth":"oauth", "tools":[]
+    }"#,
+    )
+    .unwrap();
+    let policy = repo.join("policy/plugin-owners.json");
+    fs::write(
+        &policy,
+        r#"{"retired":{"publisher":"ash","source":"official"}}"#,
+    )
+    .unwrap();
+    git(repo, &["add", "."]);
+    git(repo, &["commit", "-qm", "publish"]);
+    fs::remove_file(policy).unwrap();
+    fs::remove_dir_all(dir).unwrap();
+    let package =
+        super::deleted_package(repo, "HEAD", version, "catalog/plugins/retired/0.1.0.json")
+            .unwrap();
+    assert_eq!(package.id.to_string(), "ash/retired");
+}
+
+#[test]
 fn history_requires_english_strings_for_new_plugins() {
     let root = test_repo();
     let repo = root.path();
