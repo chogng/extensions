@@ -35,7 +35,7 @@ cargo run --locked -p marketplace-tool -- import-mcp . marketplace io.github.mic
 
 ```bash
 # 仅校验一个版本。选择器适用于所有包类型，使用目录名、包名和 SemVer。
-cargo run --locked -p marketplace-tool -- validate . plugins/github/0.2.2
+cargo run --locked -p marketplace-tool -- validate . plugins/github/0.2.3
 
 # 校验从分支共同祖先到当前工作区的变动，包含已提交、暂存、未暂存及未忽略的新包文件。
 cargo run --locked -p marketplace-tool -- validate-changed . origin/main

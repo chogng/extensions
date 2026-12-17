@@ -1,0 +1,5 @@
+{
+  "displayName": "XML, XSL, DTD Tree-sitter Syntax",
+  "description": "Tree-sitter highlighting, outline and folding for XML, XSL, DTD.",
+  "overview": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks."
+}

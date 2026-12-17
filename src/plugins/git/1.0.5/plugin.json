@@ -1,0 +1,53 @@
+{
+  "id": "git",
+  "name": "Git Base Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Git Base.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "git-commit",
+      "displayName": "Git Commit Message",
+      "aliases": [
+        "Git Commit Message",
+        "git-commit"
+      ],
+      "fileExtensions": []
+    },
+    {
+      "id": "git-rebase",
+      "displayName": "Git Rebase Message",
+      "aliases": [
+        "Git Rebase Message",
+        "git-rebase"
+      ],
+      "fileExtensions": []
+    },
+    {
+      "id": "ignore",
+      "displayName": "Ignore",
+      "aliases": [
+        "Ignore",
+        "ignore",
+        "gitignore"
+      ],
+      "fileExtensions": [
+        ".gitignore_global",
+        ".gitignore",
+        ".git-blame-ignore-revs"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

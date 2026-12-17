@@ -1,0 +1,90 @@
+{
+  "id": "json",
+  "name": "JSON Language Support",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "JSON, JSON with Comments, JSON Lines, and code-snippet language metadata and TextMate grammars.",
+  "description": "Edit JSON documents, settings files and snippet definitions with highlighting for each format.",
+  "languages": [
+    {
+      "id": "json",
+      "displayName": "JSON",
+      "aliases": [
+        "JSON",
+        "json"
+      ],
+      "fileExtensions": [
+        ".json",
+        ".bowerrc",
+        ".jscsrc",
+        ".webmanifest",
+        ".js.map",
+        ".css.map",
+        ".ts.map",
+        ".har",
+        ".jslintrc",
+        ".jsonld",
+        ".geojson",
+        ".ipynb",
+        ".vuerc",
+        ".tsbuildinfo"
+      ]
+    },
+    {
+      "id": "jsonc",
+      "displayName": "JSON with Comments",
+      "aliases": [
+        "JSON with Comments"
+      ],
+      "fileExtensions": [
+        ".jsonc",
+        ".eslintrc",
+        ".eslintrc.json",
+        ".jsfmtrc",
+        ".jshintrc",
+        ".swcrc",
+        ".hintrc",
+        ".babelrc",
+        ".toolset.jsonc",
+        ".ash-workspace",
+        ".code-workspace"
+      ]
+    },
+    {
+      "id": "jsonl",
+      "displayName": "JSON Lines",
+      "aliases": [
+        "JSON Lines",
+        "%jsonl.alias%",
+        "jsonl"
+      ],
+      "fileExtensions": [
+        ".jsonl",
+        ".ndjson"
+      ]
+    },
+    {
+      "id": "snippets",
+      "displayName": "Code Snippets",
+      "aliases": [
+        "Code Snippets",
+        "%snippets.alias%",
+        "snippets"
+      ],
+      "fileExtensions": [
+        ".code-snippets"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

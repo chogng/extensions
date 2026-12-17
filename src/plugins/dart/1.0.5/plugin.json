@@ -1,0 +1,31 @@
+{
+  "id": "dart",
+  "name": "Dart Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Dart Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "dart",
+      "displayName": "Dart",
+      "aliases": [
+        "Dart"
+      ],
+      "fileExtensions": [
+        ".dart"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

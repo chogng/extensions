@@ -38,7 +38,7 @@ test('the declared command provides a local app-only MCP archive reader and cons
   assert.equal(manifest.version, version);
   assert.deepEqual(manifest.uiTargets, ['agents']);
   assert.deepEqual(manifest.capabilities.map(c => [c.kind, c.id]), [['mcp', 'chat-archive'], ['mcp', 'chat-session'],
-    ...(['1.2.0', '1.2.1', '1.2.2'].includes(version) ? [['mcp', 'chat-search']] : [])]);
+    ...(['1.2.0', '1.2.1', '1.2.2', '1.2.3'].includes(version) ? [['mcp', 'chat-search']] : [])]);
   if (manifest.servers) {
     assert.deepEqual(manifest.servers['chat-archive'].tools, []);
     assert.deepEqual(manifest.servers['chat-session'].tools, []);
@@ -148,7 +148,7 @@ test('page order, UTF-8 byte boundaries, cancellation and concurrent readers are
   assert.equal(convert([conversation]).sessions.length, 1);
 });
 
-if (['1.2.0', '1.2.1', '1.2.2'].includes(version)) test('export search isolates current branch, paginates and rejects other files', async t => {
+if (['1.2.0', '1.2.1', '1.2.2', '1.2.3'].includes(version)) test('export search isolates current branch, paginates and rejects other files', async t => {
   const { exercise } = await import('../../local_analysis.mjs');
   const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');

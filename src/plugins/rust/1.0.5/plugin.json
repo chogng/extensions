@@ -1,0 +1,32 @@
+{
+  "id": "rust",
+  "name": "Rust Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Rust.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "rust",
+      "displayName": "Rust",
+      "aliases": [
+        "Rust",
+        "rust"
+      ],
+      "fileExtensions": [
+        ".rs"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "id": "playwright-browser",
+  "name": "Playwright MCP",
+  "version": "0.0.89",
+  "homepage": "https://github.com/microsoft/playwright-mcp",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Explore and debug pages in Chrome with local MCP tools. For terminal tests, choose Playwright CLI Skill.",
+  "description": "An MCP client can inspect page snapshots, click elements and fill forms in the same browser session. Use it when the next action depends on what the page shows. Requires Node.js 20+, npm and Chrome. The CLI Skill is optional.",
+  "mcp_id": "playwright-mcp",
+  "api_url": null,
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/playwright-mcp",
+  "mcp_args": [
+    "--browser",
+    "chrome"
+  ],
+  "tools": [],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/playwright-mcp"
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "id": "xml",
+  "name": "XML, XSL, DTD Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for XML, XSL, DTD.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "xml",
+      "displayName": "XML",
+      "aliases": [
+        "XML",
+        "xml"
+      ],
+      "fileExtensions": [
+        ".xml",
+        ".xsd",
+        ".ascx",
+        ".atom",
+        ".axml",
+        ".axaml",
+        ".bpmn",
+        ".cpt",
+        ".csl",
+        ".csproj",
+        ".csproj.user",
+        ".dita",
+        ".ditamap",
+        ".ent",
+        ".mod",
+        ".dtml",
+        ".fsproj",
+        ".fxml",
+        ".iml",
+        ".isml",
+        ".jmx",
+        ".launch",
+        ".menu",
+        ".mxml",
+        ".nuspec",
+        ".opml",
+        ".owl",
+        ".proj",
+        ".props",
+        ".pt",
+        ".publishsettings",
+        ".pubxml",
+        ".pubxml.user",
+        ".rbxlx",
+        ".rbxmx",
+        ".rdf",
+        ".rng",
+        ".rss",
+        ".shproj",
+        ".slnx",
+        ".storyboard",
+        ".svg",
+        ".targets",
+        ".tld",
+        ".tmx",
+        ".vbproj",
+        ".vbproj.user",
+        ".vcxproj",
+        ".vcxproj.filters",
+        ".wixproj",
+        ".wsdl",
+        ".wxi",
+        ".wxl",
+        ".wxs",
+        ".xaml",
+        ".xbl",
+        ".xib",
+        ".xlf",
+        ".xliff",
+        ".xpdl",
+        ".xul",
+        ".xoml"
+      ]
+    },
+    {
+      "id": "xsl",
+      "displayName": "XSL",
+      "aliases": [
+        "XSL",
+        "xsl"
+      ],
+      "fileExtensions": [
+        ".xsl",
+        ".xslt"
+      ]
+    },
+    {
+      "id": "dtd",
+      "displayName": "DTD",
+      "aliases": [
+        "DTD",
+        "dtd"
+      ],
+      "fileExtensions": [
+        ".dtd"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

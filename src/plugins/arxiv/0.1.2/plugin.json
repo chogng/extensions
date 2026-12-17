@@ -1,0 +1,40 @@
+{
+  "id": "arxiv",
+  "name": "arXiv",
+  "version": "0.1.2",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Search preprints and check specific versions.",
+  "description": "Find preprints by topic, author, category or arXiv ID. Read abstracts, compare submission dates and open the original record or PDF. The local tool sends the search terms or ID to arXiv.",
+  "api_url": "https://export.arxiv.org/api",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/arxiv.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_preprints",
+    "get_preprint"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/arxiv.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "export.arxiv.org"
+      ]
+    }
+  ]
+}

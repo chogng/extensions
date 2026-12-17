@@ -1,0 +1,31 @@
+{
+  "id": "go",
+  "name": "Go Language Support",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Go language metadata, configuration, and TextMate grammar.",
+  "description": "Open Go source files with language-specific editing rules and syntax highlighting.",
+  "languages": [
+    {
+      "id": "go",
+      "displayName": "Go",
+      "aliases": [
+        "Go"
+      ],
+      "fileExtensions": [
+        ".go"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

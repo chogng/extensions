@@ -1,0 +1,33 @@
+{
+  "id": "github-checks",
+  "name": "GitHub Checks",
+  "version": "0.1.1",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Group GitHub CI checks by outcome on this device.",
+  "description": "Pass the latest checks for one commit to see which failed, passed, are pending, were skipped or are neutral. Runs locally with Node.js 20 or later. No account or network access is needed. Supply the check results yourself or use the GitHub plugin to retrieve them.",
+  "api_url": null,
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/github-checks.mjs",
+  "mcp_runtimes": {
+    "type": "node",
+    "version": ">=20",
+    "dependencies": []
+  },
+  "tools": [
+    "summarize_checks"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/github-checks.mjs"
+    }
+  ]
+}

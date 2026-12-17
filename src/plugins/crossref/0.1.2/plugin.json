@@ -1,0 +1,40 @@
+{
+  "id": "crossref",
+  "name": "Crossref",
+  "version": "0.1.2",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Find papers by title or topic and check DOIs.",
+  "description": "Search journal articles, conference papers and preprints, or enter a DOI to check the title, authors, publication and year. The local tool sends the search terms or DOI to Crossref and returns matching records and links.",
+  "api_url": "https://api.crossref.org",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/crossref.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_papers",
+    "lookup_doi"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/crossref.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "api.crossref.org"
+      ]
+    }
+  ]
+}

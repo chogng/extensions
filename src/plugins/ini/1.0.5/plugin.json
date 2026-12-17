@@ -1,0 +1,51 @@
+{
+  "id": "ini",
+  "name": "Ini Language Basics Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Ini Language Basics.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "ini",
+      "displayName": "Ini",
+      "aliases": [
+        "Ini",
+        "ini"
+      ],
+      "fileExtensions": [
+        ".ini"
+      ]
+    },
+    {
+      "id": "properties",
+      "displayName": "Properties",
+      "aliases": [
+        "Properties",
+        "properties"
+      ],
+      "fileExtensions": [
+        ".conf",
+        ".properties",
+        ".cfg",
+        ".directory",
+        ".gitattributes",
+        ".gitconfig",
+        ".gitmodules",
+        ".editorconfig",
+        ".repo"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

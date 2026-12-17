@@ -1,0 +1,38 @@
+{
+  "name": "log",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "log",
+        "aliases": [
+          "%languageName%"
+        ],
+        "extensions": [
+          ".log"
+        ],
+        "filenamePatterns": [
+          "*.log.?",
+          "*.log.*"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "log",
+        "wasm": "grammars/log.wasm.gz",
+        "highlights": "queries/log.highlights.scm",
+        "tags": "queries/log.tags.scm",
+        "folds": "queries/log.folds.scm"
+      }
+    ]
+  }
+}

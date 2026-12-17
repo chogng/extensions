@@ -1,0 +1,40 @@
+{
+  "id": "pubmed",
+  "name": "PubMed",
+  "version": "0.1.2",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Find biomedical papers and read abstracts by PMID.",
+  "description": "Search PubMed using keywords or field tags. Check authors, abstracts, publication types, DOIs and available PubMed Central links. The local tool sends public queries and article IDs to NCBI.",
+  "api_url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/pubmed.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "search_articles",
+    "get_article"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/pubmed.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "eutils.ncbi.nlm.nih.gov"
+      ]
+    }
+  ]
+}

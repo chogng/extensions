@@ -1,0 +1,31 @@
+{
+  "id": "toml",
+  "name": "TOML Language Support",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "TOML language metadata, TextMate grammars, and Markdown frontmatter support.",
+  "description": "Highlight TOML settings in configuration files and in Markdown front matter.",
+  "languages": [
+    {
+      "id": "toml",
+      "displayName": "TOML",
+      "aliases": [
+        "TOML"
+      ],
+      "fileExtensions": [
+        ".toml"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

@@ -5,9 +5,9 @@
 | 开发目标 | 从这里开始 | 可复制的示例 |
 | --- | --- | --- |
 | 连接已有的 HTTPS 服务 | [远程 MCP](#远程-mcp) | [任务查询](package/) |
-| 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [GitHub Checks](../../src/plugins/github-checks/0.1.0/) |
+| 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [GitHub Checks](../../src/plugins/github-checks/0.1.1/) |
 | 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json) |
-| 提供终端命令 | [CLI](#cli) | [Playwright CLI](../../src/plugins/playwright-cli/0.1.27/) |
+| 提供终端命令 | [CLI](#cli) | [Playwright CLI](../../src/plugins/playwright-cli/0.1.28/) |
 | 提供语法、编辑器扩展、配色或翻译 | [资源插件](#资源插件) | [四种资源示例](examples/) |
 | 教智能体如何组合工具 | [附带 Skill](#附带-skill) | [任务查询工作流](package/skills/example-workflow/SKILL.md) |
 
@@ -18,7 +18,7 @@
 还没有登记插件 ID 时，可以先校验仓库中的 GitHub Checks，确认本地环境可用。成功时最后一行显示 `validated 1 selected package version(s)`。
 
 ```sh
-cargo run --locked -p marketplace-tool -- validate . plugins/github-checks/0.1.0
+cargo run --locked -p marketplace-tool -- validate . plugins/github-checks/0.1.1
 ```
 
 接下来复制[完整模板](package/)，包括图标、许可文件和示例工作流。以下命令假设目标版本目录尚不存在。
@@ -75,7 +75,7 @@ cargo run --locked -p marketplace-tool -- validate . plugins/my-tasks/0.1.0
 
 ## 远程 MCP
 
-[GitHub 完整清单](../../src/plugins/github/0.2.2/plugin.json)展示了单个远程服务。服务字段直接写在根对象中，默认使用插件 ID 作为服务 ID。需要沿用已有服务名时填写 `mcp_id`。
+[GitHub 完整清单](../../src/plugins/github/0.2.3/plugin.json)展示了单个远程服务。服务字段直接写在根对象中，默认使用插件 ID 作为服务 ID。需要沿用已有服务名时填写 `mcp_id`。
 
 | 字段 | 用法 |
 | --- | --- |
@@ -88,7 +88,7 @@ cargo run --locked -p marketplace-tool -- validate . plugins/my-tasks/0.1.0
 
 ## 本地 MCP
 
-[GitHub Checks](../../src/plugins/github-checks/0.1.0/plugin.json) 在本机汇总检查结果。下面的片段替换远程示例中的服务字段，配套文件为 [server/github-checks.mjs](../../src/plugins/github-checks/0.1.0/server/github-checks.mjs)。
+[GitHub Checks](../../src/plugins/github-checks/0.1.1/plugin.json) 在本机汇总检查结果。下面的片段替换远程示例中的服务字段，配套文件为 [server/github-checks.mjs](../../src/plugins/github-checks/0.1.1/server/github-checks.mjs)。
 
 ```json
 {
@@ -134,7 +134,7 @@ OAuth 服务会自动生成连接器和独立的凭据绑定。需要定制时�
 
 ## CLI
 
-从[命令行插件](../../src/plugins/playwright-cli/0.1.27/plugin.json)开始。只提供命令时移除示例的所有 MCP 字段，在 `capabilities` 数组中加入如下声明。
+从[命令行插件](../../src/plugins/playwright-cli/0.1.28/plugin.json)开始。只提供命令时移除示例的所有 MCP 字段，在 `capabilities` 数组中加入如下声明。
 
 ```json
 { "kind": "cli", "id": "playwright-cli", "path": "cli/playwright-cli.cjs", "runtime": "node" }
@@ -160,7 +160,7 @@ cp -R templates/plugin/examples/theme src/plugins/my-theme/0.1.0
 | [主题](examples/theme/) | 在 `theme/package.json` 中登记配色文件，调整 `theme/themes/example-dark.json`。 | 在主题列表选择 Example Dark，核对背景色和文字对比度。 |
 | [本地化](examples/localization/) | `localizations` 只声明一种语言。`localization/package.json` 中的 `locale` 和语言名称须匹配，并提供 `schemaVersion: 1`、`catalogVersion` 及非空 `bundles`。 | 在兼容的宿主中切换到法语，检查 `example.hello` 是否显示为 `Bonjour`。 |
 
-语言服务器以 `executable` 能力放在 `server/` 下，声明 `node` 或 `direct` 运行时。对应的 `languages[].languageServer` 引用该能力的 ID。服务通过标准输入输出接收 LSP 请求，启动时无需额外参数。一个插件可支持多种语言，见 [YAML 示例](../../src/plugins/yaml/1.0.5/plugin.json)。
+语言服务器以 `executable` 能力放在 `server/` 下，声明 `node` 或 `direct` 运行时。对应的 `languages[].languageServer` 引用该能力的 ID。服务通过标准输入输出接收 LSP 请求，启动时无需额外参数。一个插件可支持多种语言，见 [YAML 示例](../../src/plugins/yaml/1.0.6/plugin.json)。
 
 ## 附带 Skill
 

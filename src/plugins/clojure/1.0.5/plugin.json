@@ -1,0 +1,41 @@
+{
+  "id": "clojure",
+  "name": "Clojure Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Clojure Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "clojure",
+      "displayName": "Clojure",
+      "aliases": [
+        "Clojure",
+        "clojure",
+        "clj",
+        "cljs",
+        "edn"
+      ],
+      "fileExtensions": [
+        ".clj",
+        ".cljs",
+        ".cljc",
+        ".cljx",
+        ".clojure",
+        ".edn",
+        ".bb"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

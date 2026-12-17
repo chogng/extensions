@@ -1,0 +1,36 @@
+{
+  "name": "java",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "java",
+        "aliases": [
+          "Java",
+          "java"
+        ],
+        "extensions": [
+          ".java",
+          ".jav"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "java",
+        "wasm": "grammars/java.wasm.gz",
+        "highlights": "queries/java.highlights.scm",
+        "tags": "queries/java.tags.scm",
+        "folds": "queries/java.folds.scm"
+      }
+    ]
+  }
+}

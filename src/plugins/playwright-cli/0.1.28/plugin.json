@@ -1,0 +1,23 @@
+{
+  "id": "playwright-cli",
+  "name": "Playwright CLI",
+  "version": "0.1.28",
+  "author": "Ash",
+  "homepage": "https://github.com/microsoft/playwright-cli",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "skills/playwright/assets/icon.svg",
+  "summary": "Repeat UI checks and capture screenshots from the terminal. For direct browser tool calls, choose Playwright MCP.",
+  "description": "Use the bundled command-line launcher and Playwright skill to reproduce bugs, verify fixes and save traces. Requires Node.js 20+, npm and a browser. Playwright MCP is optional.",
+  "capabilities": [
+    {
+      "kind": "cli",
+      "id": "playwright-cli",
+      "path": "cli/playwright-cli.cjs",
+      "runtime": "node"
+    }
+  ]
+}

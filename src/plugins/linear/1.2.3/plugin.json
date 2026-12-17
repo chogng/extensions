@@ -1,0 +1,43 @@
+{
+  "id": "linear",
+  "name": "Linear",
+  "version": "1.2.3",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Track issues, projects, and cycles in Linear.",
+  "description": "Connect a Linear account to review open issues in the current cycle, find blocked tasks, or summarize project progress. The bundled workflow checks the latest issue details before reassigning work or updating a status. Analyze supplied issue dependencies and cycles locally with Node.js 20+.",
+  "servers": {
+    "linear-dependencies": {
+      "label": "Linear dependency analysis",
+      "api_url": null,
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/linear-dependencies.mjs",
+      "mcp_runtimes": {
+        "type": "node",
+        "version": ">=20",
+        "dependencies": []
+      },
+      "tools": [
+        "analyze_dependencies"
+      ]
+    },
+    "linear": {
+      "api_url": null,
+      "mcp_url": "https://mcp.linear.app/mcp",
+      "auth": "oauth",
+      "tools": []
+    }
+  },
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/linear-dependencies.mjs"
+    }
+  ]
+}

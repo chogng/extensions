@@ -1,6 +1,6 @@
 # Word integration tests
 
-The 0.12.0 suite checks the Python and Node.js runtime declarations. For a managed install,
+The 0.12.3 suite checks the Python and Node.js runtime declarations. For a managed install,
 use a host with CPython 3.13 and Node.js 20+ and an empty profile. Confirm that installation
 prepares both servers, then restart with the archive cache intact and no registry access.
 Check that `mcp_ash_word_create_document` creates a separate file, that the live server advertises

@@ -1,0 +1,35 @@
+{
+  "id": "r",
+  "name": "R Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for R Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "r",
+      "displayName": "R",
+      "aliases": [
+        "R",
+        "r"
+      ],
+      "fileExtensions": [
+        ".r",
+        ".rhistory",
+        ".rprofile",
+        ".rt"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

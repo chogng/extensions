@@ -1,0 +1,31 @@
+{
+  "id": "zig",
+  "name": "Zig Language Support",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, folding, and outline for Zig files.",
+  "description": "Open a .zig file to browse its outline and fold code blocks using the bundled Zig parser.",
+  "languages": [
+    {
+      "id": "zig",
+      "displayName": "Zig",
+      "aliases": [
+        "Zig"
+      ],
+      "fileExtensions": [
+        ".zig"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

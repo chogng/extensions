@@ -1,0 +1,68 @@
+{
+  "id": "cpp",
+  "name": "C/C++ Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for C/C++ Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "c",
+      "displayName": "C",
+      "aliases": [
+        "C",
+        "c"
+      ],
+      "fileExtensions": [
+        ".c",
+        ".i"
+      ]
+    },
+    {
+      "id": "cpp",
+      "displayName": "C++",
+      "aliases": [
+        "C++",
+        "Cpp",
+        "cpp"
+      ],
+      "fileExtensions": [
+        ".cpp",
+        ".cppm",
+        ".cc",
+        ".ccm",
+        ".cxx",
+        ".cxxm",
+        ".c++",
+        ".c++m",
+        ".hpp",
+        ".hh",
+        ".hxx",
+        ".h++",
+        ".h",
+        ".ii",
+        ".ino",
+        ".inl",
+        ".ipp",
+        ".ixx",
+        ".mpp",
+        ".mxx",
+        ".tpp",
+        ".txx",
+        ".hpp.in",
+        ".h.in"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

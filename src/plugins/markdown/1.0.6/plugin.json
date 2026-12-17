@@ -1,0 +1,44 @@
+{
+  "id": "markdown",
+  "name": "Markdown Language Support",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Markdown language metadata, TextMate grammar, embedded code-block mappings, and snippets.",
+  "description": "Write Markdown with snippets and highlighting for embedded code in fenced blocks.",
+  "languages": [
+    {
+      "id": "markdown",
+      "displayName": "Markdown",
+      "aliases": [
+        "Markdown",
+        "markdown"
+      ],
+      "fileExtensions": [
+        ".md",
+        ".mkd",
+        ".mkdn",
+        ".mdwn",
+        ".mdown",
+        ".markdown",
+        ".markdn",
+        ".mdtxt",
+        ".mdtext",
+        ".litcoffee",
+        ".ron",
+        ".ronn",
+        ".workbook"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

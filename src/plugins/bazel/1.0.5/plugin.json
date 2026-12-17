@@ -1,0 +1,48 @@
+{
+  "id": "bazel",
+  "name": "Bazel Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Bazel.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "starlark",
+      "displayName": "Starlark",
+      "aliases": [
+        "Starlark",
+        "Bazel"
+      ],
+      "fileExtensions": [
+        ".BUILD",
+        ".WORKSPACE",
+        ".bazel",
+        ".bzl",
+        ".bzlmod",
+        ".sky",
+        ".star"
+      ]
+    },
+    {
+      "id": "bazelrc",
+      "displayName": "bazelrc",
+      "aliases": [
+        "bazelrc"
+      ],
+      "fileExtensions": [
+        ".bazelrc"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

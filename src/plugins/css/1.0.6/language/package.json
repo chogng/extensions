@@ -1,0 +1,104 @@
+{
+  "name": "css-language-support",
+  "publisher": "ash",
+  "version": "1.0.2",
+  "displayName": "CSS Language Support",
+  "contributes": {
+    "languages": [
+      {
+        "id": "css",
+        "aliases": [
+          "CSS",
+          "css"
+        ],
+        "extensions": [
+          ".css"
+        ],
+        "configuration": "./language-configuration.json",
+        "mimetypes": [
+          "text/css"
+        ]
+      },
+      {
+        "id": "less",
+        "aliases": [
+          "Less",
+          "less"
+        ],
+        "extensions": [
+          ".less"
+        ],
+        "configuration": "./language-configuration.json"
+      },
+      {
+        "id": "scss",
+        "aliases": [
+          "SCSS",
+          "scss"
+        ],
+        "extensions": [
+          ".scss"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "css",
+        "scopeName": "source.css",
+        "path": "./syntaxes/css.tmLanguage.json"
+      },
+      {
+        "language": "less",
+        "scopeName": "source.css.less",
+        "path": "./syntaxes/less.tmLanguage.json"
+      },
+      {
+        "language": "scss",
+        "scopeName": "source.css.scss",
+        "path": "./syntaxes/scss.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "css",
+        "path": "./snippets/css.json"
+      },
+      {
+        "language": "less",
+        "path": "./snippets/css.json"
+      },
+      {
+        "language": "scss",
+        "path": "./snippets/css.json"
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "css",
+        "wasm": "grammars/css.wasm.gz",
+        "highlights": "queries/css.highlights.scm",
+        "tags": "queries/css.tags.scm",
+        "folds": "queries/css.folds.scm"
+      },
+      {
+        "language": "scss",
+        "wasm": "grammars/scss.wasm.gz",
+        "highlights": "queries/scss.highlights.scm",
+        "tags": "queries/scss.tags.scm",
+        "folds": "queries/scss.folds.scm"
+      },
+      {
+        "language": "less",
+        "wasm": "grammars/less.wasm.gz",
+        "highlights": "queries/less.highlights.scm",
+        "tags": "queries/less.tags.scm",
+        "folds": "queries/less.folds.scm"
+      }
+    ]
+  },
+  "ashUiTargets": [
+    "ide"
+  ],
+  "author": "Ash"
+}

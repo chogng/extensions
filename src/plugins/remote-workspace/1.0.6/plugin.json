@@ -1,0 +1,30 @@
+{
+  "id": "remote-workspace",
+  "name": "Remote Workspace Configuration",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "SSH configuration syntax, comments, brackets and host snippets for remote workspaces.",
+  "description": "Open an SSH configuration file and type ssh-host to insert a host entry with a host name and identity file.",
+  "languages": [
+    {
+      "id": "ssh-config",
+      "displayName": "SSH Config",
+      "aliases": [
+        "SSH Config",
+        "ssh-config"
+      ],
+      "fileExtensions": []
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "name": "coffeescript",
+  "publisher": "ash",
+  "author": "Ash",
+  "version": "1.0.1",
+  "license": "LicenseRef-Ash",
+  "ashUiTargets": [
+    "ide"
+  ],
+  "displayName": "%displayName%",
+  "description": "%description%",
+  "contributes": {
+    "languages": [
+      {
+        "id": "coffeescript",
+        "aliases": [
+          "CoffeeScript",
+          "coffeescript",
+          "coffee"
+        ],
+        "extensions": [
+          ".coffee",
+          ".cson",
+          ".iced"
+        ]
+      }
+    ],
+    "treeSitter": [
+      {
+        "language": "coffeescript",
+        "wasm": "grammars/coffeescript.wasm.gz",
+        "highlights": "queries/coffeescript.highlights.scm",
+        "tags": "queries/coffeescript.tags.scm",
+        "folds": "queries/coffeescript.folds.scm"
+      }
+    ]
+  }
+}

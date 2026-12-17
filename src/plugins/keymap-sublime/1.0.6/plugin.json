@@ -1,0 +1,19 @@
+{
+  "id": "keymap-sublime",
+  "name": "Sublime Text Keymap",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Familiar Sublime Text shortcuts for selections, multiple cursors and line editing.",
+  "description": "Use Sublime Text shortcuts to select the next match, add cursors and duplicate lines in the editor.",
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "editor-resources",
+      "path": "editor"
+    }
+  ]
+}

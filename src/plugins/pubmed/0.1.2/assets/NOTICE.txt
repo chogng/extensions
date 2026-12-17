@@ -1,0 +1,4 @@
+PubMed logo from https://cdn.ncbi.nlm.nih.gov/pubmed/047b11dc-fc31-4b28-9911-a6fdfdb0c36e/core/images/pubmed-logo-white.svg
+The original white logo is displayed on a blue background to identify the source.
+The PubMed wordmark and logo are registered trademarks of the U.S. Department of Health and Human Services. This integration is independent of HHS.
+The mark belongs to its respective owner and is excluded from the package license.

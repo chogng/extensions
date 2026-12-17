@@ -4,7 +4,7 @@
 
 ## 锁定依赖
 
-下例只展示 Node.js 的运行时字段。完整的 Python 服务见 [Crossref](../../src/plugins/crossref/0.1.1/plugin.json)。
+下例只展示 Node.js 的运行时字段。完整的 Python 服务见 [Crossref](../../src/plugins/crossref/0.1.2/plugin.json)。
 
 ```json
 {
@@ -47,8 +47,8 @@
 - 使用 Python 3.11 或更高版本，在仓库根目录运行[打包脚本](../../tools/bundle_mcp_dependencies.py)。第一条命令下载锁定的归档，第二条复用已有文件。两个输出目录都应为新目录。
 
 ```sh
-python3 tools/bundle_mcp_dependencies.py plugins/docs/0.12.2 dist/offline/docs --download
-python3 tools/bundle_mcp_dependencies.py plugins/docs/0.12.2 dist/rebuilt/docs --archives dist/offline/docs/mcp-dependencies
+python3 tools/bundle_mcp_dependencies.py plugins/docs/0.12.3 dist/offline/docs --download
+python3 tools/bundle_mcp_dependencies.py plugins/docs/0.12.3 dist/rebuilt/docs --archives dist/offline/docs/mcp-dependencies
 ```
 
 输出目录尚未签名。核对再分发许可和运行时要求后，以新版本提交。断网测试应覆盖正常安装和缺失归档两种情况。宿主仍须提供解释器和可信的插件安装来源。
@@ -59,4 +59,4 @@ python3 tools/bundle_mcp_dependencies.py plugins/docs/0.12.2 dist/rebuilt/docs -
 
 文件处理需要独立运行时时，可单设 `<应用>-files` 服务，在文件工具上用 `_meta["ash/toolNamespace"]` 指定应用名。别名不改变路由和授权。
 
-[Word 插件](../../src/plugins/docs/0.12.2/plugin.json)展示了本地应用绑定。生成的 `document-provider` 连接器通过 `mcpServer` 指向服务。只有应用调用 `document_provider` 完成描述、连接、绑定和断开。实时操作各自提供带类型的工具，从 `params._meta["ash/document"]` 获取已确认的句柄。写入前检查版本，修改后使快照失效。工具参数和返回结果都不应包含句柄。
+[Word 插件](../../src/plugins/docs/0.12.3/plugin.json)展示了本地应用绑定。生成的 `document-provider` 连接器通过 `mcpServer` 指向服务。只有应用调用 `document_provider` 完成描述、连接、绑定和断开。实时操作各自提供带类型的工具，从 `params._meta["ash/document"]` 获取已确认的句柄。写入前检查版本，修改后使快照失效。工具参数和返回结果都不应包含句柄。

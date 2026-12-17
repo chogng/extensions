@@ -1,0 +1,34 @@
+{
+  "id": "csharp",
+  "name": "C# Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for C# Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "csharp",
+      "displayName": "C#",
+      "aliases": [
+        "C#",
+        "csharp"
+      ],
+      "fileExtensions": [
+        ".cs",
+        ".csx",
+        ".cake"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

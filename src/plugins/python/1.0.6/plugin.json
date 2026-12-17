@@ -1,0 +1,40 @@
+{
+  "id": "python",
+  "name": "Python Language Support",
+  "version": "1.0.6",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Python language metadata, indentation configuration, and TextMate grammars.",
+  "description": "Edit Python scripts with indentation rules and syntax highlighting from the MagicPython grammars.",
+  "languages": [
+    {
+      "id": "python",
+      "displayName": "Python",
+      "aliases": [
+        "Python",
+        "py"
+      ],
+      "fileExtensions": [
+        ".py",
+        ".rpy",
+        ".pyw",
+        ".cpy",
+        ".gyp",
+        ".gypi",
+        ".pyi",
+        ".ipy",
+        ".pyt"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-assets",
+      "path": "language"
+    }
+  ]
+}

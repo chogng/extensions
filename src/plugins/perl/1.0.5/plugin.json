@@ -1,0 +1,36 @@
+{
+  "id": "perl",
+  "name": "Perl Language Support Tree-sitter Syntax",
+  "version": "1.0.5",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "ide"
+  ],
+  "summary": "Tree-sitter highlighting, outline and folding for Perl Language Support.",
+  "description": "The bundled parser uses the syntax tree to highlight code, list symbols in the outline and fold code blocks.",
+  "languages": [
+    {
+      "id": "perl",
+      "displayName": "Perl",
+      "aliases": [
+        "Perl",
+        "perl"
+      ],
+      "fileExtensions": [
+        ".pl",
+        ".pm",
+        ".pod",
+        ".t",
+        ".psgi"
+      ]
+    }
+  ],
+  "capabilities": [
+    {
+      "kind": "asset",
+      "id": "language-resources",
+      "path": "language"
+    }
+  ]
+}

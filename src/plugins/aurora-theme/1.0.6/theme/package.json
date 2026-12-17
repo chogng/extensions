@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "themes": [
+    {
+      "id": "aurora-dark",
+      "displayName": "Aurora Dark",
+      "appearance": "dark",
+      "path": "themes/aurora-dark.json"
+    }
+  ]
+}

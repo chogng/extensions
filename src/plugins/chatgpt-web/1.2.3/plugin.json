@@ -1,0 +1,58 @@
+{
+  "id": "chatgpt-web",
+  "name": "ChatGPT Web",
+  "version": "1.2.3",
+  "author": "Ash",
+  "type": "plugin",
+  "supported_windows": [
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Sync visible ChatGPT projects and conversations with Ash, send messages and follow replies as they appear.",
+  "description": "Right-click New Chat, choose Start syncing ChatGPT Web and approve the site. Sign in in the temporary Ash browser tab. Keep the tab open and the website sidebar expanded. Ash displays loaded projects and chats, submits messages you send and shows replies as they appear. Close the tab or stop syncing to disconnect. You can import read-only exports separately.\n\nRequires Ash desktop with browser sync on macOS or Linux and Node.js 22+. Website layout and access can affect sync. Search a selected local conversations JSON export by keyword.",
+  "servers": {
+    "chat-archive": {
+      "label": "ChatGPT archive import",
+      "api_url": null,
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/chatgpt-web.mjs",
+      "tools": []
+    },
+    "chat-session": {
+      "label": "ChatGPT web sync",
+      "api_url": null,
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/chatgpt-web.mjs",
+      "mcp_args": [
+        "--live"
+      ],
+      "tools": []
+    },
+    "chat-search": {
+      "label": "ChatGPT export search",
+      "api_url": null,
+      "mcp_url": null,
+      "auth": null,
+      "mcp_command": "./server/chatgpt-web.mjs",
+      "mcp_args": [
+        "--search"
+      ],
+      "mcp_runtimes": {
+        "type": "node",
+        "version": ">=22",
+        "dependencies": []
+      },
+      "tools": [
+        "search_export"
+      ]
+    }
+  },
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/chatgpt-web.mjs"
+    }
+  ]
+}

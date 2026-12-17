@@ -1,0 +1,31 @@
+{
+  "id": "chrome-devtools",
+  "name": "Chrome DevTools",
+  "version": "1.7.7",
+  "license": "MIT",
+  "homepage": "https://github.com/ChromeDevTools/chrome-devtools-mcp",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Controls and inspects Chrome with DevTools automation, debugging, network, and performance tools.",
+  "description": "Use the local launcher to inspect a Chrome page, debug network requests and measure performance. The first run downloads the pinned Chrome DevTools MCP package using npm.",
+  "mcp_id": "chrome-devtools-mcp",
+  "api_url": null,
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/chrome-devtools-mcp",
+  "mcp_args": [
+    "--no-usage-statistics",
+    "--no-performance-crux"
+  ],
+  "tools": [],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/chrome-devtools-mcp"
+    }
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "id": "unpaywall",
+  "name": "Unpaywall",
+  "version": "0.1.2",
+  "author": "Ash",
+  "license": "MIT",
+  "type": "plugin",
+  "supported_windows": [
+    "ide",
+    "agents"
+  ],
+  "icon": "assets/icon.svg",
+  "summary": "Find open copies of papers by DOI.",
+  "description": "Look up open access status, version, license and available PDF or repository links. Each lookup sends the DOI and a contact email supplied for this purpose to Unpaywall. The tool neither downloads the paper nor stores the address.",
+  "api_url": "https://api.unpaywall.org",
+  "mcp_url": null,
+  "auth": null,
+  "mcp_command": "./server/unpaywall.py",
+  "mcp_runtimes": {
+    "type": "python",
+    "version": "~3.13.0",
+    "dependencies": []
+  },
+  "tools": [
+    "find_open_access"
+  ],
+  "permissions": [
+    {
+      "type": "process",
+      "executable": "server/unpaywall.py"
+    },
+    {
+      "type": "network",
+      "hosts": [
+        "api.unpaywall.org"
+      ]
+    }
+  ]
+}
