@@ -103,7 +103,7 @@ class CatalogImportsTest(unittest.TestCase):
         published = repository / "catalog/skills/example-demo-review/1.0.0.json"
         published.parent.mkdir(parents=True)
         package = repository / payload
-        listing = json.loads((package / "plugin.json").read_bytes())["extensions"]["io.github.chogng.extensions"]
+        listing = json.loads((package / "plugin.json").read_bytes())
         (package / "plugin.json").unlink()
         (package / "skills/review").rename(package / "skill")
         legacy = {"id": "example/example-demo-review", "version": "1.0.0", "license": "MIT", "displayName": listing["displayName"]}

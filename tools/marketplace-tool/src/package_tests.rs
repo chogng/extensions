@@ -38,7 +38,10 @@ fn flat_source_builds_a_standard_release_and_preserves_the_previous_zip_manifest
         );
         let config: serde_json::Value =
             serde_json::from_slice(&fs::read(unpacked.join("mcp.json")).unwrap()).unwrap();
-        assert_eq!(config["$schema"], crate::agent::MCP_SCHEMA);
+        assert_eq!(
+            config["$schema"],
+            "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+        );
         assert_eq!(
             config["mcpServers"],
             json!({"crossref":{
@@ -59,7 +62,10 @@ fn flat_source_builds_a_standard_release_and_preserves_the_previous_zip_manifest
     assert_eq!(source["mcp_command"], "./server/crossref.py");
     let output: serde_json::Value = serde_json::from_slice(&archive("0.1.1")).unwrap();
     let listing = &output["extensions"][crate::agent::NAMESPACE];
-    assert_eq!(output["$schema"], crate::agent::SCHEMA);
+    assert_eq!(
+        output["$schema"],
+        "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    );
     assert_eq!(output["name"], source["id"]);
     assert_eq!(output["author"]["name"], source["author"]);
     assert_eq!(listing["publisher"], "ash");
@@ -138,13 +144,11 @@ fn plugin_guide_starts_with_the_complete_template_manifest() {
 
 #[test]
 fn inline_oauth_servers_have_independent_bindings_and_reject_duplicate_connectors() {
-    let mut source: serde_json::Value = serde_json::from_str(include_str!(
-        "../../../templates/plugin/package/plugin.json"
-    ))
-    .unwrap();
-    for field in ["auth", "mcp_url", "api_url", "tools"] {
-        source.as_object_mut().unwrap().remove(field);
-    }
+    let mut source = json!({
+        "id":"example-integration", "type":"plugin", "name":"Example Integration",
+        "version":"0.1.0", "summary":"Track tasks.", "description":"Read tasks.",
+        "supported_windows":["ide"], "author":"Example"
+    });
     source["servers"] = json!({
         "docs":{"auth":"oauth","mcp_url":"https://example.invalid/docs","tools":[]},
         "chat":{"auth":"oauth","mcp_url":"https://example.invalid/chat","tools":["read_chat"],
@@ -1085,5 +1089,172 @@ fn plugin_validates_every_asset_alongside_other_capabilities() {
     ] {
         manifest.capabilities[2].path = crate::model::PackagePath::new(path).unwrap();
         assert!(manifest.validate().is_err(), "{path}");
+    }
+}
+
+#[test]
+fn aggregate_plugins_keep_local_commands_separate_from_oauth() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/plugins");
+    let tmp = TempDir::new().unwrap();
+    for (id, version) in [("github", "0.3.0"), ("openalex", "0.2.0")] {
+        let source = root.join(id).join(version);
+        let manifest = crate::validate::read_manifest(&source.join("plugin.json")).unwrap();
+        let snapshot = load_package(&source, &manifest).unwrap();
+        let path = tmp.path().join(format!("{id}-{version}.zip"));
+        write_deterministic_archive(&source, &path, manifest.updated_at.as_deref()).unwrap();
+        verify_archive_bytes(&fs::read(&path).unwrap(), &snapshot).unwrap();
+        let unpacked = tmp.path().join(id);
+        ZipArchive::new(fs::File::open(&path).unwrap())
+            .unwrap()
+            .extract(&unpacked)
+            .unwrap();
+        for file in ["plugin.json", "mcp.json"] {
+            assert_eq!(
+                fs::read(source.join(file)).unwrap(),
+                fs::read(unpacked.join(file)).unwrap()
+            );
+        }
+        let reloaded = load_package(&unpacked, &manifest).unwrap();
+        assert_eq!(reloaded.digest, snapshot.digest);
+        assert_eq!(reloaded.mcp_previews, snapshot.mcp_previews);
+        assert!(snapshot.mcp_previews[id].connectors.contains_key(id));
+        let read = |name: &str| {
+            serde_json::from_slice::<serde_json::Value>(&fs::read(unpacked.join(name)).unwrap())
+                .unwrap()
+        };
+        let plugin = read("plugin.json");
+        let ash = &plugin["extensions"]["io.github.chogng.ash"];
+        assert_eq!(plugin["$schema"], crate::agent::SCHEMA);
+        assert_eq!(plugin["displayName"], manifest.display_name);
+        assert!(ash.get("displayName").is_none());
+        assert_eq!(read("mcp.json")["$schema"], crate::agent::MCP_SCHEMA);
+        assert_eq!(ash["supported_windows"], json!(["ide", "agents"]));
+        assert!(ash.get("uiTargets").is_none());
+        let settings = &ash["servers"];
+        let servers = &read("mcp.json")["mcpServers"];
+        assert_eq!(plugin["extensions"].as_object().unwrap().len(), 1);
+        assert!(ash.get("icon").is_none());
+        assert_eq!(manifest.icon.as_ref().unwrap().as_str(), "assets/icon.svg");
+        assert!(ash.get("contributions").is_none());
+        assert!(ash.get("credentialSlots").is_none());
+        assert!(!unpacked.join("connectors").exists());
+        assert_eq!(settings[id]["auth"], "oauth");
+        assert!(settings[id].get("url").is_none());
+        assert_eq!(servers[id]["type"], "streamable-http");
+        if id == "github" {
+            assert_eq!(servers.as_object().unwrap().len(), 1);
+            assert_eq!(settings.as_object().unwrap().len(), 1);
+            assert!(!unpacked.join("server").exists());
+            assert!(!plugin.to_string().contains("github-checks"));
+        } else {
+            let local = "openalex-public";
+            assert_eq!(
+                servers[local],
+                json!({"type":"stdio","command":"./server/openalex.py","args":[]})
+            );
+            assert_eq!(
+                settings[local]["runtime"],
+                json!({"type":"python","version":"~3.13.0","dependencies":[]})
+            );
+            assert_eq!(settings[local]["url"], "https://api.openalex.org");
+            assert_eq!(
+                settings[local]["tools"],
+                json!(snapshot.mcp_previews[local].tools)
+            );
+        }
+    }
+}
+
+#[test]
+fn unified_servers_reject_ambiguous_addresses_and_product_account_substitution() {
+    let source = br#"{
+        "id":"github","name":"GitHub","type":"plugin","version":"0.3.0",
+        "summary":"Read issues.","description":"Review PRs.","supported_windows":["ide"],
+        "servers":{
+            "github-api":{"name":"GitHub API","url":"https://api.github.com","urlType":"api","auth":"github"},
+            "github":{"name":"GitHub MCP","url":"https://api.githubcopilot.com/mcp/","urlType":"mcp","auth":"oauth"}
+        }
+    }"#;
+    for (id, field, value) in [
+        ("github-api", "url", json!("https://other.example.org")),
+        ("github-api", "command", json!("./server/test.mjs")),
+        ("github", "mcp_url", json!("https://example.org/mcp")),
+        ("github", "urlType", json!("other")),
+        ("github", "url", json!("https://example.org/mcp?secret=x")),
+        ("github", "command", json!("./server/test.mjs")),
+        ("github", "runtime", json!({"type":"node","version":">=20"})),
+        ("github", "mcp_args", json!([])),
+    ] {
+        let mut input: serde_json::Value = serde_json::from_slice(source).unwrap();
+        input["servers"][id][field] = value;
+        assert!(
+            crate::agent::compile_source(input.to_string().as_bytes(), None).is_err(),
+            "{id} {field}"
+        );
+    }
+    assert!(
+        crate::agent::compile_with_owners(
+            source,
+            None,
+            r#"{"github":{"publisher":"someone","source":"thirdParty"}}"#
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn compact_servers_share_one_manifest_and_reject_duplicate_connector_ids() {
+    let mut plugin = json!({
+        "id":"openalex","name":"OpenAlex","type":"plugin","version":"0.2.0",
+        "summary":"Find papers.","description":"Review papers.","supported_windows":["ide"],
+        "servers":{"openalex":{"name":"OpenAlex MCP","url":"https://mcp.openalex.org/mcp","urlType":"mcp","auth":"oauth"}}
+    });
+    plugin["servers"]["team"] = json!({
+        "url": "https://example.org/mcp", "urlType":"mcp", "auth":"oauth", "connector":{"id":"research"}
+    });
+    let compile =
+        |p: &serde_json::Value| crate::agent::compile_source(p.to_string().as_bytes(), None);
+    let compiled = compile(&plugin).unwrap().unwrap();
+    assert!(compiled.connectors.is_empty());
+    assert_eq!(
+        compiled.listing.unwrap()["capabilities"],
+        json!([
+            {"id":"openalex", "path":"plugin.json", "kind":"connector"},
+            {"id":"research", "path":"plugin.json", "kind":"connector"}
+        ])
+    );
+    plugin["servers"]["team"]["connector"]["id"] = json!("openalex");
+    assert!(compile(&plugin).is_err());
+}
+
+#[test]
+fn standard_plugin_checks_ownership_windows_and_transport_bindings() {
+    let root =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/plugins/github/0.3.0");
+    let raw = fs::read(root.join("plugin.json")).unwrap();
+    assert!(crate::agent::compile_source(&raw, None).unwrap().is_none());
+    for (key, value) in [
+        ("id", json!("other/github")),
+        ("uiTargets", json!(["ide"])),
+        ("supported_windows", json!(null)),
+        ("servers", json!({"other":{"name":"Unknown"}})),
+        (
+            "servers",
+            json!({"github":{"name":"GitHub","command":"./server/run"}}),
+        ),
+        (
+            "servers",
+            json!({"github":{"name":"GitHub","auth":"github"}}),
+        ),
+    ] {
+        let mut plugin: serde_json::Value = serde_json::from_slice(&raw).unwrap();
+        plugin["extensions"]["io.github.chogng.ash"][key] = value;
+        assert!(
+            crate::agent::parse(&root, plugin.to_string().as_bytes(), || Ok(
+                "2026-12-17".into()
+            ))
+            .is_err(),
+            "{key}"
+        );
     }
 }

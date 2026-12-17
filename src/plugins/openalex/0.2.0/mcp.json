@@ -1,0 +1,14 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "openalex": {
+      "type": "streamable-http",
+      "url": "https://mcp.openalex.org/mcp"
+    },
+    "openalex-public": {
+      "type": "stdio",
+      "command": "./server/openalex.py",
+      "args": []
+    }
+  }
+}

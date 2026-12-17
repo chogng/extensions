@@ -240,6 +240,48 @@ impl Description {
     }
 }
 
+/// Verified requests included in signed metadata, separate from display copy.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+pub(crate) enum McpPermission {
+    Process { executable: PackagePath },
+    Directory { access: DirectoryAccess },
+    Network { hosts: Vec<String> },
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) enum DirectoryAccess {
+    Read,
+    Write,
+}
+
+impl McpPermission {
+    pub(crate) fn validate(&self) -> Result<(), String> {
+        if let Self::Network { hosts } = self {
+            let valid = |host: &String| {
+                !host.is_empty()
+                    && host.len() <= 253
+                    && host == &host.to_ascii_lowercase()
+                    && (host.parse::<std::net::IpAddr>().is_ok()
+                        || host.split('.').all(|label| {
+                            !label.is_empty()
+                                && label.len() <= 63
+                                && !label.starts_with('-')
+                                && !label.ends_with('-')
+                                && label
+                                    .bytes()
+                                    .all(|c| c.is_ascii_alphanumeric() || c == b'-')
+                        }))
+            };
+            if hosts.is_empty() || !hosts.iter().all(valid) {
+                return Err("network permissions require exact lowercase hosts".into());
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Optional display data, separate from the runnable MCP definition.
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -251,6 +293,9 @@ pub(crate) struct McpPreview {
     pub(crate) mcp_url: Option<String>,
     #[serde(skip)]
     pub(crate) hosting: String,
+    // Derived from the package, never accepted as preview copy.
+    #[serde(skip)]
+    pub(crate) requests: Vec<McpPermission>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub(crate) label: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -398,9 +443,6 @@ impl PackageManifest {
 
     fn validate_presentation(&self) -> Result<(), String> {
         if self.developer.is_some() || self.updated_at.is_some() {
-            if self.overview.is_none() {
-                return Err("developer and updatedAt require a localized listing".into());
-            }
             if let Some(developer) = &self.developer
                 && !valid_developer_name(developer)
             {
@@ -627,8 +669,10 @@ impl PackageManifest {
                 return Err(format!("capability '{}' is duplicated", capability.id));
             }
             if !capability_paths.insert(&capability.path)
-                && !(capability.kind == CapabilityKind::Mcp
-                    && capability.path.as_str() == "mcp.json")
+                && !matches!(
+                    (capability.kind, capability.path.as_str()),
+                    (CapabilityKind::Mcp, "mcp.json") | (CapabilityKind::Connector, "plugin.json")
+                )
             {
                 return Err(format!("capability path '{}' is reused", capability.path));
             }

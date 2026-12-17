@@ -111,7 +111,12 @@ fn publication_uses_the_manifest_commit_in_utc_and_registered_provenance() {
         "../../../templates/plugin/package/plugin.json"
     ))
     .unwrap();
-    source["id"] = serde_json::json!("playwright-cli");
+    source["name"] = serde_json::json!("playwright-cli");
+    fs::write(
+        dir.join("mcp.json"),
+        include_str!("../../../templates/plugin/package/mcp.json"),
+    )
+    .unwrap();
     source["version"] = serde_json::json!("0.1.27");
     fs::write(&path, source.to_string()).unwrap();
     git(repo, &["add", "."]);
@@ -198,10 +203,15 @@ fn history_requires_english_strings_for_new_plugins() {
         "../../../templates/plugin/package/plugin.json"
     ))
     .unwrap();
-    manifest["id"] = serde_json::json!("github");
-    manifest["author"] = serde_json::json!("Ash");
+    manifest["name"] = serde_json::json!("github");
+    manifest["author"]["name"] = serde_json::json!("Ash");
+    fs::write(
+        path.with_file_name("mcp.json"),
+        include_str!("../../../templates/plugin/package/mcp.json"),
+    )
+    .unwrap();
     let mut localized = manifest.clone();
-    for field in ["summary", "description"] {
+    for field in ["description", "displayName"] {
         localized[field] =
             serde_json::json!({"en":manifest[field],"zh-CN":format!("翻译 {field}")});
     }
@@ -595,8 +605,8 @@ fn add_agent_skill(repo: &Path, name: &str) -> ReleasePaths {
     fs::write(root.join("README.md"), "Review").unwrap();
     fs::write(root.join("LICENSE"), "MIT").unwrap();
     fs::write(root.join("plugin.json"),serde_json::json!({
-        "$schema":crate::agent::SCHEMA,"name":name,"version":"1.0.0","description":"Reviews changes.",
-        "extensions":{(crate::agent::NAMESPACE):{"publisher":"marketplace","displayName":"Review","packageType":"skill","source":"thirdParty"}}
+        "$schema":crate::agent::SCHEMA,"name":name,"displayName":"Review","version":"1.0.0","description":"Reviews changes.",
+        "extensions":{(crate::agent::NAMESPACE):{"publisher":"marketplace","packageType":"skill","source":"thirdParty"}}
     }).to_string()).unwrap();
     paths
 }
@@ -629,7 +639,7 @@ fn changed_validation_combines_commits_index_worktree_and_untracked_files() {
     let manifest = fs::read_to_string(&path).unwrap();
     fs::write(
         &path,
-        manifest.replace("1.0.0/plugin.schema.json", "2.0.0/plugin.schema.json"),
+        manifest.replace("1.1.0/plugin.schema.json", "2.0.0/plugin.schema.json"),
     )
     .unwrap();
     assert!(check().unwrap_err().contains("$schema"));
@@ -662,7 +672,7 @@ fn selected_release_honors_reserved_publisher_and_developer_together() {
         serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
     manifest["author"]["name"] = serde_json::json!("Studio");
     manifest["extensions"][crate::agent::NAMESPACE]["overview"] =
-        serde_json::json!({"en": "Ask for a review."});
+        serde_json::json!("Ask for a review.");
     let check = |value: &serde_json::Value| {
         fs::write(&path, value.to_string()).unwrap();
         validate_selected(repo, std::slice::from_ref(&release))

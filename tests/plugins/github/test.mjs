@@ -18,7 +18,7 @@ if (['0.2.0', '0.2.1'].includes(version)) {
   });
   assert.equal(invalid, null);
   assert.equal(empty, null);
-} else if (['0.2.2', '0.2.3', '0.2.4'].includes(version)) {
+} else if (['0.2.2', '0.2.3', '0.2.4', '0.3.0'].includes(version)) {
   const { capabilities } = release('github', version);
   const servers = capabilities.filter(c => c.kind === 'mcp');
   assert.deepEqual(servers.map(c => c.id), ['github']);
@@ -27,8 +27,14 @@ if (['0.2.0', '0.2.1'].includes(version)) {
   assert.equal(capabilities.find(c => c.kind === 'skill').id, 'github-workflow');
 }
 
-if (version === '0.2.4') {
+if (['0.2.4', '0.3.0'].includes(version)) {
   const root = new URL(`../../../src/plugins/github/${version}/`, import.meta.url);
   const workflow = readFileSync(new URL('skills/github-workflow/SKILL.md', root), 'utf8');
   assert.match(workflow, /pull_request_read.*get_check_runs/);
+}
+
+if (version === '0.3.0') {
+  const { capabilities, servers } = release('github', version);
+  assert.deepEqual(servers, { github: { name: 'GitHub MCP', auth: 'oauth' } });
+  assert.deepEqual(capabilities.filter(c => c.kind === 'connector').map(c => c.id), ['github']);
 }

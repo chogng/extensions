@@ -6,7 +6,7 @@
 | --- | --- | --- |
 | 连接已有的 HTTPS 服务 | [远程 MCP](#远程-mcp) | [任务查询](package/) |
 | 在用户设备上运行脚本 | [本地 MCP](#本地-mcp) | [arXiv](../../src/plugins/arxiv/0.1.2/) |
-| 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json) |
+| 同时提供多个服务 | [多个 MCP 服务](#多个-mcp-服务) | [OpenAlex](../../src/plugins/openalex/0.2.0/plugin.json) |
 | 提供终端命令 | [CLI](#cli) | [Playwright CLI](../../src/plugins/playwright-cli/0.1.28/) |
 | 提供语法、编辑器扩展、配色或翻译 | [资源插件](#资源插件) | [四种资源示例](examples/) |
 | 教智能体如何组合工具 | [附带 Skill](#附带-skill) | [任务查询工作流](package/skills/example-workflow/SKILL.md) |
@@ -30,115 +30,115 @@ cp -R templates/plugin/package src/plugins/my-tasks/0.1.0
 
 ### 完整的 plugin.json
 
-以下是复制前的[源清单](package/plugin.json)。`example.invalid` 是占位地址，只有换成真实的 MCP 端点后才能连接。
+[Agent Plugins 1.1.0](https://agent-plugins.org/specification) 要求[根清单](package/plugin.json)提供 `$schema` 和 `name`。市场发布还需要版本和英文简介。`displayName` 用于展示，省略时使用 `name`。
 
 ```json
 {
-  "id": "example-integration",
-  "name": "Example Integration",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "example-integration",
+  "displayName": "Example Integration",
   "version": "0.1.0",
-  "author": "Example",
+  "description": "Track tasks in Example.",
+  "author": {
+    "name": "Example"
+  },
   "homepage": "https://example.com",
-  "type": "plugin",
-  "supported_windows": [
-    "ide",
-    "agents"
-  ],
-  "icon": "assets/icon.svg",
-  "summary": "Track tasks in Example.",
-  "description": "Connect an Example account and ask which tasks are due this week or who owns a blocked task.",
-  "api_url": null,
-  "mcp_url": "https://example.invalid/mcp",
-  "auth": "oauth",
-  "tools": [
-    "list_tasks",
-    "get_task"
-  ]
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Connect an Example account and ask which tasks are due this week or who owns a blocked task."
+      },
+      "servers": {
+        "example-integration": {
+          "name": "Example Integration",
+          "auth": "oauth",
+          "tools": [
+            "list_tasks",
+            "get_task"
+          ]
+        }
+      }
+    }
+  }
 }
 ```
 
-1. 打开 `src/plugins/my-tasks/0.1.0/plugin.json`，将 `id` 改为 `my-tasks`，保留 `version` 为 `0.1.0`。插件 ID 使用小写英文字母、数字和单个连字符，最多 64 个字符。
-2. 替换名称、作者、简介、说明和图标。没有主页或图标时删除对应字段和不用的素材。
-3. 根据[远程 MCP](#远程-mcp)填写服务地址、登录方式和工具名。同步修改 `skills/example-workflow/SKILL.md` 中引用的工具，或删除不需要的工作流。
-4. 在包内 `README.md` 说明使用方法、数据去向、权限和副作用。核对 `LICENSE` 及 `assets/NOTICE.txt` 中的授权和署名。
-5. 新 ID [完成登记](../../CONTRIBUTING.md#提交新版本)后，在仓库根目录校验这个版本。
+### 完整的 mcp.json
+
+有 MCP 服务时，在同一目录放置 [mcp.json](package/mcp.json)。两份文件的 `$schema` 都指向 1.1.0。
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "example-integration": {
+      "type": "streamable-http",
+      "url": "https://example.invalid/mcp"
+    }
+  }
+}
+```
+
+1. 将 `name` 改成 `my-tasks`，保持 `version` 与目录名一致。更新展示名、作者、简介和图标。
+2. 将 `example.invalid` 换成实际主机。Ash 根据远程端点生成网络权限请求。修改服务 ID 时，两份文件和附带工作流中的引用要一致。
+3. 在 `README.md` 说明数据去向、所需权限和操作的副作用。核对 `LICENSE` 和 `NOTICE.txt`。
+4. 在[登记插件](../../CONTRIBUTING.md#提交新版本)后运行校验。校验不会访问远程服务。
 
 ```sh
 cargo run --locked -p marketplace-tool -- validate . plugins/my-tasks/0.1.0
 ```
 
-通过时输出包含插件 ID、版本和摘要。若出现 `no registered publisher for plugin id`，先核对清单 ID 与目录名，再确认该 ID 已登记。校验不会连接服务。实际测试时，先查询本周到期的任务，再用其中一个 ID 查询负责人，核对两次结果是否对应同一项任务。
-
-### 源码和发布包
-
-开发者只维护一份 `plugin.json`。发布工具按 [Agent Plugins 规范第 6.1 节](https://agent-plugins.org/specification)生成标准文件。含 MCP 的插件在 ZIP 根目录有 `plugin.json` 和 `mcp.json`，无 MCP 的插件省略后者。源目录内同时放置内联服务配置和 `mcp.json` 会导致校验失败。
-
 ## 远程 MCP
 
-[GitHub 完整清单](../../src/plugins/github/0.2.3/plugin.json)展示了单个远程服务。服务字段直接写在根对象中，默认使用插件 ID 作为服务 ID。需要沿用已有服务名时填写 `mcp_id`。
+`mcpServers` 中的每项使用一个稳定的服务 ID。市场接受 `streamable-http` 和无凭据的 HTTPS 地址。示例中的 `extensions["io.github.chogng.ash"]` 保存 Ash 的窗口、OAuth 和工具预览设置。普通公开服务可以省略整个命名空间。服务配置中不保存令牌和密钥。
 
-| 字段 | 用法 |
-| --- | --- |
-| `mcp_url` | 服务实际接收 MCP 请求的 HTTPS 端点。 |
-| `auth` | OAuth 服务填 `"oauth"`，公开服务填 `null`。清单不包含令牌、密钥或自定义请求头。 |
-| `tools` | 填 `tools/list` 返回的公开工具原名。登录后才能确定工具时填 `[]`。 |
-| `api_url` | 可选的公开 HTTPS API 展示地址。省略或填 `null` 可隐藏。禁止凭据、查询参数和片段。此字段不会授予网络权限。 |
-
-测试时核对登录前后的工具列表、一次成功调用和一次无权限调用。公开服务应能跳过登录。需要从官方 Registry 导入时，参见[导入 MCP 服务](../../CONTRIBUTING.md#导入-mcp-服务)。
+[GitHub 示例](../../src/plugins/github/0.3.0/plugin.json)展示了登录方式。宿主根据 `servers` 中的 `auth` 建立 OAuth 连接器和凭据绑定。测试时核对登录前后的工具列表、一次成功调用和一次无权限调用。上游导入见[导入 MCP 服务](../../CONTRIBUTING.md#导入-mcp-服务)。
 
 ## 本地 MCP
 
-[arXiv](../../src/plugins/arxiv/0.1.2/plugin.json) 通过本地 [Python 脚本](../../src/plugins/arxiv/0.1.2/server/arxiv.py) 查询预印本。下面的片段替换远程示例中的服务字段。
+以下是使用包内脚本的 `mcp.json`。脚本按参数读取配置，把可写状态放在当前插件的持久目录。
 
 ```json
 {
-  "api_url": "https://export.arxiv.org/api",
-  "mcp_url": null,
-  "auth": null,
-  "mcp_command": "./server/arxiv.py",
-  "mcp_runtimes": { "type": "python", "version": "~3.13.0", "dependencies": [] },
-  "permissions": [
-    { "type": "process", "executable": "server/arxiv.py" },
-    { "type": "network", "hosts": ["export.arxiv.org"] }
-  ],
-  "tools": ["search_preprints", "get_preprint"]
-}
-```
-
-启动入口使用 Git 模式 `100755`。Windows 上可在暂存后运行 `git update-index --chmod=+x -- <路径>`。固定参数写入 `mcp_args`。脚本访问外部 API 时还要声明对应的[网络权限](../../policy/permissions.md)。
-
-以下命令运行仓库中已有示例的测试，检查 arXiv 服务。示例使用 Python 3.13。
-
-```sh
-python3 tests/run_plugin.py arxiv 0.1.2
-```
-
-公共软件源已有上游服务时，优先使用固定精确版本的启动器，避免浮动标签。说明运行时、包管理器、首次联网和缓存行为。自带依赖的脚本和离线安装见 [MCP 运行时与依赖](mcp.md)。
-
-## 多个 MCP 服务
-
-使用 `servers` 代替根部的单服务字段。每项以服务 ID 为键，单独声明端点或命令、认证方式和工具列表。权限仍放在根部。以下片段把任务查询和公开帮助拆成两个服务。
-
-```json
-{
-  "servers": {
-    "tasks": { "mcp_url": "https://example.invalid/tasks/mcp", "auth": "oauth", "tools": [] },
-    "help": { "mcp_url": "https://example.invalid/help/mcp", "auth": null, "tools": ["find_article"] }
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "tasks": {
+      "type": "stdio",
+      "command": "./server/tasks.py",
+      "args": ["--config", "${PLUGIN_ROOT}/server/config.json"],
+      "env": { "CACHE_DIR": "${PLUGIN_DATA}/cache" },
+      "cwd": "${PLUGIN_DATA}"
+    }
   }
 }
 ```
 
-登录任务服务后分别调用两边的工具。退出登录后，公开帮助仍应可用。需要同时启动本地和远程服务时，可参考 [OpenAlex](../../src/plugins/openalex/0.1.2/plugin.json)。
+Ash 要求 `command` 指向包内可执行文件，Git 模式为 `100755`。Ash 根据命令路径生成进程权限请求。依赖托管运行时的脚本可在 `plugin.json` 的 `extensions["io.github.chogng.ash"]` 中声明[运行时依赖](mcp.md)。
 
-### 工具预览与连接器
+```json
+{
+  "servers": {
+    "tasks": {
+      "name": "Tasks",
+      "runtime": { "type": "python", "version": "~3.13.0", "dependencies": [] }
+    }
+  }
+}
+```
 
-每个服务最多列出 256 个不同工具。名称为 1 到 128 个 ASCII 字母、数字、点、下划线或连字符。保留上游原名，省略宿主添加的前缀。多服务条目可提供 `label` 和 `description`，使用单行英文字符串，分别限 128 和 512 个 UTF-8 字节。
+宿主在启动前创建 `PLUGIN_DATA`，升级后保留其内容。`PLUGIN_ROOT` 指向当前包根目录，也是默认工作目录。`cwd` 可以用 `./` 或任一路径变量开头，解析后必须留在对应目录内。`args`、`env` 的值和 `cwd` 只展开这两个占位符一次。`command` 和环境变量名不展开。`env` 是公开配置，不能覆盖保留变量或存放凭据。访问外部 API 时还需声明[网络权限](../../policy/permissions.md)。
 
-OAuth 服务会自动生成连接器和独立的凭据绑定。需要定制时，使用 `connector` 的 `id`、`name`、`description`。本地应用绑定和工具命名见 [MCP 进阶说明](mcp.md#工具命名与文档连接器)。
+## 多个 MCP 服务
+
+[OpenAlex](../../src/plugins/openalex/0.2.0/mcp.json) 同时提供公开查询和登录服务。传输配置写入 `mcpServers`，Ash 的 `servers` 按相同 ID 匹配。每个服务独立声明运行时或认证方式。可在 `tools` 中列出上游工具原名，每个服务最多 256 项，省略宿主前缀。命名和文档绑定见 [MCP 进阶说明](mcp.md#工具命名与文档连接器)。
 
 ## CLI
 
-从[命令行插件](../../src/plugins/playwright-cli/0.1.28/plugin.json)开始。只提供命令时移除示例的所有 MCP 字段，在 `capabilities` 数组中加入如下声明。
+从[命令行插件](../../src/plugins/playwright-cli/0.1.28/plugin.json)开始。只提供命令时省略 `mcp.json`，在 `extensions["io.github.chogng.extensions"].capabilities` 数组中加入如下声明。
 
 ```json
 { "kind": "cli", "id": "playwright-cli", "path": "cli/playwright-cli.cjs", "runtime": "node" }
@@ -155,7 +155,7 @@ mkdir -p src/plugins/my-theme
 cp -R templates/plugin/examples/theme src/plugins/my-theme/0.1.0
 ```
 
-资源目录通过 `capabilities` 中的 `asset` 声明。一个插件可以同时提供多类资源，每个目录有独立的 `package.json`。组合时保留一份根清单，合并能力和相关声明。
+资源目录通过 `extensions["io.github.chogng.extensions"].capabilities` 中的 `asset` 声明。一个插件可以同时提供多类资源，每个目录有独立的 `package.json`。组合时保留一份根清单，合并能力和相关声明。
 
 | 示例 | 需要修改的内容 | 验证方法 |
 | --- | --- | --- |
@@ -172,13 +172,13 @@ cp -R templates/plugin/examples/theme src/plugins/my-theme/0.1.0
 
 ## 清单与素材检查
 
-- `supported_windows` 至少选择 `ide` 或 `agents` 中的一项，按实际支持范围填写。窗口声明与运行时、权限相互独立。
-- `summary` 和 `description` 均为英文字符串，市场发布时自动翻译。官方插件还需 `author`。简介为单行，最多 120 个字符，正文最多 4096 个 UTF-8 字节。
+- 窗口限制使用 Ash 扩展的 `supported_windows`。按实际支持范围选择 `ide`、`agents` 或两者。
+- `description` 是英文简介。官方插件还需要 `author.name`。扩展中的 `metadata["ash/overview"]` 可提供英文详细介绍。
 - `homepage` 使用无凭据、无片段的 HTTPS 地址。`license` 可填写许可标识。能力路径相对包根目录，禁止绝对路径、`..`、反斜杠、软链接和硬链接。各项手写能力的路径不能重复。
 - 更新已发布插件时新建版本目录，修改 `version`，同步更新工具预览。测试入口、增量校验和提交要求见[投稿指南](../../CONTRIBUTING.md#验证与测试)。
 
 ### 插件图标
 
-`icon` 指向包内的静态 UTF-8 SVG，最大 64 KiB，无需额外声明能力。使用透明背景和正方形 `viewBox`。在浅色与深色背景下以 32 × 32 像素检查，图形长边约 30 像素。品牌图标保留原有比例和授权信息。
+市场从 `assets/icon.svg` 发现静态 UTF-8 SVG，最大 64 KiB，无需额外声明能力。使用透明背景和正方形 `viewBox`。在浅色与深色背景下以 32 × 32 像素检查，图形长边约 30 像素。品牌图标保留原有比例和授权信息。
 
 只使用一个 SVG 根元素以及组、路径、圆和矩形。使用十六进制颜色或 `none`、数值几何属性、描边宽度、端点、连接、填充规则与透明度。展开变换，移除样式、脚本、事件、外部引用、动画、注释、DTD 和 XML 声明。

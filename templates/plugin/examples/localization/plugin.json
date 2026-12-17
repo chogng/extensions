@@ -1,27 +1,35 @@
 {
-  "id": "example-localization",
-  "name": "Example French Localization",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "example-localization",
+  "displayName": "Example French Localization",
   "version": "0.1.0",
-  "author": "Example",
-  "type": "plugin",
-  "supported_windows": [
-    "ide",
-    "agents"
-  ],
-  "summary": "A minimal product-independent locale catalog.",
-  "description": "Use the bundled locale catalog in a compatible application.",
-  "capabilities": [
-    {
-      "kind": "asset",
-      "id": "localization-catalog",
-      "path": "localization"
+  "description": "A minimal product-independent locale catalog.",
+  "author": {
+    "name": "Example"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "source": "thirdParty",
+      "packageType": "plugin",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "localization-catalog",
+          "path": "localization"
+        }
+      ],
+      "localizations": [
+        {
+          "locale": "fr",
+          "languageName": "French",
+          "localizedLanguageName": "Français"
+        }
+      ]
     }
-  ],
-  "localizations": [
-    {
-      "locale": "fr",
-      "languageName": "French",
-      "localizedLanguageName": "Français"
-    }
-  ]
+  }
 }

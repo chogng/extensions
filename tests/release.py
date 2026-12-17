@@ -6,8 +6,9 @@ from pathlib import Path
 
 def sources(manifest):
     if "servers" in manifest:
-        return manifest["servers"]
-    if "mcp_command" in manifest or manifest.get("mcp_url"):
+        return {key: entry for key, entry in manifest["servers"].items()
+                if entry.get("urlType") != "api" or "command" in entry}
+    if "mcp_command" in manifest or manifest.get("mcp_url") or "command" in manifest or manifest.get("urlType") == "mcp":
         return {manifest.get("mcp_id", manifest["id"]): manifest}
     return {}
 
@@ -15,11 +16,12 @@ def sources(manifest):
 def mcp_servers(package, manifest):
     servers = {}
     for name, server in sources(manifest).items():
-        if server.get("mcp_url"):
-            servers[name] = {"type": "streamable-http", "url": server["mcp_url"]}
+        endpoint = server["url"] if server.get("urlType") == "mcp" else server.get("mcp_url")
+        if endpoint:
+            servers[name] = {"type": "streamable-http", "url": endpoint}
         else:
-            servers[name] = {"type": "stdio", "command": server["mcp_command"],
-                             "args": server.get("mcp_args", [])}
+            servers[name] = {"type": "stdio", "command": server.get("command") or server["mcp_command"],
+                             "args": server.get("args", server.get("mcp_args", []))}
     if servers:
         return servers
     path = package / "mcp.json"
@@ -38,15 +40,20 @@ def release(package):
                    "packageType": manifest["type"], "uiTargets": manifest["supported_windows"]}
         name, author = manifest["id"], manifest["author"]
     else:
-        listing = manifest["extensions"]["io.github.chogng.extensions"]
+        listing = manifest.get("extensions", {}).get("io.github.chogng.extensions")
+        if listing is None:
+            ash = manifest.get("extensions", {}).get("io.github.chogng.ash", {})
+            owners = json.loads((package.parents[3] / "policy/plugin-owners.json").read_bytes())
+            listing = {**ash, **owners[manifest["name"]], "packageType": "plugin", "uiTargets": ash.get("supported_windows")}
         name, author = manifest["name"], manifest.get("author", {}).get("name")
+    listing["displayName"] = manifest.get("displayName", listing.get("displayName", name))
     capabilities = list(listing.get("capabilities", []))
-    for server_id, server in sources(manifest).items():
+    for server_id, server in listing.get("servers", sources(manifest)).items():
         if server.get("auth") or "connector" in server:
             config = server.get("connector", {})
             key = config.get("id", server_id)
             declaration = {"schemaVersion": 1, "id": key, "mcpServer": server_id,
-                           "displayName": config.get("name", manifest["name"]),
+                           "displayName": config.get("name", server.get("name", manifest["name"])),
                            "authentication": server.get("auth") or "none"}
             capabilities.append({"kind": "connector", "id": key, "declaration": declaration})
     for skill in sorted(package.glob("skills/*/SKILL.md")):

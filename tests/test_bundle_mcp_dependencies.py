@@ -51,6 +51,12 @@ class OfflineDependenciesTests(unittest.TestCase):
         self.path.write_text(json.dumps(self.definition))
         (self.source / "mcp/other.json").write_text(json.dumps(self.definition))
 
+    def test_portable_manifest_without_extensions_has_no_runtime_lock(self):
+        (self.source / "plugin.json").write_text(json.dumps({
+            "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json", "name": "sample",
+        }))
+        self.assertEqual(list(bundler.runtime_locks(self.root, self.selector, self.source)), [])
+
     def test_local_archives_are_deduplicated_without_network_or_input_changes(self):
         with patch.object(
             bundler.urllib.request, "build_opener", side_effect=AssertionError
@@ -105,6 +111,17 @@ class OfflineDependenciesTests(unittest.TestCase):
         staged = json.loads((self.output / "plugin.json").read_bytes())
         for key in ("one", "two"):
             self.assertEqual(staged["servers"][key]["mcp_runtimes"].pop("dependencySource"), "bundled")
+        self.assertEqual(staged, plugin)
+
+    def test_unified_runtime_preserves_remote_account(self):
+        plugin = {"id": "example", "servers": {
+            "remote": {"url": "https://example.org/mcp", "urlType": "mcp", "auth": "oauth"},
+            "local": {"command": "./server/start.js", "runtime": self.lock},
+        }}
+        (self.source / "plugin.json").write_text(json.dumps(plugin))
+        self.assertEqual(bundler.stage(self.root, self.selector, self.output, self.archives), 1)
+        staged = json.loads((self.output / "plugin.json").read_bytes())
+        self.assertEqual(staged["servers"]["local"]["runtime"].pop("dependencySource"), "bundled")
         self.assertEqual(staged, plugin)
 
     def test_invalid_archive_leaves_no_output(self):

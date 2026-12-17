@@ -1,19 +1,27 @@
 {
-  "id": "example-editor",
-  "name": "Example Editor",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "example-editor",
+  "displayName": "Example Editor",
   "version": "0.1.0",
-  "author": "Example",
-  "type": "plugin",
-  "supported_windows": [
-    "ide"
-  ],
-  "summary": "An editor extension distributed as an opaque standard extension directory.",
-  "description": "Install the bundled extension in a compatible editor.",
-  "capabilities": [
-    {
-      "kind": "asset",
-      "id": "editor-resources",
-      "path": "editor"
+  "description": "An editor extension distributed as an opaque standard extension directory.",
+  "author": {
+    "name": "Example"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "source": "thirdParty",
+      "packageType": "plugin",
+      "uiTargets": [
+        "ide"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "editor-resources",
+          "path": "editor"
+        }
+      ]
     }
-  ]
+  }
 }

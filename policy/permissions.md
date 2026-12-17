@@ -1,7 +1,9 @@
 # Permission review policy
 
 默认不请求额外权限。只申请实际工作流需要的权限，并在包内 README 和 PR 中说明数据流和副作用。
-Agent Plugins 1.0 的根清单没有 `permissions` 字段。消费产品负责授权、沙箱隔离和运行时审批。
+Agent Plugins 1.1.0 的根清单没有 `permissions` 字段。消费产品负责授权、沙箱隔离和运行时审批。
+
+Ash 根据 `mcp.json` 的远程端点和包内命令生成网络和进程权限请求。作者无需重复填写。工作区访问、本地脚本额外访问的 API 等需求写入 `plugin.json` 的 `extensions["io.github.chogng.ash"].permissions`。权限请求需要用户批准。第三方 stdio 服务还受[运行时沙箱](../templates/plugin/mcp.md#第三方-stdio-沙箱)限制。
 
 ## Workspace
 

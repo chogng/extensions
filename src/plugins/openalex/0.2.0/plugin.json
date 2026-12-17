@@ -1,0 +1,52 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "openalex",
+  "displayName": "OpenAlex",
+  "version": "0.2.0",
+  "description": "Find papers and follow their references and citations.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/openalex",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find papers by topic, DOI or OpenAlex ID and follow citations. Public search uses a shared network allowance. Sign in to use the official OpenAlex MCP service and the account’s own budget."
+      },
+      "servers": {
+        "openalex": {
+          "name": "OpenAlex MCP",
+          "auth": "oauth"
+        },
+        "openalex-public": {
+          "name": "OpenAlex public search",
+          "url": "https://api.openalex.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_public_works",
+            "get_public_work",
+            "find_citing_works"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.openalex.org"
+          ]
+        }
+      ]
+    }
+  }
+}

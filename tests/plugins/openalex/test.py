@@ -1,7 +1,9 @@
 import json
+import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -18,9 +20,17 @@ class OpenAlex(shared.LiteraturePlugin):
     def test_official_connector_is_independent_of_public_tools(self):
         self.assertEqual(shared.SERVER_NAME, "openalex-public")
         self.assertEqual(shared.SERVERS["openalex"], {"type": "streamable-http", "url": "https://mcp.openalex.org/mcp"})
-        if "servers" in shared.MANIFEST:
-            self.assertEqual(shared.MANIFEST["servers"]["openalex"]["auth"], "oauth")
-            self.assertIsNone(shared.MANIFEST["servers"]["openalex-public"]["auth"])
+        ash = shared.MANIFEST.get("extensions", {}).get("io.github.chogng.ash", {})
+        settings = ash.get("servers", shared.MANIFEST.get("servers"))
+        if settings:
+            self.assertEqual(settings["openalex"]["auth"], "oauth")
+            public = settings["openalex-public"]
+            self.assertIsNone(public.get("auth"))
+            if shared.ROOT.name == "0.2.0":
+                self.assertEqual((public["urlType"], public["url"]), ("api", "https://api.openalex.org"))
+                self.assertEqual(public["runtime"], {"type": "python", "version": "~3.13.0", "dependencies": []})
+                self.assertEqual(public["tools"], self.names)
+                self.assertEqual(shared.SERVERS["openalex-public"]["args"], [])
             return
         extension = shared.MANIFEST["extensions"]
         connector, = extension["io.github.chogng.extensions"]["capabilities"]
@@ -30,6 +40,28 @@ class OpenAlex(shared.LiteraturePlugin):
         ash = extension["io.github.chogng.ash"]
         self.assertEqual(ash["contributions"]["connectors"][0]["mcpServer"], "openalex")
         self.assertEqual(ash["credentialSlots"][0]["requiredFor"], ["connector:openalex", "mcp:openalex"])
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Managed proxy support starts in 0.2.0")
+    def test_managed_proxy_uses_connect_and_never_retries_directly(self):
+        with patch.dict(os.environ, HTTPS_PROXY="http://127.0.0.1:45678"), \
+                patch.object(self.protocol.http.client, "HTTPSConnection") as connect:
+            client = self.protocol.Client(self.host)
+            connect.return_value.request.side_effect = OSError("denied")
+            with self.assertRaisesRegex(ValueError, "Cannot reach"):
+                client.get("/works")
+            connect.assert_called_once_with("127.0.0.1", 45678, timeout=15)
+            connect.return_value.set_tunnel.assert_called_once_with("api.openalex.org", 443)
+            for invalid in ["http://invalid:80", "http://127.0.0.1:65536", "http://127.0.0.1:80/path"]:
+                os.environ["HTTPS_PROXY"] = invalid
+                with self.assertRaisesRegex(ValueError, "Invalid managed"):
+                    client.get("/works")
+            self.assertEqual(connect.call_count, 1)
+            os.environ["HTTPS_PROXY"] = "http://10.0.2.2:45678/"
+            with patch.object(sys, "platform", "linux"), self.assertRaisesRegex(ValueError, "Cannot reach"):
+                client.get("/works")
+            connect.assert_called_with("10.0.2.2", 45678, timeout=15)
+            with patch.object(sys, "platform", "darwin"), self.assertRaisesRegex(ValueError, "Invalid managed"):
+                client.get("/works")
 
     def test_search_and_citations(self):
         self.get.return_value = {"results": [self.item, self.item]}

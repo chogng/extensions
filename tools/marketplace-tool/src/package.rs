@@ -463,7 +463,9 @@ fn scan_and_digest(root: &Path, updated_at: Option<&str>) -> Result<ScannedPacka
     let connectors = files
         .into_iter()
         .filter_map(|(path, _, content)| match content {
-            FileContent::Generated(bytes) if path.as_str().starts_with("connectors/") => {
+            FileContent::Generated(bytes)
+                if path.as_str().starts_with("connectors/") || path.as_str() == "plugin.json" =>
+            {
                 Some((path, bytes))
             }
             _ => None,
@@ -535,7 +537,7 @@ fn walk_directory(
             }
             if let Some(compiled) = crate::agent::compile_source(&bytes, updated_at)? {
                 files.push((relative, absolute, FileContent::Generated(compiled.plugin)));
-                if !compiled.connectors.is_empty()
+                if (compiled.listing.is_some() || !compiled.connectors.is_empty())
                     && root
                         .join("connectors")
                         .try_exists()
@@ -636,6 +638,30 @@ fn validate_capabilities(
                         "connector definition",
                     )?,
                 };
+                if capability.path.as_str() == "plugin.json" {
+                    let servers = connector["extensions"]["io.github.chogng.ash"]["servers"]
+                        .as_object()
+                        .ok_or("missing servers")?;
+                    let (server, settings) = servers
+                        .iter()
+                        .find(|(id, settings)| {
+                            (settings["auth"] == "oauth" || settings.get("connector").is_some())
+                                && settings["connector"]["id"].as_str().unwrap_or(id)
+                                    == capability.id
+                        })
+                        .ok_or("missing connector binding")?;
+                    let name = settings["connector"]
+                        .get("name")
+                        .unwrap_or(&settings["name"])
+                        .as_str()
+                        .ok_or("missing connector name")?;
+                    previews
+                        .entry(server.clone())
+                        .or_default()
+                        .connectors
+                        .insert(capability.id.clone(), name.to_owned());
+                    continue;
+                }
                 if let (Some(server), Some(name)) = (
                     connector["mcpServer"].as_str(),
                     connector["displayName"].as_str(),
@@ -868,6 +894,12 @@ fn validate_mcp_manifest(
                 return Err("MCP definition schemaVersion must be 1".into());
             }
             preview.hosting = "local".into();
+            preview.requests.insert(
+                0,
+                crate::model::McpPermission::Process {
+                    executable: command.clone(),
+                },
+            );
             if args.len() > 64 || args.iter().any(|argument| argument.len() > 4096) {
                 return Err("MCP stdio args are too large".into());
             }
@@ -919,6 +951,17 @@ fn validate_mcp_manifest(
                 return Err("MCP HTTP url must be an http or https URL".into());
             }
             preview.hosting = format!("{id}_hosted");
+            // Review the host even when the URL contains a non-displayable query.
+            if let Ok(endpoint) = url::Url::parse(&url)
+                && endpoint.scheme() == "https"
+                && let Some(host) = endpoint.host_str()
+            {
+                let request = crate::model::McpPermission::Network {
+                    hosts: vec![host.to_owned()],
+                };
+                request.validate()?;
+                preview.requests.push(request);
+            }
             if crate::model::validate_display_url(&url, "MCP endpoint").is_ok() {
                 preview.mcp_url = Some(url);
             }

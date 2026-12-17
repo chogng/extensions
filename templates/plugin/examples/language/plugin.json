@@ -1,31 +1,39 @@
 {
-  "id": "example-language",
-  "name": "Example Language",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "example-language",
+  "displayName": "Example Language",
   "version": "0.1.0",
-  "author": "Example",
-  "type": "plugin",
-  "supported_windows": [
-    "ide"
-  ],
-  "summary": "A minimal static language, grammar, and snippet package.",
-  "description": "Open a .example file to use the example grammar and snippets.",
-  "capabilities": [
-    {
-      "kind": "asset",
-      "id": "language-assets",
-      "path": "language"
-    }
-  ],
-  "languages": [
-    {
-      "id": "example",
-      "displayName": "Example",
-      "aliases": [
-        "example"
+  "description": "A minimal static language, grammar, and snippet package.",
+  "author": {
+    "name": "Example"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "source": "thirdParty",
+      "packageType": "plugin",
+      "uiTargets": [
+        "ide"
       ],
-      "fileExtensions": [
-        ".example"
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        }
+      ],
+      "languages": [
+        {
+          "id": "example",
+          "displayName": "Example",
+          "aliases": [
+            "example"
+          ],
+          "fileExtensions": [
+            ".example"
+          ]
+        }
       ]
     }
-  ]
+  }
 }

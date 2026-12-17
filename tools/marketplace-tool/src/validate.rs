@@ -332,6 +332,18 @@ fn validate_release(
     let version_root = root.join(&paths.source);
     let snapshot = load_package(&version_root, &manifest)
         .map_err(|error| format!("{}: {error}", paths.source))?;
+    let identity = format!("{}@{} ", manifest.id, manifest.version);
+    if let Some(record) = crate::agent::ARCHIVES
+        .lines()
+        .find(|line| line.starts_with(&identity))
+    {
+        if !record.ends_with(&format!(" {}", snapshot.digest)) {
+            return Err(format!("{}: archived release bytes changed", paths.source));
+        }
+    } else if path.file_name().is_some_and(|file| file == "plugin.json") {
+        crate::agent::check_new_source(&read_regular(&path, MAX_CATALOG_MANIFEST_BYTES)?)
+            .map_err(|err| format!("{}: {err}", path.display()))?;
+    }
     if path == root.join(&paths.catalog) {
         use sha2::{Digest, Sha256};
         // Each archive entry pins SHA-256(catalog bytes || canonical payload digest).

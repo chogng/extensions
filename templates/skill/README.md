@@ -18,8 +18,9 @@ mv src/skills/review-notes/0.1.0/skills/example-workflow src/skills/review-notes
 
 ```json
 {
-  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
   "name": "example-workflow",
+  "displayName": "Example Workflow",
   "version": "0.1.0",
   "description": "A minimal independently installable Skill package.",
   "extensions": {
@@ -27,7 +28,6 @@ mv src/skills/review-notes/0.1.0/skills/example-workflow src/skills/review-notes
       "publisher": "example",
       "packageType": "skill",
       "source": "thirdParty",
-      "displayName": "Example Workflow",
       "uiTargets": [
         "ide",
         "agents"

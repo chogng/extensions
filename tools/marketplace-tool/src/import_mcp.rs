@@ -290,6 +290,7 @@ fn prepare_import(
     let plugin = json!({
         "$schema": SCHEMA,
         "name": package_name,
+        "displayName": manifest.display_name,
         "version": version,
         "description": manifest.description,
         "extensions": {
@@ -297,7 +298,6 @@ fn prepare_import(
                 "publisher": publisher,
                 "packageType": manifest.package_type,
                 "source": manifest.source,
-                "displayName": manifest.display_name,
                 "upstream": manifest.upstream
             }
         }

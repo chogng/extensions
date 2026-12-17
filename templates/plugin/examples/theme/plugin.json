@@ -1,20 +1,28 @@
 {
-  "id": "example-theme",
-  "name": "Example Theme",
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "example-theme",
+  "displayName": "Example Theme",
   "version": "0.1.0",
-  "author": "Example",
-  "type": "plugin",
-  "supported_windows": [
-    "ide",
-    "agents"
-  ],
-  "summary": "A minimal portable color theme.",
-  "description": "Choose the bundled theme in the color theme picker.",
-  "capabilities": [
-    {
-      "kind": "asset",
-      "id": "theme-assets",
-      "path": "theme"
+  "description": "A minimal portable color theme.",
+  "author": {
+    "name": "Example"
+  },
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "example",
+      "source": "thirdParty",
+      "packageType": "plugin",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "theme-assets",
+          "path": "theme"
+        }
+      ]
     }
-  ]
+  }
 }

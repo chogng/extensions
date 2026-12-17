@@ -214,9 +214,9 @@ fn agent_plugins_discover_fixed_components_and_reject_duplicate_declarations() {
     let path = root.join("plugin.json");
     let mut plugin = json!({
         "$schema":crate::agent::SCHEMA, "name":"sample","version":"1.2.3",
-        "description":"A sample plugin.", "license":"MIT",
+        "description":"A sample plugin.", "displayName":"Sample", "license":"MIT",
         "extensions":{(crate::agent::NAMESPACE):{
-            "publisher":"marketplace","packageType":"plugin","source":"thirdParty","displayName":"Sample"
+            "publisher":"marketplace","packageType":"plugin","source":"thirdParty"
         }}
     });
     std::fs::write(&path, plugin.to_string()).unwrap();
@@ -413,6 +413,10 @@ fn flat_server_fields_are_unambiguous_and_transport_supplies_hosting() {
         signed["marketplaceMcpPreviews"]["search"],
         json!({"api_url":"https://api.example.org","tools":[],"mcp_url":null,"hosting":"local"})
     );
+    assert_eq!(
+        signed["marketplaceMcpPermissions"]["search"],
+        json!([{"type":"process","executable":"server/search.py"}])
+    );
     for (server, fields, hosting) in [
         (
             local,
@@ -428,9 +432,90 @@ fn flat_server_fields_are_unambiguous_and_transport_supplies_hosting() {
         let manifest = read(json!({"search":server}), fields).unwrap();
         let snapshot = crate::package::load_package(root, &manifest).unwrap();
         let signed = crate::metadata::package_metadata(&manifest, &snapshot);
+        if hosting == "search_hosted" {
+            assert_eq!(
+                signed["marketplaceMcpPermissions"]["search"],
+                json!([{"type":"network","hosts":["example.org"]}])
+            );
+        }
         assert_eq!(
             signed["marketplaceMcpPreviews"]["search"],
             json!({"tools":["find"],"mcp_url":null,"hosting":hosting})
         );
     }
+}
+
+#[test]
+fn portable_agent_plugin_needs_no_ash_namespace_and_keeps_stdio_placeholders() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path();
+    let path = root.join("plugin.json");
+    let plugin = json!({
+        "$schema":crate::agent::SCHEMA, "name":"example-integration","version":"1.2.3",
+        "description":"Read tasks.", "privacyPolicyUrl":"https://example.org/policy",
+        "termsOfServiceUrl":"https://example.org/terms"
+    });
+    std::fs::write(&path, plugin.to_string()).unwrap();
+    let config = json!({"$schema":crate::agent::MCP_SCHEMA, "mcpServers":{"tasks":{
+        "type":"stdio", "command":"./server/tasks", "args":["${PLUGIN_ROOT}/settings.json"],
+        "env":{"CACHE_DIR":"${PLUGIN_DATA}/cache"}, "cwd":"${PLUGIN_DATA}",
+        "extensions":{"org.example.tasks":{"key":true}}
+    }}});
+    let write = |value: &Value| std::fs::write(root.join("mcp.json"), value.to_string()).unwrap();
+    write(&config);
+    let manifest = crate::agent::parse(root, &plugin.to_string().into_bytes(), || {
+        Ok("2026-12-01".into())
+    })
+    .unwrap();
+    assert_eq!(manifest.display_name, "example-integration");
+    assert_eq!(manifest.id.to_string(), "example/example-integration");
+    assert!(manifest.overview.is_none());
+    let process = json!({"type":"process","executable":"server/tasks"});
+    let mut extra = plugin.clone();
+    let network = json!({"type":"network","hosts":["api.example.org"]});
+    extra["extensions"] = json!({"io.github.chogng.ash":{"permissions":[process,network]}});
+    let parse = |value: &Value| {
+        crate::agent::parse(root, value.to_string().as_bytes(), || {
+            Ok("2026-12-01".into())
+        })
+    };
+    assert_eq!(
+        json!(parse(&extra).unwrap().mcp_previews["tasks"].requests),
+        json!([network])
+    );
+    extra["extensions"]["io.github.chogng.ash"]["permissions"][1]["hosts"] =
+        json!(["*.example.org"]);
+    assert!(parse(&extra).is_err());
+    let read = || crate::agent::definition(root, "tasks");
+    let crate::package::McpDefinition::Stdio { args, .. } = read().unwrap() else {
+        panic!("expected stdio")
+    };
+    assert_eq!(args, ["${PLUGIN_ROOT}/settings.json"]);
+    for (key, value) in [
+        ("env", json!({"PLUGIN_ROOT":"."})),
+        ("env", json!({"PLUGIN_DATA":"/tmp"})),
+        ("env", json!({"KEY":false})),
+        ("cwd", json!("${PLUGIN_DATA}/../etc")),
+        ("cwd", json!("/tmp")),
+        ("cwd", Value::Null),
+        ("extensions", json!({"org.example":false})),
+    ] {
+        let mut wrong = config.clone();
+        wrong["mcpServers"]["tasks"][key] = value;
+        write(&wrong);
+        assert!(read().is_err(), "{key}");
+    }
+    let old = |value: &Value| value.to_string().replace("/1.1.0/", "/1.0.0/");
+    std::fs::write(root.join("mcp.json"), old(&config)).unwrap();
+    assert!(read().is_err());
+    write(&config);
+    std::fs::write(&path, old(&plugin)).unwrap();
+    assert!(read().is_err());
+    assert!(crate::agent::check_new_source(old(&plugin).as_bytes()).is_err());
+    assert!(
+        crate::agent::check_new_source(
+            br#"{"id":"sample","summary":"Summary","description":"Text"}"#
+        )
+        .is_err()
+    );
 }

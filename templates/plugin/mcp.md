@@ -1,6 +1,12 @@
 # MCP 运行时与依赖
 
-[本地 MCP 入门](README.md#本地-mcp)中的 arXiv 只使用 Python 标准库，依赖列表为空。服务依赖其他库时，在声明 `mcp_command` 的同一对象中填写 `mcp_runtimes`。多服务插件分别锁定各自的依赖。
+[本地 MCP 入门](README.md#本地-mcp)中的 `command` 位于 `mcp.json`。服务运行时写在 `plugin.json` 的 `extensions["io.github.chogng.ash"].servers[服务 ID].runtime`。多服务插件分别锁定各自的依赖。
+
+## 第三方 stdio 沙箱
+
+在 Ash 中，服务启动时只能读取插件包、受管运行时和必要系统文件。持久状态写入 `PLUGIN_DATA`。临时文件写入系统临时目录，服务退出时清理。工作区默认不挂载。宿主无法执行所需隔离策略时会拒绝启动。
+
+本地服务默认离线。访问公开 API 需要[声明主机并获批](../../policy/permissions.md#network)。客户端应使用宿主注入的 `HTTPS_PROXY`，经 HTTP CONNECT 连接获批主机的 443 端口。客户端不支持代理时，应明确报错。包内的远程 MCP 地址不会给本地脚本增加联网权限。[OpenAlex](../../src/plugins/openalex/0.2.0/server/literature_mcp.py) 演示了 Python 标准库的代理配置。
 
 ## 锁定依赖
 
@@ -8,7 +14,7 @@
 
 ```json
 {
-  "mcp_runtimes": {
+  "runtime": {
     "type": "node",
     "version": ">=20",
     "dependencies": [

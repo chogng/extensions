@@ -55,12 +55,15 @@ def runtime_locks(root, selector, payload):
     path = payload / "plugin.json"
     if path.is_file():
         plugin = json.loads(path.read_bytes())
-        listing = plugin if "id" in plugin else plugin["extensions"]["io.github.chogng.extensions"]
-        if "mcp_runtimes" in listing:
-            yield path, plugin, listing["mcp_runtimes"]
-        for server in listing.get("servers", {}).values():
-            if "mcp_runtimes" in server:
-                yield path, plugin, server["mcp_runtimes"]
+        if "id" in plugin:
+            listing = plugin
+        else:
+            extensions = plugin.get("extensions", {})
+            listing = extensions.get("io.github.chogng.extensions") or extensions.get("io.github.chogng.ash", {})
+        for server in [listing, *listing.get("servers", {}).values()]:
+            runtime = server.get("runtime", server.get("mcp_runtimes"))
+            if runtime is not None:
+                yield path, plugin, runtime
         for runtime in listing.get("mcpRuntimes", {}).values():
             yield path, plugin, runtime
         return

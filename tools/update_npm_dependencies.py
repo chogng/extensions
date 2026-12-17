@@ -14,6 +14,73 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}")
 
 
+SCHEMAS = "https://agent-plugins.org/schemas/1.1.0/"
+REGISTRY = "io.github.chogng.extensions"
+
+
+def write_manifest(dest, source, owner, rule, version):
+    """Write only the new release, including when the pinned predecessor was archived."""
+    mcp_path = dest / "mcp.json"
+    config = json.loads(mcp_path.read_bytes()) if mcp_path.exists() else None
+    if "id" in source:
+        # The enrolled launchers have one CLI or a single standalone stdio server.
+        # Do not silently discard other bindings during a dependency bump.
+        if any(source.get(k) for k in ("servers", "auth", "connector", "mcp_runtimes", "runtime", "api_url", "url")):
+            raise ValueError("review the new plugin settings before updating this launcher")
+        listing = {**owner, "packageType": source["type"]}
+        for key, field in (("supported_windows", "uiTargets"), ("icon", "icon"),
+                           ("capabilities", "capabilities"), ("description", "overview")):
+            if key in source:
+                listing[field] = source[key]
+        manifest = {"name": source["id"], "displayName": source["name"],
+                    "extensions": {REGISTRY: listing}}
+        for key, field in (("summary", "description"), ("homepage", "homepage"), ("license", "license")):
+            if key in source:
+                manifest[field] = source[key]
+        if "author" in source:
+            manifest["author"] = {"name": source["author"]}
+        if source.get("permissions"):
+            manifest["extensions"]["io.github.chogng.ash"] = {"permissions": source["permissions"]}
+        if "server" in rule:
+            if config is not None:
+                raise ValueError("ambiguous MCP definitions")
+            server = {"type": "stdio", "command": source.get("command") or source["mcp_command"],
+                      "args": source.get("args", source.get("mcp_args", []))}
+            config = {"mcpServers": {rule["server"]: server}}
+            if "tools" in source:
+                listing["tools"] = source["tools"]
+    else:
+        manifest = source
+        listing = manifest["extensions"][REGISTRY]
+        if "displayName" in listing:
+            manifest["displayName"] = listing.pop("displayName")
+        ash = manifest["extensions"].get("io.github.chogng.ash", {})
+        ash.pop("displayName", None)
+    ash = manifest["extensions"].get("io.github.chogng.ash", {})
+    if config and "permissions" in ash:
+        commands = {s.get("command") for s in config["mcpServers"].values() if s.get("type") == "stdio"}
+        extra = [p for p in ash["permissions"] if p.get("type") != "process"
+                 or "./" + p["executable"] not in commands]
+        if extra:
+            ash["permissions"] = extra
+        else:
+            del ash["permissions"]
+            if not ash:
+                del manifest["extensions"]["io.github.chogng.ash"]
+    if isinstance(listing.get("overview"), dict):
+        listing["overview"] = listing["overview"]["en"]
+    listing.pop("translations", None)
+    if "updatedAt" in listing:
+        listing["updatedAt"] = datetime.now(timezone.utc).date().isoformat()
+    manifest["version"] = version
+    for component, data in (("plugin", manifest), ("mcp", config)):
+        if data is not None:
+            data["$schema"] = f"{SCHEMAS}{component}.schema.json"
+            (dest / f"{component}.json").write_text(
+                json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+            )
+
+
 def semver(value):
     if not VERSION.fullmatch(value):
         raise ValueError(f"Expected stable x.y.z, got {value!r}")
@@ -46,6 +113,7 @@ def update(root, identity, rule, metadata, write=False):
         raise ValueError(f"{identity}: review revocations before resuming updates")
     manifest = json.loads((current / "plugin.json").read_bytes())
     flat = "id" in manifest
+    owner = None
     if flat:
         listing = manifest
         owners = json.loads((root / "policy/plugin-owners.json").read_bytes())
@@ -72,7 +140,8 @@ def update(root, identity, rule, metadata, write=False):
         if flat:
             servers = manifest.get("servers", {manifest.get("mcp_id", name): manifest})
             server = servers.get(rule["server"], {})
-            command = server.get("mcp_command", "") if not server.get("mcp_url") else ""
+            remote = server.get("urlType") == "mcp" or server.get("mcp_url")
+            command = "" if remote else server.get("command", server.get("mcp_command", ""))
         else:
             server = json.loads((current / "mcp.json").read_bytes())["mcpServers"][rule["server"]]
             command = server["command"] if server["type"] == "stdio" else ""
@@ -112,12 +181,7 @@ def update(root, identity, rule, metadata, write=False):
     with tempfile.TemporaryDirectory(dir=base) as tmp:
         dest = Path(tmp) / new
         shutil.copytree(current, dest)
-        manifest["version"] = new
-        if not flat and "updatedAt" in listing:
-            listing["updatedAt"] = datetime.now(timezone.utc).date().isoformat()
-        (dest / "plugin.json").write_bytes(
-            (json.dumps(manifest, indent=2, ensure_ascii=False) + "\n").encode()
-        )
+        write_manifest(dest, manifest, owner, rule, new)
         pin = f"{package}@{pinned}".encode()
         replacement = f"{package}@{upstream}".encode()
         (dest / command).write_bytes(launcher.replace(b'"' + pin + b'"', b'"' + replacement + b'"'))

@@ -101,11 +101,15 @@ fn check_changes(
     current: &BTreeSet<ExactPackageRef>,
     trusted_root_change: TrustedRootChange,
 ) -> Result<Vec<ReleasePaths>, String> {
-    let archive_policy = "policy/archived-releases.sha256";
-    if changed.contains(archive_policy)
-        && path_exists_at_revision(repository_root, base_revision, archive_policy)?
-    {
-        return Err("the historical archive index is read-only".into());
+    for archive_policy in [
+        "policy/archived-releases.sha256",
+        "policy/agent-plugins-archive.sha256",
+    ] {
+        if changed.contains(archive_policy)
+            && path_exists_at_revision(repository_root, base_revision, archive_policy)?
+        {
+            return Err("the historical archive index is read-only".into());
+        }
     }
     let mut releases = BTreeSet::new();
     for path in changed {
@@ -138,9 +142,9 @@ fn check_changes(
             ));
         }
         let path = repository_root.join(&source).join("plugin.json");
-        let manifest = crate::validate::read_manifest(&path)?;
-        crate::agent::check_new_source(&fs::read(&path).map_err(|e| e.to_string())?)
+        crate::agent::check_new_source(&crate::validate::read_regular(&path, 1024 * 1024)?)
             .map_err(|e| format!("{source}: {e}"))?;
+        let manifest = crate::validate::read_manifest(&path)?;
         if prior_revocations
             .iter()
             .any(|revoked| (&revoked.id, &revoked.version) == manifest.identity())
@@ -292,6 +296,12 @@ fn deleted_package(
                         .ok_or("expected a flat plugin manifest")?;
                 bytes = compiled.plugin;
                 fs::write(path, &bytes).map_err(|e| e.to_string())?;
+                if let Some(listing) = compiled.listing {
+                    let mut view: serde_json::Value =
+                        serde_json::from_slice(&bytes).map_err(|e| e.to_string())?;
+                    view["extensions"][crate::agent::NAMESPACE] = listing;
+                    bytes = serde_json::to_vec(&view).map_err(|e| e.to_string())?;
+                }
                 if let Some(mcp) = compiled.mcp {
                     fs::write(root.join("mcp.json"), mcp).map_err(|e| e.to_string())?;
                 }

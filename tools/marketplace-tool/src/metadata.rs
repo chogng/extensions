@@ -76,9 +76,16 @@ pub(crate) fn package_metadata(
     public.remove("mcpPreviews");
     if !snapshot.mcp_previews.is_empty() {
         let mut previews = json!(snapshot.mcp_previews);
+        let mut requests = serde_json::Map::new();
         for (id, preview) in &snapshot.mcp_previews {
             previews[id]["mcp_url"] = json!(preview.mcp_url);
             previews[id]["hosting"] = json!(preview.hosting);
+            if !preview.requests.is_empty() {
+                requests.insert(id.clone(), json!(preview.requests));
+            }
+        }
+        if !requests.is_empty() {
+            fields.insert("marketplaceMcpPermissions".into(), Value::Object(requests));
         }
         fields.insert("marketplaceMcpPreviews".into(), previews);
     }

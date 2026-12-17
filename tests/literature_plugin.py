@@ -49,10 +49,14 @@ class LiteraturePlugin(unittest.TestCase):
         remotes = getattr(self, "remotes", {})
         self.assertEqual(set(SERVERS), {SERVER_NAME, *remotes})
         ash = MANIFEST if "id" in MANIFEST else MANIFEST["extensions"]["io.github.chogng.ash"]
-        self.assertCountEqual(ash["permissions"], [
-            {"type": "process", "executable": SERVER["command"][2:]},
-            {"type": "network", "hosts": [self.host, *remotes.values()]},
-        ])
+        self.assertTrue(SERVER["command"].startswith("./server/"))
+        if MANIFEST.get("$schema") == "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json":
+            self.assertEqual(ash["permissions"], [{"type": "network", "hosts": [self.host]}])
+        else:
+            self.assertCountEqual(ash["permissions"], [
+                {"type": "process", "executable": SERVER["command"][2:]},
+                {"type": "network", "hosts": [self.host, *remotes.values()]},
+            ])
         messages = [request("initialize", protocolVersion="2025-06-18"),
                     {"jsonrpc": "2.0", "method": "notifications/initialized"},
                     request("tools/list"), request("tools/call", name=self.names[0], arguments={}),
@@ -72,6 +76,7 @@ class LiteraturePlugin(unittest.TestCase):
         self.assertEqual(unknown["error"]["code"], -32602)
         self.assertEqual(pong["result"], {})
 
+    @patch.dict("os.environ", HTTPS_PROXY="")
     def test_transport(self):
         with patch.object(self.protocol.http.client, "HTTPSConnection") as connect:
             response = connect.return_value.getresponse.return_value

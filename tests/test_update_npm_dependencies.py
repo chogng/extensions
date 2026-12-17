@@ -43,6 +43,8 @@ class NpmUpdateTest(unittest.TestCase):
         (self.root / "policy").mkdir()
         (self.root / "policy/plugin-owners.json").write_text('{"sample":{"publisher":"test","source":"thirdParty"}}')
         manifest = {"id": "sample", "name": "Sample", "version": "1.0.9", "type": "plugin",
+                    "permissions": [{"type": "process", "executable": "server/sample"},
+                                    {"type": "network", "hosts": ["example.org"]}],
                     "mcp_id": "mcp",
                     "mcp_command": "./server/sample", "mcp_url": None}
         (self.old / "mcp.json").unlink()
@@ -50,7 +52,15 @@ class NpmUpdateTest(unittest.TestCase):
         self.rule["versioning"] = "patch"
         self.assertTrue(self.run_update(version="2.0.0"))
         updated = json.loads((self.base / "1.0.10/plugin.json").read_bytes())
-        self.assertEqual(updated["mcp_id"], "mcp")
+        self.assertEqual(updated["name"], "sample")
+        self.assertEqual(updated["displayName"], "Sample")
+        self.assertEqual(updated["$schema"], "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json")
+        config = json.loads((self.base / "1.0.10/mcp.json").read_bytes())
+        self.assertEqual(config["$schema"], "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json")
+        self.assertEqual(config["mcpServers"]["mcp"]["command"], "./server/sample")
+        self.assertEqual(updated["extensions"]["io.github.chogng.ash"]["permissions"],
+                         [{"type": "network", "hosts": ["example.org"]}])
+        self.assertNotIn("mcp_id", updated)
         self.assertNotIn("updated_at", updated)
         self.assertNotIn("source", updated)
         self.assertEqual((self.base / "1.0.10/server/sample").read_bytes(), b'"@test/sample@2.0.0"')
@@ -84,6 +94,9 @@ class NpmUpdateTest(unittest.TestCase):
         dest = base / "1.0.7"
         manifest = json.loads((dest / "plugin.json").read_bytes())
         self.assertEqual(manifest["version"], "1.0.7")
+        self.assertEqual(manifest["$schema"], "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json")
+        self.assertIn("displayName", manifest)
+        self.assertNotIn("displayName", manifest["extensions"]["io.github.chogng.extensions"])
         for path in (rule["script"], "skills/playwright/SKILL.md", "README.md"):
             self.assertIn(b"@playwright/cli@0.1.27", (dest / path).read_bytes())
             self.assertIn(b"@playwright/cli@0.1.26", (base / "1.0.6" / path).read_bytes())

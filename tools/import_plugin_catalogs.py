@@ -150,11 +150,11 @@ def prepare_import(staging, publisher, source, spec, entry, git_sources):
     readme = f"# {display}\n\nImported skill from `{source['name']}`.\n\nThe signed package contains this skill and its supporting files, not the full upstream plugin. Other skills, commands, hooks, MCP connections, and product-specific login flows are not installed by this package.\n\n## Source\n\n- Catalog: {source['repository']} at `{source['commit']}`\n- Plugin: `{plugin}`\n- Skill: `{skill}`\n- Source repository: {url}\n- Source commit: `{commit}`\n- Source path: `{skill_path}`\n\nThe directory's official status does not make every listed plugin first-party. This republished package is marked `thirdParty`; its original license is retained in `LICENSE`. Full source pins are recorded in `SOURCE.json`.\n"
     (package / "README.md").write_text(readme, encoding="utf-8")
     manifest = {
-        "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-        "name": name, "version": version,
+        "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+        "name": name, "displayName": display, "version": version,
         "description": f"{source['displayName']} / {plugin}: {skill}. Imported from an exact upstream commit; includes only this skill and its supporting files.",
         "extensions": {"io.github.chogng.extensions": {
-            "publisher": publisher, "packageType": "skill", "source": "thirdParty", "displayName": display,
+            "publisher": publisher, "packageType": "skill", "source": "thirdParty",
         }},
     }
     (package / "plugin.json").write_bytes(json_bytes(manifest))
@@ -177,7 +177,7 @@ def matches_archive(package, destination, archive, identity, skill):
     manifest = json.loads(archive.read_bytes())
     return (
         (manifest["id"], manifest["version"]) == identity
-        and manifest["displayName"] == json.loads((package / "plugin.json").read_bytes())["extensions"]["io.github.chogng.extensions"]["displayName"]
+        and manifest["displayName"] == json.loads((package / "plugin.json").read_bytes())["displayName"]
         and same_tree(package / "skills" / skill, destination / "skill")
         and all((package / name).read_bytes() == (destination / name).read_bytes()
                 for name in ("SOURCE.json", "LICENSE", "README.md"))

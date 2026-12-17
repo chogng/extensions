@@ -7,7 +7,7 @@
 | 服务、命令、编辑器资源或附带工作流的插件 | [如何开发插件](templates/plugin/README.md) | `src/plugins/<id>/<version>/` |
 | 独立工作流 | [如何开发 Skill](templates/skill/README.md) | `src/skills/<name>/<version>/` |
 
-新插件 ID 由维护者[登记发布者和来源](#登记插件)。提交时附上插件 ID、作者和上游项目地址。更新已有包时沿用原 ID，新建未发布且未撤销的 SemVer 目录。包根目录包含 `plugin.json`、`README.md` 和适用的 `LICENSE`。
+新插件 ID 由维护者[登记发布者和来源](#登记插件)。提交时附上插件 ID、作者和上游项目地址。更新已有包时沿用原 ID，新建未发布且未撤销的 SemVer 目录。包根目录包含 `plugin.json`、`README.md` 和适用的 `LICENSE`。新包只接受 [Agent Plugins 1.1.0](https://agent-plugins.org/specification)，MCP 传输声明放在同目录的 `mcp.json`。历史版本及其归档摘要保持不变。
 
 ### 登记插件
 
