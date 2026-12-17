@@ -66,11 +66,13 @@ one-click path until the product has a corresponding setup flow.
 [developer guides](README.md#快速开始), then rerun the build to preview changes.
 The page order and routes live in [docs.rs](tools/marketplace-tool/src/docs.rs).
 The distribution builder and verifier render the same inputs independently of the local
-preview. The former `contributeschema/` URL redirects to `docs/contributing/`.
+preview.
 
 ## Local release rehearsal
 
-Compile the web assets before building the Rust publisher, which embeds the static pages and script.
+Run the web build before building or verifying a distribution. Both commands read the
+generated `site/catalog.js` from the checkout. Cargo tests and package validation can run
+without the generated file.
 
 ```bash
 npm ci

@@ -140,7 +140,7 @@
 
     .nav-links a:hover { color: var(--ink); }
 
-    .nav-links .nav-contribute {
+    .nav-links .nav-docs {
       padding: 8px 12px;
       color: var(--ink);
       border: 1px solid var(--line);
@@ -148,7 +148,7 @@
       background: var(--surface);
     }
 
-    .nav-links .nav-contribute:hover {
+    .nav-links .nav-docs:hover {
       border-color: var(--green);
       text-decoration: none;
     }

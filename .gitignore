@@ -4,3 +4,4 @@
 /tests/**/__pycache__/
 .DS_Store
 /site/docs/
+/site/catalog.js

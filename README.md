@@ -43,7 +43,6 @@ extensions/
 ├── site/index.html                                 # 静态目录页面骨架
 ├── site/catalog.css                                # 目录页面样式
 ├── site/catalog.ts                                 # 通用目录卡片与交互
-├── site/catalog.js                                 # TypeScript 编译产物
 ├── site/tsconfig.json                              # 前端构建配置
 ├── package.json                                    # 前端构建脚本
 ├── distribution/trusted-root.json                 # 公共 TUF trust anchor
@@ -62,7 +61,7 @@ extensions/
 | Language server launch | `languages[].languageServer` + referenced executable `runtime` |
 | UI localization discovery | Plugin `localizations[]` + opaque static locale catalogs |
 | Remote consumer boundary | signed catalog metadata, revocations and exact TUF package targets |
-| Web catalog presentation | validated manifests → `catalog-data.json` → `site/catalog.ts` / `site/catalog.js` card component |
+| Web catalog presentation | validated manifests → `catalog-data.json` → `site/catalog.ts` card component |
 | Legacy transition metadata | schema 1-only opaque `.marketplace/consumers/` data retained for immutable history |
 | Publisher scope | `policy/allowed-publishers.txt` + `publishers/<publisher>` TUF delegation |
 | Revocation | append-only exact `(id, version, digest)` tombstone; permits removal without identity reuse |

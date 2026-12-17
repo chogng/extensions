@@ -19,6 +19,7 @@ pub(crate) fn build_distribution(
 ) -> Result<(), String> {
     let version = NonZeroU64::new(metadata_version)
         .ok_or_else(|| "metadata version must be greater than zero".to_owned())?;
+    let script = crate::homepage::catalog_script(repository_root)?;
     let source = validate_repository(repository_root)?;
     let submissions = &source.submissions;
     if submissions.is_empty() {
@@ -47,7 +48,7 @@ pub(crate) fn build_distribution(
         version,
         &source,
     ))?;
-    write_homepage(submissions, staging.path())?;
+    write_homepage(submissions, staging.path(), &script)?;
 
     publish_staging(staging.keep(), output_root, parent)?;
     println!(

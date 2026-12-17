@@ -23,6 +23,8 @@ pub(crate) fn verify_distribution(
     distribution_root: &Path,
     trusted_root: &Path,
 ) -> Result<(), String> {
+    let script = crate::homepage::catalog_script(repository_root)?;
+    verify_site_file(distribution_root, crate::homepage::CATALOG_SCRIPT, &script)?;
     let source = validate_repository(repository_root)?;
     let submissions = &source.submissions;
     for (name, contents) in crate::docs::pages()? {

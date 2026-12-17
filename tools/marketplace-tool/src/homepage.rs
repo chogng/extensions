@@ -11,16 +11,11 @@ use crate::model::UiTarget;
 
 pub(crate) const CATALOG_DATA_FILE: &str = "catalog-data.json";
 const HOMEPAGE_TEMPLATE: &str = include_str!("../../../site/index.html");
-const CATALOG_SCRIPT: &str = include_str!("../../../site/catalog.js");
+pub(crate) const CATALOG_SCRIPT: &str = "catalog.js";
 pub(crate) const STATIC_FILES: &[(&str, &str)] = &[
     ("index.html", HOMEPAGE_TEMPLATE),
-    (
-        "contributeschema/index.html",
-        include_str!("../../../site/contributeschema/index.html"),
-    ),
     ("docs.css", include_str!("../../../site/docs.css")),
     ("docs.js", include_str!("../../../site/docs.js")),
-    ("catalog.js", CATALOG_SCRIPT),
     ("catalog.css", include_str!("../../../site/catalog.css")),
 ];
 
@@ -33,7 +28,19 @@ pub(crate) fn write_docs(output_root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-pub(crate) fn write_homepage(submissions: &[Submission], output_root: &Path) -> Result<(), String> {
+pub(crate) fn catalog_script(repository_root: &Path) -> Result<Vec<u8>, String> {
+    let path = repository_root.join("site").join(CATALOG_SCRIPT);
+    crate::validate::read_regular(&path, u64::MAX)
+        .map_err(|e| format!("{e}. Run npm ci and npm run build:web first"))
+}
+
+pub(crate) fn write_homepage(
+    submissions: &[Submission],
+    output_root: &Path,
+    script: &[u8],
+) -> Result<(), String> {
+    fs::write(output_root.join(CATALOG_SCRIPT), script)
+        .map_err(|e| format!("cannot write {CATALOG_SCRIPT}: {e}"))?;
     write_docs(output_root)?;
     let data = catalog_data_bytes(submissions);
     for &(name, contents) in STATIC_FILES {
@@ -489,12 +496,29 @@ mod tests {
         assert!(data.contains(r#""downloadUrl": "targets/packages/marketplace/review/1.2.3.zip""#));
         assert!(data.contains(r#""releaseTag": "package-marketplace--review-v1.2.3""#));
         assert!(data.contains(r#""releaseAsset": "1.2.3.zip""#));
-        assert!(super::CATALOG_SCRIPT.contains("customElements.define('marketplace-package-card'"));
+        assert!(
+            include_str!("../../../site/catalog.ts")
+                .contains("customElements.define('marketplace-package-card'")
+        );
+    }
+
+    #[test]
+    fn catalog_script_is_loaded_from_the_web_build() {
+        let root = tempfile::tempdir().unwrap();
+        let load = || super::catalog_script(root.path());
+        assert!(load().unwrap_err().contains("npm run build:web"));
+        std::fs::create_dir(root.path().join("site")).unwrap();
+        let path = root.path().join("site/catalog.js");
+        for bytes in ["initial", "rebuilt"] {
+            std::fs::write(&path, bytes).unwrap();
+            assert_eq!(load().unwrap(), bytes.as_bytes());
+        }
     }
 
     #[test]
     fn homepage_is_a_static_shell_for_the_catalog_app() {
         let page = super::HOMEPAGE_TEMPLATE;
+        assert!(page.contains("href=\"docs/plugin/\""));
 
         assert!(page.contains("<link rel=\"stylesheet\" href=\"catalog.css\">"));
         assert!(page.contains("<script src=\"catalog.js\"></script>"));
