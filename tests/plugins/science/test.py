@@ -49,6 +49,9 @@ class Science(unittest.TestCase):
             self.assertEqual(MANIFEST["supported_windows"], ["agents"])
             return
         manifests = MANIFEST["extensions"]
+        if "supported_windows" in manifests["io.github.chogng.ash"]:
+            self.assertEqual(manifests["io.github.chogng.ash"]["supported_windows"], ["agents"])
+            return
         for namespace in ("io.github.chogng.extensions", "io.github.chogng.ash"):
             self.assertEqual(manifests[namespace]["uiTargets"], ["agents"])
 
@@ -74,11 +77,26 @@ class Science(unittest.TestCase):
         else:
             self.assertFalse(any(p["type"] == "network" for p in permissions))
             self.assertFalse((PACKAGE / "server/literature.py").exists())
-            page = json.loads((PACKAGE / "skills/science/assets/workbench.json").read_bytes())
-            self.assertEqual([s["id"] for s in page["services"]], ["science"])
-            self.assertLessEqual(len(page["related"]), 6)
+            skill = PACKAGE / "skills/science"
+            native = "ash-view: '2'" in (skill / "SKILL.md").read_text()
+            asset = skill / "assets" / ("view.json" if native else "workbench.json")
+            view = json.loads(asset.read_bytes())
+            self.assertEqual(view["version"], 2 if native else 1)
+            if view["version"] == 2:
+                self.assertLessEqual(len(json.dumps(view, ensure_ascii=False)), 32768)
+                blocks = view["blocks"]
+                self.assertEqual([b["type"] for b in blocks], ["heading", "text", "button", "taskGrid", "plugins"])
+                self.assertEqual(blocks[2]["action"], "chat.draft")
+                self.assertEqual(len(blocks[3]["tasks"]), 9)
+                for task in blocks[3]["tasks"]:
+                    for key in ("label", "hint", "prompt"):
+                        self.assertTrue(all(task[key][lang] for lang in ("en", "zh-CN")))
+                    self.assertNotEqual("query" in task, "picks" in task)
+                view = blocks[4]
+            self.assertEqual([s["id"] for s in view["services"]], ["science"])
+            self.assertLessEqual(len(view["related"]), 6)
             for source in ("arxiv", "pubmed", "openalex", "crossref", "unpaywall"):
-                self.assertIn(f"ash.{source}@ash", [item["id"] for item in page["related"]])
+                self.assertIn(f"ash.{source}@ash", [item["id"] for item in view["related"]])
         self.assertEqual(SERVERS.keys(), expected.keys())
         for name, names in expected.items():
             self.assertIn({"type": "process", "executable": SERVERS[name]["command"][2:]}, permissions)

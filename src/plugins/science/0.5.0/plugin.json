@@ -1,0 +1,51 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "science",
+  "displayName": "Science",
+  "version": "0.5.0",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "description": "Analyze local CSV and TSV data, reproduce figures and start a literature review with separate research plugins.",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Open Science from the Agent Window Chat sidebar and choose a local dataset. Inspect columns, compare groups or plot two or three measurements. The interactive 3D report embeds the plotted data and opens offline. Each report includes a figure, sample counts, exclusions, input checksum and the Python code to verify the results. Reports stay in a new folder beside the source file. The model receives column names and results.\n\nLocal analysis works offline with Python 3.13. Install research plugins separately to find papers. For reviews, add the Literature Review skill."
+      },
+      "permissions": [
+        {
+          "type": "process",
+          "executable": "server/science.py"
+        },
+        {
+          "type": "directory",
+          "access": "read"
+        },
+        {
+          "type": "directory",
+          "access": "write"
+        }
+      ],
+      "servers": {
+        "science": {
+          "name": "Science",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "inspect_dataset",
+            "verify_report",
+            "create_3d_plot",
+            "create_report"
+          ]
+        }
+      }
+    }
+  }
+}

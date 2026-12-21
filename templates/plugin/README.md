@@ -11,6 +11,14 @@
 | 提供语法、编辑器扩展、配色或翻译 | [资源插件](#资源插件) | [四种资源示例](examples/) |
 | 教智能体如何组合工具 | [附带 Skill](#附带-skill) | [任务查询工作流](package/skills/example-workflow/SKILL.md) |
 
+## Agent Window 原生视图
+
+[Science 0.5.0](../../src/plugins/science/0.5.0/) 展示如何在 Chat 侧栏注册原生视图。插件在 `extensions["io.github.chogng.ash"].supported_windows` 中包含 `agents`，并在一个随包 Skill 的元数据中声明 `ash-view: '2'`。同目录的 [assets/view.json](../../src/plugins/science/0.5.0/skills/science/assets/view.json) 按顺序组合标题、正文、按钮、任务卡片和插件状态。视图复用 Ash 的控件、语言和主题。点击任务只创建可编辑草稿。宿主按安装身份核对 Skill 和 MCP 服务。
+
+使用 TypeScript 编写视图时，可以从 `@ash/sdk` 导入 `View`，用 `satisfies View` 检查完整声明。单独定义区块和任务时可使用 `ViewBlock` 和 `ViewTask`。插件只需随包提供视图 JSON，无需打包 SDK。
+
+组件和字段见 [Ash 视图契约](https://github.com/chogng/ash/blob/main/docs/plugins.md#111-agent-window-的插件视图)。市场按 Skill 资源打包视图，发布时无需编译界面。
+
 ## 创建第一个插件
 
 下面的示例通过 OAuth 登录任务服务，列出本周到期的任务，并按 ID 查询负责人。需要 Rust 和 Cargo。所有命令都在仓库根目录运行。
