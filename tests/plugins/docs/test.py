@@ -18,11 +18,12 @@ sys.path.insert(0, str(ROOT / "tests"))
 from release import release, server_definition
 
 CATALOG = release(PACKAGE)
-EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION in {"0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"} else []
-if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"}:
+EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION in {"0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else []
+if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
     EXTRA_READS += ['list_file_tables', 'read_file_section']
-if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3"}:
-    EXTRA_READS.append("document_status")
+if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
+    STATUS = "file_status" if VERSION == "0.13.0" else "document_status"
+    EXTRA_READS.append(STATUS)
 if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}:
     FILE_SERVER = "docs"
     READ, CREATE, EDIT_COPY = "docs_read", "docs_create", "docs_edit_copy"
@@ -31,7 +32,7 @@ else:
     READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
-LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"} else "word"
+LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else "word"
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
@@ -89,7 +90,7 @@ class DocsPluginTests(unittest.TestCase):
         self.file = Path(folder.name) / "项目 周报.docx"
         self.path = str(self.file)
 
-    @unittest.skipUnless(VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"}, "Section navigation")
+    @unittest.skipUnless(VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}, "Section navigation")
     def test_section_boundaries(self):
         def heading(level, title):
             return (
@@ -140,7 +141,7 @@ class DocsPluginTests(unittest.TestCase):
             request("read_file_table", path=self.path, table=1),
             request("read_file_table", path=self.path, table=True),
         )
-        if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"}:
+        if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
             tables, section, bad = run_server(
                 request("list_file_tables", path=self.path),
                 request("read_file_section", path=self.path, paragraph=1),
@@ -170,7 +171,7 @@ class DocsPluginTests(unittest.TestCase):
         shade = doc.tables[0].cell(1, 0)._tc.xpath("./w:tcPr/w:shd")[0]
         self.assertEqual(shade.get(qn("w:fill")), "CCDDFF")
 
-    @unittest.skipUnless(VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3"} and importlib.util.find_spec("docx"), "In-place editing")
+    @unittest.skipUnless(VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} and importlib.util.find_spec("docx"), "In-place editing")
     def test_edit_closed_document_by_path_and_reject_stale_revision(self):
         from docx import Document
 
@@ -182,13 +183,18 @@ class DocsPluginTests(unittest.TestCase):
         doc.save(self.path)
         missing = str(self.file.with_name("另一份.docx"))
         status, first = run_server(
-            request("document_status", documents=[self.path, missing, self.file.name]),
+            request(STATUS, documents=[self.path, missing, self.file.name]),
             call(path=self.path),
         )
         self.assertEqual([item["state"] for item in content(status)["documents"]],
                          ["file", "missing", "needs_path"])
         edit = request("edit_file", path=self.path, expected_sha256=content(first)["sha256"],
                        operations=[{"type": "replace", "target": "待确认", "text": "已确认"}])
+        if VERSION == "0.13.0" and sys.platform == "win32":
+            with self.file.open("rb"):
+                blocked, = run_server(edit)
+                self.assertTrue(blocked["result"]["isError"])
+            self.assertEqual(Document(self.path).paragraphs[0].text, "项目进度：待确认")
         saved, stale, last = run_server(edit, edit, call(path=self.path))
         self.assertTrue(content(saved)["saved"])
         self.assertTrue(stale["result"]["isError"])
@@ -233,7 +239,7 @@ class DocsPluginTests(unittest.TestCase):
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"} else "docs"
+        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else "docs"
         self.assertEqual(skill["id"], name)
         skill_dir = PACKAGE / skill["path"]
         self.assertEqual(skill_dir.name, name)
@@ -251,7 +257,7 @@ class DocsPluginTests(unittest.TestCase):
         )
         server = server_definition(PACKAGE, capability)
         self.assertEqual(server["transport"], "stdio")
-        self.assertTrue((PACKAGE / "server/word.ps1").is_file())
+        self.assertEqual((PACKAGE / "server/word.ps1").is_file(), VERSION != "0.13.0")
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node.js is required to test the app-only provider")
         requests = [
@@ -265,7 +271,11 @@ class DocsPluginTests(unittest.TestCase):
                 "tools/call",
                 {
                     "name": "document_provider",
-                    "arguments": {"action": "read", "id": "d" * 64, "offset": 0},
+                    "arguments": (
+                        {"action": "bind", "id": "d" * 64}
+                        if VERSION == "0.13.0"
+                        else {"action": "read", "id": "d" * 64, "offset": 0}
+                    ),
                 },
             ),
             ("tools/call", {"name": "unknown_tool", "arguments": {}}),
@@ -302,6 +312,18 @@ class DocsPluginTests(unittest.TestCase):
         self.assertEqual(info["name"], "Microsoft Word")
         self.assertEqual(info["version"], 1)
         self.assertIsInstance(info["available"], bool)
+        if VERSION == "0.13.0":
+            self.assertFalse(info["available"])
+            self.assertEqual(result.stderr, b"")
+            config = json.loads((PACKAGE / "mcp.json").read_bytes())["mcpServers"]
+            self.assertNotIn("extensions", config["word-files"])
+            access = config[LIVE]["extensions"]["io.github.chogng.ash"]["desktopAccess"]
+            self.assertEqual(access, {
+                "application": "Word.Application", "modules": ["operations.cjs", "word-live.cjs", "word-desktop.cjs"],
+            })
+            entry = PACKAGE / server["command"]
+            for module in [entry, *(entry.parent / name for name in access["modules"])]:
+                self.assertNotIn("child_process", module.read_text(encoding="utf8"))
         self.assertEqual(
             json.loads(replies[3]["result"]["content"][0]["text"])["kind"],
             "unavailable",
@@ -309,18 +331,19 @@ class DocsPluginTests(unittest.TestCase):
         self.assertIn("error", replies[4])
 
     def test_supported_windows(self):
-        self.assertEqual(CATALOG["uiTargets"], ["agents"] if VERSION in {"0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3"} else ["ide", "agents"])
+        self.assertEqual(CATALOG["uiTargets"], ["agents"] if VERSION in {"0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else ["ide", "agents"])
 
     @unittest.skipUnless(VERSION == "0.6.0" or FILE_SERVER == "word-files", "Managed runtime release")
     def test_managed_runtime_locks(self):
         self.assertEqual(CATALOG["developer"], "Ash")
-        if "type" not in CATALOG:
+        if "type" not in CATALOG and "servers" not in CATALOG:
             dates = {"0.12.0": "2026-12-14", "0.12.1": "2026-12-14"}
             self.assertEqual(CATALOG["updatedAt"], dates.get(VERSION, "2026-12-13"))
 
         def runtime(name):
             if "servers" in CATALOG:
-                return CATALOG["servers"][name]["mcp_runtimes"]
+                server = CATALOG["servers"][name]
+                return server.get("runtime") or server["mcp_runtimes"]
             if "mcpRuntimes" in CATALOG:
                 return CATALOG["mcpRuntimes"][name]
             return json.loads((PACKAGE / f"mcp/{name}.json").read_bytes())["runtime"]
@@ -485,7 +508,7 @@ class DocsPluginTests(unittest.TestCase):
         )
         self.assertEqual(
             [t["name"] for t in tools["result"]["tools"]],
-            [READ, *EXTRA_READS, CREATE, EDIT_COPY] + (["edit_file"] if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3"} else []),
+            [READ, *EXTRA_READS, CREATE, EDIT_COPY] + (["edit_file"] if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else []),
         )
         if FILE_SERVER == "word-files":
             for tool in tools["result"]["tools"]:

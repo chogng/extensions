@@ -1,12 +1,12 @@
 # PowerPoint integration tests
 
-Run `python tests/run_plugin.py slides` from the marketplace repository root with Node.js 20 or later and a Python 3.13 test environment containing the wheels declared in `src/plugins/slides/0.6.3/plugin.json`. CI selects the Linux wheels from that file and checks their hashes. The reader also runs with site packages disabled.
+Run `python tests/run_plugin.py slides 0.7.0` from the marketplace repository root with Node.js 20+ and Python 3.13 using the wheels in `src/plugins/slides/0.7.0/plugin.json`. Omit the version to test all non-revoked releases.
 
-On Windows the suite also exercises the packaged Node provider and Windows PowerShell worker against a simulated PowerPoint object model. It substitutes the COM lookup only in a temporary package copy. The test never attaches to an open presentation. The fixture covers slide visibility and order, text formatting, geometry, background, native tables, PNG placement, a stale revision after a font-size change, switching to another presentation, read-only rejection and disconnect.
+The Node tests inject a simulated desktop channel in a temporary package directory. They exercise application binding, document status, per-chat revisions and disconnect. The Python tests cover separate file operations. For real PowerPoint edits, the Windows host runs `scripts/test-office-live.ps1` with `-Application PowerPoint` and the packaged server directory. The host suite checks the actual sandbox, permission lifecycle and edits in an unsaved fixture. It verifies picture bounds through PowerPoint and compares the embedded PNG in a disposable PPTX copy with the original bytes.
 
-To check desktop PowerPoint separately, use an isolated Windows desktop and a disposable presentation. Install the signed test package in desktop Chat. Connect and confirm the test name, verify an unsaved title, edit a unique phrase and add a slide. Check the result and undo in PowerPoint. Switch to another disposable presentation and verify the previous binding cannot modify it. Disconnect and check that a stale read fails.
+## Archived 0.5.1 worker
 
-For an automated Office check, close PowerPoint on an isolated Windows test desktop. Run the following from the repository root in Windows PowerShell 5.1 with Node.js 20 or later on PATH. Leave the test instance untouched. It creates a temporary unsaved deck, checks edits and conflicts against the real object model, then closes the deck without saving.
+The following standalone test uses the archived PowerShell worker. It requires Windows PowerShell 5.1 and an isolated desktop with PowerPoint closed.
 
 ```powershell
 & ([ScriptBlock]::Create([IO.File]::ReadAllText('tests/plugins/slides/powerpoint.ps1')))

@@ -2,7 +2,8 @@ import { release } from './release.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 
@@ -15,7 +16,7 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1', '0.12.2', '0.12.3'] : ['0.5.1', '0.6.0', '0.6.1', '0.6.2', '0.6.3']).includes(process.argv[2]);
+  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0'] : ['0.5.1', '0.6.0', '0.6.1', '0.6.2', '0.6.3', '0.7.0']).includes(process.argv[2]);
   const expanded = agentOnly || process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
   if (expanded) assert.deepEqual(manifest.uiTargets, agentOnly ? ['agents'] : ['ide', 'agents']);
   const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
@@ -30,7 +31,7 @@ export async function verifyProvider(plugin, application, format) {
     assert.equal(content.split(/\r?\n/)[1], 'name: ' + name.toLowerCase());
   }
   const split = mcpServer !== 'document-provider';
-  const targeted = plugin === 'docs' && ['0.12.0', '0.12.1', '0.12.2', '0.12.3'].includes(process.argv[2]);
+  const wordTargeted = plugin === 'docs' && ['0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0'].includes(process.argv[2]);
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
   const descriptor = liveServer.server ?? JSON.parse(readFileSync(join(root, liveServer.path)));
   assert.deepEqual(descriptor.runtime, { type: 'node', version: '>=20', dependencies: [] });
@@ -51,8 +52,25 @@ export async function verifyProvider(plugin, application, format) {
       assert.match(file.wheel, native ? /-cp313-cp313-/ : /-(?:py2\.)?py3-none-any\.whl$/);
     }
   }
-  const child = spawn(process.execPath, ['--require', resolve('tests/office_worker.cjs'),
-    descriptor.command, ...descriptor.args], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], timeout: 15000 });
+  const desktop = descriptor.extensions?.['io.github.chogng.ash']?.desktopAccess;
+  const targeted = !!desktop || wordTargeted;
+  let snapshot;
+  let command = descriptor.command;
+  if (desktop) {
+    assert.equal(desktop.application, application.slice('Microsoft '.length) + '.Application');
+    assert.equal(files.extensions?.['io.github.chogng.ash']?.desktopAccess, undefined);
+    assert.ok(!desktop.modules.includes('ash-desktop.cjs'));
+    snapshot = mkdtempSync(join(tmpdir(), 'office-test-'));
+    for (const file of [descriptor.command, ...desktop.modules.map(name => 'server/' + name)]) {
+      assert.doesNotMatch(readFileSync(join(root, file), 'utf8'), /child_process|powershell\.exe/i);
+      copyFileSync(join(root, file), join(snapshot, file.split('/').at(-1)));
+    }
+    copyFileSync(join('tests', 'office_desktop.cjs'), join(snapshot, 'ash-desktop.cjs'));
+    command = join(snapshot, descriptor.command.split('/').at(-1));
+  }
+  const preload = snapshot ? join(snapshot, 'ash-desktop.cjs') : resolve('tests/office_worker.cjs');
+  const child = spawn(process.execPath, ['--require', preload,
+    command, ...descriptor.args], { cwd: root, stdio: ['pipe', 'pipe', 'inherit'], timeout: 15000 });
   const exit = once(child, 'exit');
   const replies = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
   let sequence = 0;
@@ -89,8 +107,12 @@ export async function verifyProvider(plugin, application, format) {
     if (split) {
       const read = { docs: 'read_document', sheets: 'read_range', slides: 'read_presentation' }[plugin];
       const edit = plugin === 'sheets' ? 'format_range' : 'format_text';
-      assert.equal(tools.length - 1, expanded ? { docs: targeted ? 34 : 33, sheets: 19, slides: 25 }[plugin] : { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
+      assert.equal(tools.length - 1, expanded ? { docs: desktop ? 35 : targeted ? 34 : 33, sheets: desktop ? 20 : 19, slides: desktop ? 26 : 25 }[plugin] : { docs: 24, sheets: (namedLive || process.argv[2] === '0.3.0') ? 6 : 4, slides: (namedLive || process.argv[2] === '0.3.0') ? 14 : 5 }[plugin]);
       assert.deepEqual(tools[0].inputSchema.properties.action.enum, ['describe', 'connect', 'bind', 'disconnect']);
+      if (desktop) {
+        const declared = JSON.parse(readFileSync(join(root, 'plugin.json'))).extensions['io.github.chogng.ash'].servers[mcpServer].tools;
+        assert.deepEqual(tools.slice(1).map(t => t.name).sort(), [...declared].sort());
+      }
       const names = new Set();
       for (const tool of tools.slice(1)) {
         assert.match(tool.name, /^[a-z]+(_[a-z]+)+$/);
@@ -102,7 +124,10 @@ export async function verifyProvider(plugin, application, format) {
         assert.equal(additionalProperties, false);
         for (const key of ['id', 'name', 'input', 'action']) assert.ok(!(key in properties));
         for (const field of Object.values(properties)) assert.ok(field.type);
-        if (targeted && tool.name === 'edit_documents') {
+        if (desktop && tool.name === 'document_status') {
+          assert.deepEqual(required, ['documents']);
+          assert.equal(tool.annotations.readOnlyHint, true);
+        } else if (targeted && tool.name === 'edit_documents') {
           assert.deepEqual(required, ['edits']);
           assert.deepEqual(properties.edits.items.required, ['document', 'revision', 'target', 'text']);
         } else {
@@ -111,7 +136,7 @@ export async function verifyProvider(plugin, application, format) {
         }
       }
       const live = (name, args = {}, handle = id) => encode('tools/call', {
-        name, arguments: targeted && name !== 'edit_documents' ? { document: '测试', ...args } : args, _meta: { 'ash/document': handle },
+        name, arguments: targeted && !['edit_documents', 'document_status'].includes(name) ? { document: '测试', ...args } : args, _meta: { 'ash/document': handle },
       });
       const run = async (...args) => {
         child.stdin.write(live(...args));
@@ -122,8 +147,23 @@ export async function verifyProvider(plugin, application, format) {
         assert.equal(reply.isError, data.kind === 'batch' ? data.results.some(item => item.kind !== 'applied') : !['items', 'text', 'comments', 'revisions', 'applied'].includes(data.kind));
         return data;
       };
+      if (desktop) {
+        assert.equal((await run('document_status', { documents: ['测试'] })).kind, 'unavailable');
+        assert.equal((await call({ action: 'authorize', application: 'Other.App', id })).kind, 'invalid');
+        assert.equal((await call({ action: 'bind', id, grant: 'a'.repeat(64) })).kind, 'invalid');
+        assert.equal((await call({ action: 'bind', id, threadId: 'forged' })).kind, 'invalid');
+      }
       assert.equal((await run(read)).kind, 'unavailable');
       assert.equal((await call({ action: 'bind', id })).kind, 'bound');
+      if (desktop) {
+        assert.equal((await run('document_status', { documents: [] })).kind, 'invalid');
+        assert.deepEqual((await run('document_status', { documents: ['测试'] })).documents, [{ document: '测试', state: 'live' }]);
+        if (plugin === 'sheets') {
+          for (const range of ['[Other.xlsx]Sheet!A1', 'A1:A1025', 'B2:A1']) {
+            assert.equal((await run(read, { range })).kind, 'invalid');
+          }
+        }
+      }
       assert.equal((await run(read, {}, 'wrong')).kind, 'unavailable');
       assert.equal((await run(read, { id })).kind, 'invalid');
       assert.equal((await call({ action: 'read', id, offset: 0 })).kind, 'invalid');
@@ -134,16 +174,30 @@ export async function verifyProvider(plugin, application, format) {
       assert.equal(first.next_offset, 29999);
       assert.equal(first.operations, undefined);
       const { revision } = first;
+      if (desktop) {
+        const second = await call({ action: 'connect' });
+        assert.equal((await call({ action: 'bind', id: second.id })).kind, 'bound');
+        const other = await run(read, {}, second.id);
+        assert.equal(other.kind, 'text');
+        assert.notEqual(other.revision, revision);
+        assert.equal((await run(edit, { ...format, revision }, second.id)).kind, 'conflict');
+        assert.equal((await call({ action: 'disconnect', id: second.id })).kind, 'disconnected');
+        assert.equal((await run(read, {}, second.id)).kind, 'unavailable');
+        assert.equal((await call({ action: 'bind', id: second.id })).kind, 'unavailable');
+      }
       if (targeted) {
         assert.equal((await run(read, { document: undefined })).kind, 'invalid');
         const other = await run(read, { document: '另一个' });
         assert.notEqual(other.revision, revision);
-        const replace = { document: '另一个', target: '末尾', text: 'changed', revision };
-        assert.equal((await run('replace_text', replace)).kind, 'conflict');
-        const batch = await run('edit_documents', { edits: [
-          { ...replace, revision: other.revision }, { ...replace, document: '测试', revision: other.revision },
-        ] });
-        assert.deepEqual(batch.results.map(item => item.kind), ['applied', 'conflict']);
+        assert.equal((await run(edit, { ...format, document: '另一个', revision })).kind, 'conflict');
+        if (plugin === 'docs') {
+          const replace = { document: '另一个', target: '末尾', text: 'changed', revision };
+          assert.equal((await run('replace_text', replace)).kind, 'conflict');
+          const batch = await run('edit_documents', { edits: [
+            { ...replace, revision: other.revision }, { ...replace, document: '测试', revision: other.revision },
+          ] });
+          assert.deepEqual(batch.results.map(item => item.kind), ['applied', 'conflict']);
+        }
       }
       assert.equal((await run(read, { offset: first.next_offset, revision })).content, '🍐末尾');
       assert.equal((await run(edit, { ...format, revision: '0'.repeat(64) })).kind, 'conflict');
@@ -189,6 +243,7 @@ export async function verifyProvider(plugin, application, format) {
         }
       }
       assert.equal((await call({ action: 'disconnect', id })).kind, 'disconnected');
+      if (desktop) assert.equal((await run('document_status', { documents: ['测试'] })).kind, 'unavailable');
       assert.equal((await run(read)).kind, 'unavailable');
       return;
     }
@@ -219,6 +274,8 @@ export async function verifyProvider(plugin, application, format) {
     assert.equal((await call(read)).kind, 'unavailable');
   } finally {
     child.stdin.end();
-    assert.equal((await exit)[0], 0);
+    const [status] = await exit;
+    if (snapshot) rmSync(snapshot, { recursive: true });
+    assert.equal(status, 0);
   }
 }

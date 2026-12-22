@@ -1,0 +1,27 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "excel-files": {
+      "type": "stdio",
+      "command": "./server/sheets.py",
+      "args": []
+    },
+    "excel-live": {
+      "type": "stdio",
+      "command": "./server/provider.cjs",
+      "args": [],
+      "extensions": {
+        "io.github.chogng.ash": {
+          "desktopAccess": {
+            "application": "Excel.Application",
+            "modules": [
+              "operations.cjs",
+              "live.cjs",
+              "desktop.cjs"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
