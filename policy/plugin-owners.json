@@ -39,6 +39,7 @@
   "make": {"publisher": "ash", "source": "official"},
   "markdown": {"publisher": "ash", "source": "official"},
   "openalex": {"publisher": "ash", "source": "official"},
+  "pdf": {"publisher": "ash", "source": "official"},
   "perl": {"publisher": "ash", "source": "official"},
   "php": {"publisher": "ash", "source": "official"},
   "playwright-browser": {"publisher": "marketplace", "source": "thirdParty"},

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "pdf",
+  "displayName": "PDF",
+  "version": "0.1.0",
+  "author": { "name": "Ash" },
+  "license": "MIT",
+  "description": "Read saved PDF pages, inspect images and add, update or delete annotations in Ash.",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": ["agents"],
+      "metadata": {
+        "ash/file-tools": {
+          "pdf": { "version": 1, "runtime": "pdfium", "tools": { "read": "read", "annotate": "write" } }
+        },
+        "ash/overview": "Read one physical page at a time and check diagrams against the rendered image. To change a saved annotation, read the page first and approve the file write. Changes require the same file revision. Viewer drafts remain private.\n\nRequires the shared PDFium runtime and PDF file operations in Ash. The plugin runs offline on Node.js without additional packages."
+      },
+      "permissions": [
+        { "type": "process", "executable": "server/pdf.mjs" },
+        { "type": "directory", "access": "read" },
+        { "type": "directory", "access": "write" }
+      ],
+      "servers": {
+        "pdf": {
+          "name": "PDF",
+          "runtime": { "type": "node", "version": ">=20", "dependencies": [] },
+          "tools": ["read", "annotate"]
+        }
+      }
+    }
+  }
+}
