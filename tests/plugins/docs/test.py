@@ -18,11 +18,11 @@ sys.path.insert(0, str(ROOT / "tests"))
 from release import release, server_definition
 
 CATALOG = release(PACKAGE)
-EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION in {"0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else []
-if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
+EXTRA_READS = ["find_in_file", "list_file_headings", "read_file_table"] if VERSION in {"0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} else []
+if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"}:
     EXTRA_READS += ['list_file_tables', 'read_file_section']
-if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
-    STATUS = "file_status" if VERSION == "0.13.0" else "document_status"
+if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"}:
+    STATUS = "file_status" if VERSION in {"0.13.0", "0.14.0"} else "document_status"
     EXTRA_READS.append(STATUS)
 if VERSION in {"0.1.0", "0.2.0", "0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0"}:
     FILE_SERVER = "docs"
@@ -32,7 +32,7 @@ else:
     READ, CREATE, EDIT_COPY = "read_file", "create_document", "edit_copy"
 # The immutable 0.4.0 submission repackaged both 0.3.0 servers unchanged.
 SERVER_VERSION = "0.3.0" if VERSION == "0.4.0" else VERSION
-LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else "word"
+LIVE = "word-live" if VERSION in {"0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} else "word"
 ADVANCED = VERSION not in {"0.1.0", "0.2.0", "0.3.0", "0.4.0"}
 
 
@@ -84,13 +84,53 @@ def content(reply):
 
 
 class DocsPluginTests(unittest.TestCase):
+    @unittest.skipUnless(VERSION == "0.14.0", "Saved page layout and image operations")
+    def test_image_layout_and_caption(self):
+        import base64
+        import io
+        from PIL import Image
+        from docx import Document
+        from docx.enum.section import WD_ORIENT
+
+        stream = io.BytesIO()
+        Image.new("RGB", (80, 40), "red").save(stream, "PNG")
+        png = base64.b64encode(stream.getvalue()).decode()
+        def create(*ops):
+            return "tools/call", {"name": CREATE, "arguments": {"output": self.path, "operations": ops}}
+
+        layout = dict(type="setPageLayout", section=1, paper="A4", orientation="landscape",
+                      top=48, bottom=48, left=60, right=60)
+        image = dict(type="insertImage", png=png, width=200, alt="红色示例", caption="图一")
+        bad, margins, ok = run_server(
+            create({**image, "png": "iVBORw0KGgoAAAAA"}),
+            create({**layout, "top": 360, "bottom": 360}),
+            create(layout, dict(type="append", text="Overview"), dict(type="append", text="Next"),
+                   dict(type="formatParagraph", target="Overview", lineSpacingPercent=150, rightIndent=12),
+                   dict(type="setPagination", target="Overview", widowControl=True),
+                   {**image, "after": "Overview"}, dict(type="pageBreak"),
+                   dict(type="appendList", style="bullet", items=["One", "Two"])))
+        self.assertTrue(bad["result"]["isError"])
+        self.assertTrue(margins["result"]["isError"])
+        self.assertTrue(content(ok)["saved"])
+        doc = Document(self.path)
+        self.assertEqual(doc.sections[0].orientation, WD_ORIENT.LANDSCAPE)
+        self.assertEqual(doc.sections[0].left_margin.pt, 60)
+        self.assertEqual(doc.paragraphs[0].paragraph_format.line_spacing, 1.5)
+        self.assertTrue(doc.paragraphs[0].paragraph_format.widow_control)
+        self.assertEqual([p.text for p in doc.paragraphs[:4]], ["Overview", "", "图一", "Next"])
+        self.assertEqual(doc.inline_shapes[0].height.pt, 100)
+        self.assertEqual(doc.inline_shapes[0]._inline.docPr.get("descr"), "红色示例")
+        self.assertEqual(doc.paragraphs[-1].style.name, "List Bullet")
+        self.assertTrue(doc.paragraphs[4]._p.xpath(".//w:br"))
+
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.file = Path(folder.name) / "项目 周报.docx"
         self.path = str(self.file)
 
-    @unittest.skipUnless(VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}, "Section navigation")
+    @unittest.skipUnless(VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"}, "Section navigation")
     def test_section_boundaries(self):
         def heading(level, title):
             return (
@@ -141,7 +181,7 @@ class DocsPluginTests(unittest.TestCase):
             request("read_file_table", path=self.path, table=1),
             request("read_file_table", path=self.path, table=True),
         )
-        if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"}:
+        if VERSION in {"0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"}:
             tables, section, bad = run_server(
                 request("list_file_tables", path=self.path),
                 request("read_file_section", path=self.path, paragraph=1),
@@ -171,7 +211,7 @@ class DocsPluginTests(unittest.TestCase):
         shade = doc.tables[0].cell(1, 0)._tc.xpath("./w:tcPr/w:shd")[0]
         self.assertEqual(shade.get(qn("w:fill")), "CCDDFF")
 
-    @unittest.skipUnless(VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} and importlib.util.find_spec("docx"), "In-place editing")
+    @unittest.skipUnless(VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} and importlib.util.find_spec("docx"), "In-place editing")
     def test_edit_closed_document_by_path_and_reject_stale_revision(self):
         from docx import Document
 
@@ -190,7 +230,7 @@ class DocsPluginTests(unittest.TestCase):
                          ["file", "missing", "needs_path"])
         edit = request("edit_file", path=self.path, expected_sha256=content(first)["sha256"],
                        operations=[{"type": "replace", "target": "待确认", "text": "已确认"}])
-        if VERSION == "0.13.0" and sys.platform == "win32":
+        if VERSION in {"0.13.0", "0.14.0"} and sys.platform == "win32":
             with self.file.open("rb"):
                 blocked, = run_server(edit)
                 self.assertTrue(blocked["result"]["isError"])
@@ -239,7 +279,7 @@ class DocsPluginTests(unittest.TestCase):
             },
         )
         skill = next(c for c in CATALOG["capabilities"] if c["kind"] == "skill")
-        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else "docs"
+        name = "word" if VERSION in {"0.8.0", "0.9.0", "0.10.0", "0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} else "docs"
         self.assertEqual(skill["id"], name)
         skill_dir = PACKAGE / skill["path"]
         self.assertEqual(skill_dir.name, name)
@@ -257,7 +297,7 @@ class DocsPluginTests(unittest.TestCase):
         )
         server = server_definition(PACKAGE, capability)
         self.assertEqual(server["transport"], "stdio")
-        self.assertEqual((PACKAGE / "server/word.ps1").is_file(), VERSION != "0.13.0")
+        self.assertEqual((PACKAGE / "server/word.ps1").is_file(), VERSION not in {"0.13.0", "0.14.0"})
         node = shutil.which("node")
         self.assertIsNotNone(node, "Node.js is required to test the app-only provider")
         requests = [
@@ -273,7 +313,7 @@ class DocsPluginTests(unittest.TestCase):
                     "name": "document_provider",
                     "arguments": (
                         {"action": "bind", "id": "d" * 64}
-                        if VERSION == "0.13.0"
+                        if VERSION in {"0.13.0", "0.14.0"}
                         else {"action": "read", "id": "d" * 64, "offset": 0}
                     ),
                 },
@@ -312,7 +352,7 @@ class DocsPluginTests(unittest.TestCase):
         self.assertEqual(info["name"], "Microsoft Word")
         self.assertEqual(info["version"], 1)
         self.assertIsInstance(info["available"], bool)
-        if VERSION == "0.13.0":
+        if VERSION in {"0.13.0", "0.14.0"}:
             self.assertFalse(info["available"])
             self.assertEqual(result.stderr, b"")
             config = json.loads((PACKAGE / "mcp.json").read_bytes())["mcpServers"]
@@ -331,7 +371,7 @@ class DocsPluginTests(unittest.TestCase):
         self.assertIn("error", replies[4])
 
     def test_supported_windows(self):
-        self.assertEqual(CATALOG["uiTargets"], ["agents"] if VERSION in {"0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else ["ide", "agents"])
+        self.assertEqual(CATALOG["uiTargets"], ["agents"] if VERSION in {"0.10.1", "0.11.0", "0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} else ["ide", "agents"])
 
     @unittest.skipUnless(VERSION == "0.6.0" or FILE_SERVER == "word-files", "Managed runtime release")
     def test_managed_runtime_locks(self):
@@ -355,11 +395,11 @@ class DocsPluginTests(unittest.TestCase):
         self.assertEqual(lock["version"], "~3.13.0")
         self.assertEqual(
             {dep["name"]: dep["version"] for dep in lock["dependencies"]},
-            {"python-docx": "1.2.0", "typing-extensions": "4.16.0", "lxml": "6.2.1"},
+            {"python-docx": "1.2.0", "typing-extensions": "4.16.0", "lxml": "6.2.1", **({"pillow":"12.3.0"} if VERSION=="0.14.0" else {})},
         )
         for dep in lock["dependencies"]:
             targets = {artifact["target"] for artifact in dep["artifacts"]}
-            if dep["name"] == "lxml":
+            if dep["name"] in {"lxml","pillow"}:
                 self.assertEqual(len(targets), 8)
                 self.assertIn("x86_64-pc-windows-msvc", targets)
                 for artifact in dep["artifacts"]:
@@ -508,7 +548,7 @@ class DocsPluginTests(unittest.TestCase):
         )
         self.assertEqual(
             [t["name"] for t in tools["result"]["tools"]],
-            [READ, *EXTRA_READS, CREATE, EDIT_COPY] + (["edit_file"] if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0"} else []),
+            [READ, *EXTRA_READS, CREATE, EDIT_COPY] + (["edit_file"] if VERSION in {"0.12.0", "0.12.1", "0.12.2", "0.12.3", "0.13.0", "0.14.0"} else []),
         )
         if FILE_SERVER == "word-files":
             for tool in tools["result"]["tools"]:

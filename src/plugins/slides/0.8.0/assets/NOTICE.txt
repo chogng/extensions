@@ -1,0 +1,2 @@
+Presentation icon from docs/assets/icons/ppt.svg in chogng/extensions.
+Microsoft PowerPoint is a trademark of Microsoft Corporation.

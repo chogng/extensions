@@ -16,7 +16,7 @@ export async function verifyProvider(plugin, application, format) {
   assert.equal(declaration.id, connector.id);
   assert.equal(declaration.displayName, application);
   assert.equal(declaration.authentication, 'none');
-  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0'] : ['0.5.1', '0.6.0', '0.6.1', '0.6.2', '0.6.3', '0.7.0']).includes(process.argv[2]);
+  const agentOnly = (plugin === 'docs' ? ['0.10.1', '0.11.0', '0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0', '0.14.0'] : ['0.5.1', '0.6.0', '0.6.1', '0.6.2', '0.6.3', '0.7.0', '0.8.0']).includes(process.argv[2]);
   const expanded = agentOnly || process.argv[2] === (plugin === 'docs' ? '0.10.0' : '0.5.0');
   if (expanded) assert.deepEqual(manifest.uiTargets, agentOnly ? ['agents'] : ['ide', 'agents']);
   const namedLive = expanded || process.argv[2] === (plugin === 'docs' ? '0.9.0' : '0.4.0');
@@ -31,15 +31,15 @@ export async function verifyProvider(plugin, application, format) {
     assert.equal(content.split(/\r?\n/)[1], 'name: ' + name.toLowerCase());
   }
   const split = mcpServer !== 'document-provider';
-  const wordTargeted = plugin === 'docs' && ['0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0'].includes(process.argv[2]);
+  const wordTargeted = plugin === 'docs' && ['0.12.0', '0.12.1', '0.12.2', '0.12.3', '0.13.0', '0.14.0'].includes(process.argv[2]);
   const liveServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id === mcpServer);
   const descriptor = liveServer.server ?? JSON.parse(readFileSync(join(root, liveServer.path)));
   assert.deepEqual(descriptor.runtime, { type: 'node', version: '>=20', dependencies: [] });
-  const fileServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id !== mcpServer);
+  const fileServer = manifest.capabilities.find(cap => cap.kind === 'mcp' && cap.id !== mcpServer && (cap.id.endsWith('-files') || !namedLive));
   const files = fileServer.server ?? JSON.parse(readFileSync(join(root, fileServer.path)));
   assert.equal(files.runtime.type, 'python');
   assert.equal(files.runtime.version, '~3.13.0');
-  assert.deepEqual(files.runtime.dependencies.map(dep => dep.name).sort(), plugin === 'docs' ? ['lxml', 'python-docx', 'typing-extensions'] : plugin === 'sheets'
+  assert.deepEqual(files.runtime.dependencies.map(dep => dep.name).sort(), plugin === 'docs' ? ['lxml', ...(process.argv[2] === '0.14.0' ? ['pillow'] : []), 'python-docx', 'typing-extensions'] : plugin === 'sheets'
     ? ['et-xmlfile', 'openpyxl']
     : ['lxml', 'pillow', 'python-pptx', 'typing-extensions', 'xlsxwriter']);
   for (const { name, artifacts } of files.runtime.dependencies) {

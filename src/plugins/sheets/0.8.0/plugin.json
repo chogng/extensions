@@ -1,0 +1,136 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "sheets",
+  "displayName": "Excel",
+  "version": "0.8.0",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "description": "Edit Excel workbooks, refresh local formulas and create charts, validation rules and conditional formats.",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Create charts and rules in saved files. Recalculate supported local numeric formulas and inspect their cached results.\n\nRead visible worksheets by name and A1 range. Inspect raw values and formulas, set literal values, write local arithmetic formulas, sort or format a range. Excel automation can clear undo history. Excel controls saving. Document content may be sent to the selected model.\n\nEnable Excel under Document access in the Windows desktop app. Access applies to local chats in the current window. Use the document name or full path. File tools run separately and write new files only. Installation requires managed Node.js 20+ and Python 3.13 with the pinned dependencies.",
+        "ash/file-tools": {
+          "excel": {
+            "version": 1,
+            "runtime": "pdfium",
+            "tools": {
+              "render_page": "read"
+            }
+          }
+        }
+      },
+      "permissions": [
+        {
+          "type": "process",
+          "executable": "server/sheets.py"
+        },
+        {
+          "type": "process",
+          "executable": "server/provider.cjs"
+        },
+        {
+          "type": "process",
+          "executable": "server/preview.mjs"
+        },
+        {
+          "type": "directory",
+          "access": "read"
+        }
+      ],
+      "servers": {
+        "excel-files": {
+          "name": "Excel file editing",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": [
+              {
+                "name": "openpyxl",
+                "version": "3.1.5",
+                "artifacts": [
+                  {
+                    "target": "any",
+                    "sha256": "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2",
+                    "wheel": "c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl"
+                  }
+                ]
+              },
+              {
+                "name": "et-xmlfile",
+                "version": "2.0.0",
+                "artifacts": [
+                  {
+                    "target": "any",
+                    "sha256": "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa",
+                    "wheel": "c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl"
+                  }
+                ]
+              }
+            ]
+          },
+          "tools": [
+            "read_file",
+            "find_in_file",
+            "list_file_formulas",
+            "summarize_file_range",
+            "find_file_duplicates",
+            "list_file_errors",
+            "create_workbook",
+            "edit_copy"
+          ]
+        },
+        "excel-live": {
+          "name": "Excel live editing",
+          "runtime": {
+            "type": "node",
+            "version": ">=20",
+            "dependencies": []
+          },
+          "tools": [
+            "document_status",
+            "read_range",
+            "find_cells",
+            "list_formulas",
+            "find_duplicates",
+            "summarize_range",
+            "set_column_width",
+            "set_row_height",
+            "auto_fit_columns",
+            "auto_fit_rows",
+            "set_borders",
+            "clear_fill",
+            "set_text_rotation",
+            "set_vertical_alignment",
+            "sort_range",
+            "set_values",
+            "set_formula",
+            "set_formulas",
+            "clear_range",
+            "format_range"
+          ],
+          "connector": {
+            "id": "document-provider",
+            "name": "Microsoft Excel"
+          }
+        },
+        "excel": {
+          "name": "Excel page preview",
+          "runtime": {
+            "type": "node",
+            "version": ">=20",
+            "dependencies": []
+          },
+          "tools": [
+            "render_page"
+          ]
+        }
+      }
+    }
+  }
+}

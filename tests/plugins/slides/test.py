@@ -17,10 +17,12 @@ sys.path.insert(0, str(ROOT / "tests"))
 from release import release, server_definition
 
 CATALOG = release(PACKAGE)
-EXTRA_READS = ["find_in_file", "read_file_slide", "list_file_objects"] if VERSION in {"0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"} else []
-if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}:
+EXTRA_READS = ["find_in_file", "read_file_slide", "list_file_objects"] if VERSION in {"0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"} else []
+if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}:
     EXTRA_READS += ['outline_file', 'read_file_notes']
-LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION in {"0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"} else "powerpoint")
+if VERSION == "0.8.0":
+    EXTRA_READS.insert(-1, "check_file_layout")
+LIVE = "document-provider" if VERSION == "0.1.0" else ("powerpoint-live" if VERSION in {"0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"} else "powerpoint")
 if VERSION == "0.1.0":
     FILE_SERVER = "slides"
     READ, CREATE, EDIT_COPY = "slides_read", "slides_create", "slides_edit_copy"
@@ -122,6 +124,42 @@ class Server:
 
 
 class SlidesTests(unittest.TestCase):
+    @unittest.skipUnless(VERSION == "0.8.0", "Layout inspection and arrangement")
+    def test_geometry_arrangement_and_image(self):
+        from pptx import Presentation
+        server = Server(self)
+        def box(x,y):
+            return dict(type="addShape", slide=1, shape="rectangle", fill="#223344",
+                        left=x, top=y, width=100, height=40)
+        start = dict(type="addBlankSlide")
+        server.tool(CREATE, output=self.path, error=True, operations=[start, box(0,0),
+                    dict(type="alignShapes", slide=1, shapeIds=[2,2], edge="top")])
+        saved = server.tool(CREATE, output=self.path, operations=[
+            start, box(0,0), box(50,10), box(400,10), box(860,500),
+            dict(type="rotateShape", slide=1, shapeId=5, degrees=90),
+            dict(type="addImage", slide=1, left=200, top=180, width=100, height=100,
+                 png=PNG, fit="cover", alt="Example")])
+        self.assertEqual([w["kind"] for w in saved["layout_warnings"]], ["overlap","out_of_bounds"])
+        check = dict(path=self.path, slide=1, expected_sha256=saved["sha256"])
+        report = server.tool("check_file_layout", **check)
+        self.assertEqual(report["blocks"][0]["shapeIds"], [2,3])
+        self.assertEqual(report["blocks"][1]["shapeId"], 5)
+        server.tool("check_file_layout", **{**check, "expected_sha256":"f"*64}, error=True)
+        target = self.root / "copy.pptx"
+        result = server.tool(EDIT_COPY, path=self.path, expected_sha256=saved["sha256"], output=str(target),
+            operations=[dict(type="alignShapes", slide=1, shapeIds=[2,3,4], edge="top"),
+                        dict(type="distributeShapes", slide=1, shapeIds=[2,3,4], axis="horizontal"),
+                        dict(type="setLayer", slide=1, shapeId=2, position="front"),
+                        dict(type="rotateShape", slide=1, shapeId=5, degrees=0)])
+        self.assertEqual(result["layout_warnings"], [])
+        shapes = Presentation(target).slides[0].shapes
+        self.assertEqual(shapes[-1].shape_id, 2)
+        self.assertEqual((shapes[0].left.pt, shapes[0].top.pt), (200,0))
+        picture = next(s for s in shapes if s.shape_id == 6)
+        self.assertAlmostEqual(picture.crop_left, .25)
+        self.assertEqual(picture._element.nvPicPr.cNvPr.get("descr"), "Example")
+
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -193,7 +231,7 @@ class SlidesTests(unittest.TestCase):
             server.tool("document_provider", action="read", id="0" * 64, offset=0)[
                 "kind"
             ],
-            "invalid" if VERSION == "0.7.0" else "unavailable",
+            "invalid" if VERSION in {"0.7.0", "0.8.0"} else "unavailable",
         )
 
     def test_order_table_and_versioned_read_without_site_packages(self):
@@ -346,7 +384,7 @@ class SlidesTests(unittest.TestCase):
         self.assertEqual(self.file.read_bytes(), original)
         server.tool(EDIT_COPY, error=True, operations=ops, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}, "Layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}, "Layout tools")
     def test_native_objects_and_order(self):
         from pptx import Presentation
 
@@ -373,7 +411,7 @@ class SlidesTests(unittest.TestCase):
         read = server.tool(READ, path=self.path)
         self.assertEqual((read["width"], read["height"]), (960, 540))
         self.assertNotIn("Private notes", str(read))
-        if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}:
+        if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}:
             outline = server.tool("outline_file", path=self.path)
             self.assertEqual([b["text"] for b in outline["blocks"]], ["Cover", "Report"])
             self.assertTrue(outline["blocks"][1]["hidden"])
@@ -516,7 +554,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", {**box, "height": 600}, "invalid")
         apply("addTextBox", box)
         self.assertEqual(snapshot()["details"]["shapeCount"], 3)
-        if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}:
+        if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}:
             apply("setBackground", dict(slide=1, color="#FEAB01"))
             apply("format", {**target, "align": "right"})
             frame = dict(slide=1, left=20, top=30, width=200, height=90)
@@ -568,7 +606,7 @@ class SlidesTests(unittest.TestCase):
         apply("addTextBox", box, "protected")
         state.write_text("switched")
         apply("addTextBox", box, "inactive")
-        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"} else 3)
+        self.assertEqual(snapshot()["details"]["shapeCount"], 6 if VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"} else 3)
         self.assertEqual(call("disconnect")["kind"], "disconnected")
         self.assertEqual(call("read", offset=0)["kind"], "unavailable")
 

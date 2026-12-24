@@ -16,8 +16,8 @@ sys.path.insert(0, str(ROOT / "tests"))
 from release import release, server_definition
 
 CATALOG = release(PACKAGE)
-EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"} else []
-if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}:
+EXTRA_READS = ["find_in_file", "list_file_formulas", "summarize_file_range"] if VERSION in {"0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"} else []
+if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}:
     EXTRA_READS += ['find_file_duplicates', 'list_file_errors']
 if VERSION == "0.1.0":
     FILE_SERVER = "sheets"
@@ -116,6 +116,55 @@ class Server:
 
 
 class SheetsTests(unittest.TestCase):
+    @unittest.skipUnless(VERSION == "0.8.0", "Formula caches and chart rules")
+    def test_calculation_rules_and_charts(self):
+        from openpyxl import load_workbook
+        server = Server(self)
+        sheet = "Data"
+        start = dict(type="addSheet", sheet=sheet)
+        recalc = dict(type="recalculate")
+        chart = dict(type="addChart", sheet=sheet, range="A1:B3", chartType="column", title="Revenue", anchor="E2")
+        validation = dict(type="validateList", sheet=sheet, range="A2:A3", items=["Jan", "Feb"])
+        for bad in [
+            {**chart, "anchor": "E2:E4"}, {**chart, "range": "A1:A3"},
+            {**validation, "items": ['A",B']}, {**validation, "items": ["x"*256]},
+            *[dict(type="setFormula", sheet=sheet, range="B1", formula=f)
+              for f in ["=1/0", "=B1", "=SUM(A1:A999999)", "=UNKNOWN(2)"]]
+        ]:
+            server.tool(CREATE, error=True, output=self.path, operations=[start, bad, recalc])
+            self.assertFalse(self.file.exists())
+        ops = [start, dict(type="setValues", sheet=sheet, range="A1:B3",
+                           values=[["Month","Value"],["Jan",10],["Feb",20]]),
+               dict(type="setFormulas", sheet=sheet, range="C1:C6",
+                    formulas=[["=C2+2*3"],["=SUM(B2:B3)"],["=ROUND(-1.25,1)"],
+                              ["=AVERAGE(B2:B3)+COUNT(A1:B3)"],["=MAX(B2:B3)-MIN(B2:B3)"],["=(2+3)^2*50%"]]),
+               chart, validation, dict(type="validateNumber", sheet=sheet, range="B2:B3", minimum=0, maximum=50),
+               dict(type="conditionalFormat", sheet=sheet, range="B2:B3", operator="greaterThan", threshold=15, fill="#AA22DD"),
+               recalc]
+        saved = server.tool(CREATE, output=self.path, operations=ops)
+        self.assertTrue(saved["recalculated"])
+        refreshed = self.root / "refresh.xlsx"
+        server.tool(EDIT_COPY, path=self.path, expected_sha256=saved["sha256"], output=str(refreshed),
+                    error=True, operations=[validation])
+        self.assertFalse(refreshed.exists())
+        server.tool(EDIT_COPY, path=self.path, expected_sha256=saved["sha256"], output=str(refreshed),
+                    operations=[recalc])
+        rows = server.tool("list_file_formulas", path=str(refreshed), sheet=sheet, range="C1:C1")
+        self.assertEqual(rows["cells"][0]["value"], 36)
+        book = load_workbook(self.file)
+        self.assertEqual(book.active["C1"].value, "=C2+2*3")
+        self.assertEqual(len(book.active._charts), 1)
+        self.assertEqual(len(book.active.conditional_formatting), 1)
+        self.assertEqual([v.type for v in book.active.data_validations.dataValidation], ["list","decimal"])
+        cached = load_workbook(self.file, data_only=True).active
+        self.assertEqual([cached[f"C{i}"].value for i in range(1,7)], [36,30,-1.3,17,10,12.5])
+        target = self.root / "copy.xlsx"
+        server.tool(EDIT_COPY, path=self.path, expected_sha256=saved["sha256"], output=str(target),
+                    operations=[dict(type="setValues", sheet=sheet, range="B2", values=[[12]]), recalc])
+        self.assertEqual(load_workbook(target, data_only=True).active["C1"].value, 38)
+        self.assertEqual(hashlib.sha256(self.file.read_bytes()).hexdigest(), saved["sha256"])
+
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -137,7 +186,7 @@ class SheetsTests(unittest.TestCase):
         self.assertEqual(server.tool("find_in_file", path=self.path, query="销售")["cells"][0]["address"], "A1")
         server.tool("find_in_file", path=self.path, query="", error=True)
         server.tool("list_file_formulas", path=self.path, expected_sha256="0" * 64, error=True)
-        if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}:
+        if VERSION in {"0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}:
             from openpyxl import Workbook
 
             book = Workbook()
@@ -326,7 +375,7 @@ class SheetsTests(unittest.TestCase):
         copy.close()
         server.tool(EDIT_COPY, error=True, operations=updates, **args)
 
-    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0"}, "Grid and layout tools")
+    @unittest.skipUnless(VERSION in {"0.3.0", "0.4.0", "0.5.0", "0.5.1", "0.6.0", "0.6.1", "0.6.2", "0.6.3", "0.7.0", "0.8.0"}, "Grid and layout tools")
     def test_formulas_format_and_layout(self):
         from openpyxl import load_workbook
 
