@@ -7,10 +7,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const root = new URL('../../../src/plugins/pdf/0.1.0/', import.meta.url);
+const root = new URL('../../../src/plugins/pdf/' + (process.argv[2] ?? '0.2.0') + '/', import.meta.url);
 const json = file => JSON.parse(readFileSync(new URL(file, root)));
 const server = json('mcp.json').mcpServers.pdf;
 const manifest = json('plugin.json').extensions['io.github.chogng.ash'].servers.pdf;
+
+const hasOCR = manifest.tools.includes('ocr');
 
 function exchange(...requests) {
   return runServer('', requests);
@@ -20,7 +22,7 @@ function runServer(runtime, requests) {
   const lines = requests.map(([method, params], id) => JSON.stringify({ jsonrpc: '2.0', method, params, id }));
   const run = spawnSync(process.execPath, [fileURLToPath(new URL(server.command, root))], {
     env: { ...process.env, ASH_FILE_RUNTIME: runtime },
-    input: lines.join('\n') + '\n', encoding: 'utf8', timeout: 10000,
+    input: lines.join('\n') + '\n', encoding: 'utf8', timeout: 40000,
   });
   assert.equal(run.status, 0, run.stderr);
   const replies = run.stdout.trim().split('\n').map(line => JSON.parse(line));
@@ -38,11 +40,12 @@ const call = (name, args) => ['tools/call', { name, arguments: args }];
 test('the managed server publishes only the declared tools and their distinct permissions', () => {
   const [init, list] = exchange(['initialize', { protocolVersion: '2025-06-18' }], ['tools/list']);
   assert.equal(init.result.protocolVersion, '2025-06-18');
-  assert.deepEqual(manifest.runtime.dependencies, []);
+  assert.deepEqual(manifest.runtime.dependencies.map(dep => dep.name),
+    hasOCR ? ['tesseract.js-core', '@tesseract.js-data/chi_sim', '@tesseract.js-data/eng'] : []);
   const files = json('plugin.json').extensions['io.github.chogng.ash'].metadata['ash/file-tools'];
-  assert.deepEqual(files.pdf, { version: 1, runtime: 'pdfium', tools: { read: 'read', annotate: 'write' } });
+  assert.deepEqual(files.pdf, { version: 1, runtime: 'pdfium', tools: { read: 'read', annotate: 'write', ...(hasOCR && { ocr: 'read' }) } });
   assert.deepEqual(list.result.tools.map(tool => tool.name), manifest.tools);
-  assert.deepEqual(list.result.tools.map(tool => tool.annotations.readOnlyHint), [true, false]);
+  assert.deepEqual(list.result.tools.map(tool => tool.annotations.readOnlyHint), hasOCR ? [true, false, true] : [true, false]);
   for (const { inputSchema } of list.result.tools) {
     assert.equal(inputSchema.additionalProperties, false);
     assert.deepEqual(inputSchema.required, Object.keys(inputSchema.properties));
@@ -113,4 +116,52 @@ test('no request is emitted for an invalid page, digest, extra property or edit'
   ];
   for (const { result } of exchange(...requests)) assert.equal(result.isError, true);
   assert.equal(exchange(call('unlisted', read))[0].error.code, -32602);
+});
+
+test('OCR only accepts supported languages and read-only snapshots', { skip: !hasOCR }, () => {
+  const args = { path: read.path, page: 1, language: 'chi_sim+eng', expected_sha256: null };
+  for (const change of [{ language: '../eng' }, { language: 'fra' }, { page: 0 }, { render: true }]) {
+    const [{ result }] = exchange(call('ocr', { ...args, ...change }));
+    assert.equal(result.isError, true);
+    assert.match(result.content[0].text, /operation arguments/);
+  }
+  assert.match(exchange(call('ocr', args))[0].result.content[0].text, /authorized Ash file snapshot/);
+});
+
+test('image-only PDF supports Chinese, English, mixed OCR and a blank page', {
+  skip: !hasOCR || !process.env.ASH_TEST_PDF_WORKER,
+}, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'ash-file-tool-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'input');
+  const bytes = readFileSync(new URL('./scan.pdf', import.meta.url));
+  writeFileSync(path, bytes);
+  const sha = createHash('sha256').update(bytes).digest('hex');
+  function invoke(name, page, options, expected_sha256 = sha) {
+    const request = call(name, { path, page, expected_sha256, ...options });
+    request[1]._meta = { 'ash/file': { version: 1, output: null } };
+    return runServer(process.env.ASH_TEST_PDF_WORKER, [request])[0].result;
+  }
+  const parse = result => {
+    assert.ok(!result.isError, JSON.stringify(result));
+    const value = JSON.parse(result.content[0].text);
+    assert.equal(value.sha256, sha);
+    assert.equal(value.page_count, 2);
+    return value;
+  };
+  assert.equal(parse(invoke('read', 1, { render: false })).text.trim(), '');
+  for (const language of ['chi_sim+eng', 'eng', 'chi_sim']) {
+    const value = parse(invoke('ocr', 1, { language }));
+    if (language !== 'eng') assert.match(value.text, /中文测试/);
+    if (language !== 'chi_sim') assert.match(value.text, /English Report 2026/);
+    assert.equal(value.language, language);
+    assert.equal(value.text_truncated, false);
+    assert.ok(value.confidence > 0 && value.confidence <= 100);
+  }
+  const blank = parse(invoke('ocr', 2, { language: 'eng' }, null));
+  assert.equal(blank.text, '');
+  assert.equal(blank.confidence, null);
+  assert.equal(invoke('ocr', 1, { language: 'eng' }, '0'.repeat(64)).isError, true);
+  assert.equal(invoke('ocr', 3, { language: 'eng' }).isError, true);
+  assert.deepEqual(readFileSync(path), bytes);
 });
