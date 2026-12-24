@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "citations",
+  "displayName": "Citations",
+  "version": "0.1.1",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "description": "Insert author-year citations and references into a local DOCX copy for Ash Docs.",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Choose a saved DOCX and a unique passage. Add an author-year citation to its paragraph and reuse or create a reference list. The original stays unchanged. Python 3.13 runs offline. Selected passages and supplied source details may be shared with the model. Citations are editable text."
+      },
+      "permissions": [
+        {
+          "type": "process",
+          "executable": "server/citations.py"
+        },
+        {
+          "type": "directory",
+          "access": "read"
+        },
+        {
+          "type": "directory",
+          "access": "write"
+        }
+      ],
+      "servers": {
+        "citations": {
+          "name": "Citations",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "format_reference",
+            "inspect_docx",
+            "insert_citation"
+          ]
+        }
+      }
+    }
+  }
+}
