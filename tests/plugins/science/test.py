@@ -84,6 +84,9 @@ class Science(unittest.TestCase):
             self.assertEqual(view["version"], 2 if native else 1)
             if view["version"] == 2:
                 self.assertLessEqual(len(json.dumps(view, ensure_ascii=False)), 32768)
+                if PACKAGE.name == "0.5.1":
+                    self.assertEqual(view["tags"], ["preview"])
+                    self.assertNotIn("badge", view)
                 blocks = view["blocks"]
                 self.assertEqual([b["type"] for b in blocks], ["heading", "text", "button", "taskGrid", "plugins"])
                 self.assertEqual(blocks[2]["action"], "chat.draft")

@@ -116,6 +116,11 @@
       "version": "1.0.3"
     },
     {
+      "digest": "sha256:387f64ea1a1de2df430feedb4e4c29bcc23708437c772884c9009ff8315b42d1",
+      "id": "ash/science",
+      "version": "0.5.0"
+    },
+    {
       "digest": "sha256:ad78621e7ba2fc3bcb39caf54d8954de46ec65ac06b0a5b16f46037e74a2ec6a",
       "id": "ash/toml",
       "version": "1.0.2"

@@ -13,7 +13,9 @@
 
 ## Agent Window 原生视图
 
-[Science 0.5.0](../../src/plugins/science/0.5.0/) 展示如何在 Chat 侧栏注册原生视图。插件在 `extensions["io.github.chogng.ash"].supported_windows` 中包含 `agents`，并在一个随包 Skill 的元数据中声明 `ash-view: '2'`。同目录的 [assets/view.json](../../src/plugins/science/0.5.0/skills/science/assets/view.json) 按顺序组合标题、正文、按钮、任务卡片和插件状态。视图复用 Ash 的控件、语言和主题。点击任务只创建可编辑草稿。宿主按安装身份核对 Skill 和 MCP 服务。
+[Science 0.5.1](../../src/plugins/science/0.5.1/) 展示如何在 Chat 侧栏注册原生视图。插件在 `extensions["io.github.chogng.ash"].supported_windows` 中包含 `agents`，并在一个随包 Skill 的元数据中声明 `ash-view: '2'`。同目录的 [assets/view.json](../../src/plugins/science/0.5.1/skills/science/assets/view.json) 按顺序组合标题、正文、按钮、任务卡片和插件状态。视图复用 Ash 的控件、语言和主题。点击任务只创建可编辑草稿。宿主按安装身份核对 Skill 和 MCP 服务。
+
+视图可在 `view.json` 顶层用 `"tags": ["preview"]` 标注预览功能，Agent Window 在侧栏入口名称旁显示 `Beta`。实验性功能使用 `"tags": ["experimental"]`。正式发布后移除相应标签。标签不影响插件的启用状态。
 
 使用 TypeScript 编写视图时，可以从 `@ash/sdk` 导入 `View`，用 `satisfies View` 检查完整声明。单独定义区块和任务时可使用 `ViewBlock` 和 `ViewTask`。插件只需随包提供视图 JSON，无需打包 SDK。
 
