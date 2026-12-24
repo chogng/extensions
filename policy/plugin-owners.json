@@ -6,6 +6,7 @@
   "bazel": {"publisher": "ash", "source": "official"},
   "chatgpt-web": {"publisher": "ash", "source": "official"},
   "chrome-devtools": {"publisher": "marketplace", "source": "thirdParty"},
+  "citations": {"publisher": "ash", "source": "official"},
   "clojure": {"publisher": "ash", "source": "official"},
   "coffeescript": {"publisher": "ash", "source": "official"},
   "cpp": {"publisher": "ash", "source": "official"},
