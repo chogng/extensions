@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[3] / "src/plugins/pdf" / VERSION
 ROWS = [["名称", "Qty", "Cost"], ["苹果", "2", ""], ["Pear", "5", "4.50"]]
 
 
-@unittest.skipUnless(VERSION == "0.2.0", "PDF file creation release")
+@unittest.skipIf(VERSION == "0.1.0", "Before the PDF file creation server")
 class PdfTest(unittest.TestCase):
     def setUp(self):
         self.process = subprocess.Popen(

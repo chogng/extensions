@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-const root = new URL('../../../src/plugins/pdf/' + (process.argv[2] ?? '0.2.0') + '/', import.meta.url);
+const root = new URL('../../../src/plugins/pdf/' + (process.argv[2] ?? '0.2.1') + '/', import.meta.url);
 const json = file => JSON.parse(readFileSync(new URL(file, root)));
 const server = json('mcp.json').mcpServers.pdf;
 const manifest = json('plugin.json').extensions['io.github.chogng.ash'].servers.pdf;
@@ -40,6 +40,7 @@ const call = (name, args) => ['tools/call', { name, arguments: args }];
 test('the managed server publishes only the declared tools and their distinct permissions', () => {
   const [init, list] = exchange(['initialize', { protocolVersion: '2025-06-18' }], ['tools/list']);
   assert.equal(init.result.protocolVersion, '2025-06-18');
+  assert.equal(init.result.serverInfo.version, json('plugin.json').version);
   assert.deepEqual(manifest.runtime.dependencies.map(dep => dep.name),
     hasOCR ? ['tesseract.js-core', '@tesseract.js-data/chi_sim', '@tesseract.js-data/eng'] : []);
   const files = json('plugin.json').extensions['io.github.chogng.ash'].metadata['ash/file-tools'];

@@ -7,7 +7,8 @@ import zipfile
 from pathlib import Path
 from xml.dom.minidom import parseString
 
-ROOT = Path(__file__).resolve().parents[3] / "src/plugins/citations/0.1.0"
+VERSION = sys.argv.pop(1) if len(sys.argv) > 1 else "0.1.0"
+ROOT = Path(__file__).resolve().parents[3] / "src/plugins/citations" / VERSION
 W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 META = dict(authors="Chen, L.", label="Chen", year="2025", title="A & B", doi="10.1234/example")
 
