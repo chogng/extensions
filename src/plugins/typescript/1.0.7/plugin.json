@@ -1,0 +1,127 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "typescript",
+  "displayName": "TypeScript and JavaScript Language Support",
+  "version": "1.0.7",
+  "description": "Completions, type information, and navigation for TypeScript, JavaScript, TSX, and JSX.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "contributions": {
+        "assets": [
+          {
+            "id": "language-assets",
+            "path": "language/package.json"
+          }
+        ]
+      }
+    },
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "source": "official",
+      "packageType": "plugin",
+      "overview": "One plugin supplies the TypeScript language server, tsserver, and standard libraries for all four languages. No global npm installation is required.",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        },
+        {
+          "id": "typescript-language-server",
+          "kind": "executable",
+          "path": "server/server.mjs",
+          "runtime": "node"
+        }
+      ],
+      "languages": [
+        {
+          "id": "typescript",
+          "displayName": "TypeScript",
+          "aliases": [
+            "TypeScript",
+            "ts",
+            "typescript"
+          ],
+          "fileExtensions": [
+            ".ts",
+            ".cts",
+            ".mts"
+          ],
+          "languageServer": "typescript-language-server"
+        },
+        {
+          "id": "typescriptreact",
+          "displayName": "TypeScript JSX",
+          "aliases": [
+            "TypeScript JSX",
+            "TypeScript React",
+            "tsx"
+          ],
+          "fileExtensions": [
+            ".tsx"
+          ],
+          "languageServer": "typescript-language-server"
+        },
+        {
+          "id": "jsx-tags",
+          "displayName": "JSX Tags"
+        },
+        {
+          "id": "jsonc",
+          "displayName": "JSON with Comments",
+          "aliases": [],
+          "fileExtensions": []
+        },
+        {
+          "id": "json",
+          "displayName": "JSON",
+          "aliases": [],
+          "fileExtensions": [
+            ".tsbuildinfo"
+          ]
+        },
+        {
+          "id": "javascriptreact",
+          "displayName": "JavaScript JSX",
+          "aliases": [
+            "JavaScript JSX",
+            "JavaScript React",
+            "jsx"
+          ],
+          "fileExtensions": [
+            ".jsx"
+          ],
+          "languageServer": "typescript-language-server"
+        },
+        {
+          "id": "javascript",
+          "displayName": "JavaScript",
+          "aliases": [
+            "JavaScript",
+            "javascript",
+            "js"
+          ],
+          "fileExtensions": [
+            ".js",
+            ".es6",
+            ".mjs",
+            ".cjs",
+            ".pac"
+          ],
+          "languageServer": "typescript-language-server"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "python",
+  "displayName": "Python Language Support",
+  "version": "1.0.7",
+  "description": "Python completions, diagnostics, and type information with ty.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "contributions": {
+        "assets": [
+          {
+            "id": "language-assets",
+            "path": "language/package.json"
+          }
+        ]
+      }
+    },
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "source": "official",
+      "packageType": "plugin",
+      "overview": "Ash downloads the verified ty server for this platform on first use. A configured Python language server takes precedence.",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        },
+        {
+          "id": "ty",
+          "kind": "executable",
+          "path": "server/ty.cjs",
+          "runtime": "node"
+        }
+      ],
+      "languages": [
+        {
+          "id": "python",
+          "displayName": "Python",
+          "aliases": [
+            "Python",
+            "py"
+          ],
+          "fileExtensions": [
+            ".py",
+            ".rpy",
+            ".pyw",
+            ".cpy",
+            ".gyp",
+            ".gypi",
+            ".pyi",
+            ".ipy",
+            ".pyt"
+          ],
+          "languageServer": "ty"
+        }
+      ]
+    }
+  }
+}

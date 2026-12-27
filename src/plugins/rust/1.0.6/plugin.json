@@ -1,0 +1,63 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "rust",
+  "displayName": "Rust Language Support",
+  "version": "1.0.6",
+  "description": "Rust completions, diagnostics, and navigation with rust-analyzer.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "contributions": {
+        "assets": [
+          {
+            "id": "language-resources",
+            "path": "language/package.json"
+          }
+        ]
+      }
+    },
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "source": "official",
+      "packageType": "plugin",
+      "overview": "On first use, Ash checks for a working rust-analyzer and downloads a verified build for this platform if needed. The Rust toolchain is installed separately.",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-resources",
+          "path": "language"
+        },
+        {
+          "id": "rust-analyzer",
+          "kind": "executable",
+          "path": "server/rust-analyzer.cjs",
+          "runtime": "node"
+        }
+      ],
+      "languages": [
+        {
+          "id": "rust",
+          "displayName": "Rust",
+          "aliases": [
+            "Rust",
+            "rust"
+          ],
+          "fileExtensions": [
+            ".rs"
+          ],
+          "languageServer": "rust-analyzer"
+        }
+      ]
+    }
+  }
+}

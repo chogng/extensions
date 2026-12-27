@@ -1,0 +1,87 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "css",
+  "displayName": "CSS Language Support",
+  "version": "1.0.7",
+  "description": "Completions, validation, and hover information for CSS, SCSS, and Less.",
+  "author": {
+    "name": "Ash"
+  },
+  "extensions": {
+    "io.github.chogng.ash": {
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "contributions": {
+        "assets": [
+          {
+            "id": "language-assets",
+            "path": "language/package.json"
+          }
+        ]
+      }
+    },
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "source": "official",
+      "packageType": "plugin",
+      "overview": "The CSS, SCSS, and Less editors share the language server included in this plugin. No global npm installation is required.",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "capabilities": [
+        {
+          "kind": "asset",
+          "id": "language-assets",
+          "path": "language"
+        },
+        {
+          "id": "css-language-server",
+          "kind": "executable",
+          "path": "server/server.cjs",
+          "runtime": "node"
+        }
+      ],
+      "languages": [
+        {
+          "id": "css",
+          "displayName": "CSS",
+          "aliases": [
+            "css",
+            "CSS"
+          ],
+          "fileExtensions": [
+            ".css"
+          ],
+          "languageServer": "css-language-server"
+        },
+        {
+          "id": "less",
+          "displayName": "Less",
+          "aliases": [
+            "less",
+            "Less"
+          ],
+          "fileExtensions": [
+            ".less"
+          ],
+          "languageServer": "css-language-server"
+        },
+        {
+          "id": "scss",
+          "displayName": "SCSS",
+          "aliases": [
+            "scss",
+            "SCSS"
+          ],
+          "fileExtensions": [
+            ".scss"
+          ],
+          "languageServer": "css-language-server"
+        }
+      ]
+    }
+  }
+}
