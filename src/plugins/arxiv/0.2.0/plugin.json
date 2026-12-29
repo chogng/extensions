@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "arxiv",
+  "displayName": "arXiv",
+  "version": "0.2.0",
+  "description": "Search preprints and check specific versions.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/arxiv",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find preprints by topic, author, category or arXiv ID. Read abstracts, compare submission dates and open the original record or PDF. The local tool sends the search terms or ID to arXiv."
+      },
+      "servers": {
+        "arxiv": {
+          "name": "arXiv",
+          "url": "https://export.arxiv.org/api",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_preprints",
+            "get_preprint"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "export.arxiv.org"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "chembl",
+  "displayName": "ChEMBL",
+  "version": "0.1.0",
+  "description": "Find compounds by name or ChEMBL identifier.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/chembl",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search ChEMBL for molecule records. Check preferred names, synonyms, compound types and development phases, then open the original report card."
+      },
+      "servers": {
+        "chembl": {
+          "name": "ChEMBL",
+          "url": "https://www.ebi.ac.uk/chembl/api/data",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_compounds",
+            "get_compound"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

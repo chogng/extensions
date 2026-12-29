@@ -1,0 +1,3 @@
+OpenAlex favicon from https://help.openalex.org/favicon.svg
+The original black path is displayed on white for dark surfaces.
+The mark belongs to its respective owner and is excluded from the package license.

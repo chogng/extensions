@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "crossref",
+  "displayName": "Crossref",
+  "version": "0.2.0",
+  "description": "Find papers by title or topic and check DOIs.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/crossref",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search journal articles, conference papers and preprints, or enter a DOI to check the title, authors, publication and year. The local tool sends the search terms or DOI to Crossref and returns matching records and links."
+      },
+      "servers": {
+        "crossref": {
+          "name": "Crossref",
+          "url": "https://api.crossref.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_papers",
+            "lookup_doi"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.crossref.org"
+          ]
+        }
+      ]
+    }
+  }
+}

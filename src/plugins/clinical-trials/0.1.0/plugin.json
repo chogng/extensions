@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "clinical-trials",
+  "displayName": "ClinicalTrials.gov",
+  "version": "0.1.0",
+  "description": "Find registered studies by topic or NCT number.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/clinical-trials",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search public study records for recruitment status, study design, enrollment and dates. Look up an NCT number to check whether results are posted and find related papers."
+      },
+      "servers": {
+        "clinical-trials": {
+          "name": "ClinicalTrials.gov",
+          "url": "https://clinicaltrials.gov/api/v2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_studies",
+            "get_study"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "clinicaltrials.gov"
+          ]
+        }
+      ]
+    }
+  }
+}
