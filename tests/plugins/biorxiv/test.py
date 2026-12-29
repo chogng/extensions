@@ -63,6 +63,21 @@ class Preprints(shared.LiteraturePlugin):
         self.call("get_preprint", doi="10.1101/123456", archive="medrxiv", error=True)
 
     @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_published_preserves_preprint_and_journal_dois_for_both_archive_schemas(self):
+        for archive in ("biorxiv", "medrxiv"):
+            for field in ("preprint_doi", "biorxiv_doi"):
+                with self.subTest(archive=archive, field=field):
+                    item = {field: self.doi, "preprint_title": "Walking", "published_doi": "10.1234/article"}
+                    self.get.return_value = {"messages": [{"status": "ok", "total": "1"}], "collection": [item]}
+                    data = self.call("browse_preprints", view="published", archive=archive,
+                                     start="2025-01-01", end="2025-01-02")
+                    row, = data["records"]
+                    self.assertEqual(row["doi"], self.doi)
+                    self.assertEqual(row["published_doi"], "10.1234/article")
+                    self.assertEqual(row["archive"], archive)
+                    self.assertEqual(row["title"], "Walking")
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
     def test_subject_directories_are_local_and_archive_specific(self):
         for archive in ("biorxiv", "medrxiv"):
             data = self.call("list_categories", archive=archive)

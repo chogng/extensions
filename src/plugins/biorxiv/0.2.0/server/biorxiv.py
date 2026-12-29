@@ -183,7 +183,9 @@ def browse_preprints(args):
     rows = []
     for item in response["collection"][:size]:
         tag = "preprint_" if view == "published" else ""
-        doi = preprint_doi(item[tag+"doi"])
+        # Both archives currently send preprint_doi. The API reference also lists biorxiv_doi.
+        raw_doi = (item.get("preprint_doi") or item["biorxiv_doi"]) if view == "published" else item["doi"]
+        doi = preprint_doi(raw_doi)
         authors = [v for v in item.get(tag+"authors", "").split(";") if v.strip()]
         row = record(doi, archive, item.get(tag+"title"), authors, item.get(tag+"date"))
         published = item.get("published_doi") or item.get("published") or ""
