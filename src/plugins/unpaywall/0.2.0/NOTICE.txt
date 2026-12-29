@@ -1,0 +1,3 @@
+Unpaywall browser extension icon by OurResearch, converted from the original PNG to static SVG.
+https://github.com/ourresearch/unpaywall-extension/blob/ba7d1529c03164e7ac0a6964a3483195189899f7/extension/img/icon-128.png
+The mark belongs to its respective owner and is excluded from the package license.

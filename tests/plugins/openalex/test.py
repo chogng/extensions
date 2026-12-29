@@ -26,7 +26,7 @@ class OpenAlex(shared.LiteraturePlugin):
             self.assertEqual(settings["openalex"]["auth"], "oauth")
             public = settings["openalex-public"]
             self.assertIsNone(public.get("auth"))
-            if shared.ROOT.name == "0.2.0":
+            if "io.github.chogng.ash" in shared.MANIFEST.get("extensions", {}) and "servers" in ash:
                 self.assertEqual((public["urlType"], public["url"]), ("api", "https://api.openalex.org"))
                 self.assertEqual(public["runtime"], {"type": "python", "version": "~3.13.0", "dependencies": []})
                 self.assertEqual(public["tools"], self.names)
@@ -41,7 +41,7 @@ class OpenAlex(shared.LiteraturePlugin):
         self.assertEqual(ash["contributions"]["connectors"][0]["mcpServer"], "openalex")
         self.assertEqual(ash["credentialSlots"][0]["requiredFor"], ["connector:openalex", "mcp:openalex"])
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Managed proxy support starts in 0.2.0")
+    @unittest.skipUnless(shared.ROOT.name.startswith("0.2."), "Managed proxy support starts in 0.2.0")
     def test_managed_proxy_uses_connect_and_never_retries_directly(self):
         with patch.dict(os.environ, HTTPS_PROXY="http://127.0.0.1:45678"), \
                 patch.object(self.protocol.http.client, "HTTPSConnection") as connect:
@@ -73,6 +73,16 @@ class OpenAlex(shared.LiteraturePlugin):
         self.assertEqual(paper["cited_by_count"], 11)
         self.call("find_citing_works", work_id="W234")
         self.assertEqual(parse_qs(urlsplit(self.get.call_args.args[0]).query)["filter"], ["referenced_works:W234"])
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Cursor support starts in 0.2.1")
+    def test_public_search_and_citation_pages(self):
+        self.get.return_value = {"results": [self.item], "meta": {"count": 3}}
+        for tool, args in (("search_public_works", {"query": "solar"}),
+                           ("find_citing_works", {"work_id": "W234"})):
+            data = self.call(tool, limit=1, cursor="1", **args)
+            self.assertEqual(self.params()["page"], ["2"])
+            self.assertEqual(data["next_cursor"], "2")
+            self.call(tool, limit=2, cursor="1", error=True, **args)
 
     def test_resolve_work_and_verify_record(self):
         self.get.return_value = self.item

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "biorxiv",
+  "displayName": "bioRxiv and medRxiv",
+  "version": "0.1.0",
+  "description": "Find biology and medicine preprints and check their versions.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/biorxiv",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search bioRxiv and medRxiv through Europe PMC. Look up a DOI in the preprint archive to check the latest version, abstract, posting date and linked journal article."
+      },
+      "servers": {
+        "biorxiv": {
+          "name": "bioRxiv and medRxiv",
+          "url": "https://api.biorxiv.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_preprints",
+            "get_preprint"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.biorxiv.org",
+            "www.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

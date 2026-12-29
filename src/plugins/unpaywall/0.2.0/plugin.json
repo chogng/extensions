@@ -1,0 +1,46 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "unpaywall",
+  "displayName": "Unpaywall",
+  "version": "0.2.0",
+  "description": "Find open copies of papers by DOI.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/unpaywall",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Look up open access status, version, license and available PDF or repository links. Each lookup sends the DOI and a contact email supplied for this purpose to Unpaywall. The tool neither downloads the paper nor stores the address."
+      },
+      "servers": {
+        "unpaywall": {
+          "name": "Unpaywall",
+          "url": "https://api.unpaywall.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "find_open_access"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.unpaywall.org"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "pride",
+  "displayName": "PRIDE",
+  "version": "0.1.0",
+  "description": "Find proteomics datasets and their publications.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/pride",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search the EMBL-EBI PRIDE Archive by keyword or project accession. Check the dataset DOI, species, publication date and linked references before opening a project."
+      },
+      "servers": {
+        "pride": {
+          "name": "PRIDE",
+          "url": "https://www.ebi.ac.uk/pride/ws/archive/v3",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_datasets",
+            "get_dataset"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

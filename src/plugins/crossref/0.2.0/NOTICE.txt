@@ -1,0 +1,4 @@
+Crossref icon from https://www.crossref.org/img/crossref-logo-icon-only.svg
+https://www.crossref.org/brand
+The polygons are stored as closed paths to identify the source of metadata.
+The mark belongs to its respective owner and is excluded from the package license.
