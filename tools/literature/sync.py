@@ -10,7 +10,7 @@ RELEASES = (
     "arxiv/0.3.0", "biomart/0.1.0", "biorxiv/0.2.1",
     "cancer-models/0.1.0", "cellguide/0.1.0", "chembl/0.2.0",
     "chemistry/0.1.0", "clinical-genomics/0.1.0", "clinical-trials/0.2.0",
-    "drug-regulatory/0.1.0", "expression/0.1.0", "genes-ontologies/0.1.0",
+    "drug-regulatory/0.1.1", "expression/0.1.0", "genes-ontologies/0.1.0",
     "genomes/0.1.0", "geo/0.2.0", "human-genetics/0.1.0",
     "omics-archives/0.1.0", "openalex/0.3.0", "pdb/0.2.0",
     "pride/0.2.0", "protein-annotation/0.1.0", "pubmed/0.3.0",

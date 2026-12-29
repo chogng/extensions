@@ -9,6 +9,13 @@ import literature_plugin as shared
 class DrugRegulatory(shared.LiteraturePlugin):
     names = ["search_applications", "get_application", "application_counts", "search_labels"]
 
+    @unittest.skipIf(shared.ROOT.name == "0.1.0", "Added in 0.1.1")
+    def test_each_tool_identifies_the_openfda_source(self):
+        descriptions = {t["name"]: t["description"] for t in self.module.TOOLS}
+        for name in self.names:
+            with self.subTest(name=name):
+                self.assertIn("openFDA", descriptions[name])
+
     def test_uses_reported_total(self):
         self.get.return_value = {"meta": {"results": {"total": 123}}, "results": [{"ignored": 1}]}
         data = self.call("application_counts", group="total")
