@@ -7,10 +7,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import literature_plugin as shared
 
 
+HAS_ARCHIVE_TOOLS = shared.ROOT.name in {"0.2.0", "0.2.1"}
+
+
 class Preprints(shared.LiteraturePlugin):
     names = ["search_preprints", "get_preprint"]
     other_hosts = ["www.ebi.ac.uk"]
-    if shared.ROOT.name == "0.2.0":
+    if HAS_ARCHIVE_TOOLS:
         names = names + ["browse_preprints", "list_categories", "archive_statistics"]
         other_hosts = ["www.ebi.ac.uk", "api.medrxiv.org", "api.openalex.org"]
     doi = "10.64898/2026.01.01.000001"
@@ -38,6 +41,60 @@ class Preprints(shared.LiteraturePlugin):
         self.call("search_preprints", query="walk", archive="biorxiv", error=True)
         self.get.assert_not_called()
 
+    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Added in 0.2.1")
+    def test_changing_scores_do_not_repeat_a_doi_or_expose_history(self):
+        def result(token, doi):
+            return {"hitCount": 10, "resultList": {"result": [{**self.entry, "doi": doi}]},
+                    "nextCursorMark": token}
+
+        self.search.side_effect = [result("a+b/c=", "10.64898/ABC"),
+                                   result("b2", "10.64898/abc"), result("c3", self.doi)]
+        query = {"query": "walking", "limit": 1, "archive": "medrxiv"}
+        first = self.call("search_preprints", **query)
+        second = self.call("search_preprints", cursor=first["next_cursor"], **query)
+        self.assertEqual([r["doi"] for r in second["records"]], [self.doi])
+        self.assertEqual([self.params(c)["cursorMark"][0] for c in self.search.call_args_list],
+                         ["*", "a+b/c=", "b2"])
+        self.assertNotIn(self.doi, second["next_cursor"])
+        self.assertLessEqual(len(second["next_cursor"]), self.protocol.CURSOR["maxLength"])
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Added in 0.2.1")
+    def test_fully_overlapping_pages_bound_requests_and_keep_progress(self):
+        self.search.side_effect = [
+            {"hitCount": 20, "resultList": {"result": [self.entry]}, "nextCursorMark": c}
+            for c in ["one", "two", "three", "three"]]
+        args = {"query": "study", "limit": 1}
+        first = self.call("search_preprints", cursor="legacy", **args)
+        self.assertEqual(self.params(self.search.call_args)["cursorMark"], ["legacy"])
+        overlap = self.call("search_preprints", cursor=first["next_cursor"], **args)
+        self.assertEqual(overlap["records"], [])
+        self.assertEqual(self.search.call_count, 3)
+        last = self.call("search_preprints", cursor=overlap["next_cursor"], **args)
+        self.assertEqual(self.params(self.search.call_args)["cursorMark"], ["three"])
+        self.assertNotIn("next_cursor", last)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Added in 0.2.1")
+    def test_partial_overlap_and_bounded_history(self):
+        def page(start):
+            rows = [{**self.entry, "doi": "10.1101/" + str(i)} for i in range(start, start + 10)]
+            return {"hitCount": 99, "resultList": {"result": rows}, "nextCursorMark": str(start + 10)}
+
+        self.search.side_effect = [page(0), page(9), page(19)]
+        query = {"query": "study", "limit": 10}
+        first = self.call("search_preprints", **query)
+        second = self.call("search_preprints", cursor=first["next_cursor"], **query)
+        self.assertEqual(len(second["records"]), 9)
+        self.assertEqual(second["records"][0]["doi"], "10.1101/10")
+        third = self.call("search_preprints", cursor=second["next_cursor"], **query)
+        self.assertEqual(len(third["next_cursor"].split(":")[1].split(".")), 20)
+        self.assertEqual(self.search.call_count, 3)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Added in 0.2.1")
+    def test_malformed_client_cursor_never_reaches_a_provider(self):
+        for value in ("ep:", "ep:invalid:cursor", "ep:" + "a" * 16 + ":", "ep:" + "b" * 16 + ":x:y"):
+            self.call("search_preprints", query="study", cursor=value, error=True)
+        self.search.assert_not_called()
+
     def test_archive_and_version(self):
         missing = {"messages": [{"status": "no posts found"}], "collection": []}
         latest = {**self.version, "version": "2", "published": "10.1234/article"}
@@ -62,7 +119,7 @@ class Preprints(shared.LiteraturePlugin):
         self.get.return_value = {"messages": [{"status": "ok"}], "collection": [self.version]}
         self.call("get_preprint", doi="10.1101/123456", archive="medrxiv", error=True)
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    @unittest.skipUnless(HAS_ARCHIVE_TOOLS, "Added in 0.2.0")
     def test_published_preserves_preprint_and_journal_dois_for_both_archive_schemas(self):
         for archive in ("biorxiv", "medrxiv"):
             for field in ("preprint_doi", "biorxiv_doi"):
@@ -77,7 +134,7 @@ class Preprints(shared.LiteraturePlugin):
                     self.assertEqual(row["archive"], archive)
                     self.assertEqual(row["title"], "Walking")
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    @unittest.skipUnless(HAS_ARCHIVE_TOOLS, "Added in 0.2.0")
     def test_subject_directories_are_local_and_archive_specific(self):
         for archive in ("biorxiv", "medrxiv"):
             data = self.call("list_categories", archive=archive)
@@ -88,7 +145,7 @@ class Preprints(shared.LiteraturePlugin):
                 self.assertTrue(item["url"].startswith(f"https://www.{archive}.org/collection/"))
         self.get.assert_not_called()
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    @unittest.skipUnless(HAS_ARCHIVE_TOOLS, "Added in 0.2.0")
     def test_archive_fallback_stays_on_its_index_and_filters_the_source(self):
         self.search.side_effect = self.protocol.ServiceUnavailable("unavailable")
         item = {"primary_location": {"source": {"id": "https://openalex.org/S3005729997"}},
@@ -104,7 +161,7 @@ class Preprints(shared.LiteraturePlugin):
             self.search.assert_called_once()
             self.call("search_preprints", query="walking", archive="biorxiv", index="openalex", error=True)
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    @unittest.skipUnless(HAS_ARCHIVE_TOOLS, "Added in 0.2.0")
     def test_fixed_index_limits_and_europe_cursors_never_switch(self):
         with patch.object(self.module.openalex, "get") as api:
             self.search.side_effect = self.protocol.ServiceUnavailable("unavailable")
