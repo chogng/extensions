@@ -1,1 +1,136 @@
-{}
+{
+  "zh-CN": {
+    "ash/arxiv": {
+      "servers/arxiv/label": {
+        "en": "arXiv",
+        "text": "arXiv 预印本"
+      }
+    },
+    "ash/biorxiv": {
+      "description": {
+        "en": "Search bioRxiv and medRxiv through Europe PMC. Look up a DOI in the preprint archive to check the latest version, abstract, posting date and linked journal article.",
+        "text": "通过 Europe PMC 检索 bioRxiv 和 medRxiv 预印本。使用 DOI 到原站核对最新版本、摘要、发布日期和对应的期刊论文。"
+      },
+      "servers/biorxiv/label": {
+        "en": "bioRxiv and medRxiv",
+        "text": "bioRxiv 和 medRxiv 预印本"
+      },
+      "summary": {
+        "en": "Find biology and medicine preprints and check their versions.",
+        "text": "检索生物学和医学预印本，核对论文版本。"
+      }
+    },
+    "ash/chembl": {
+      "description": {
+        "en": "Search ChEMBL for molecule records. Check preferred names, synonyms, compound types and development phases, then open the original report card.",
+        "text": "检索 ChEMBL 的分子记录，查看首选名称、别名、化合物类型和研发阶段，也可打开原始记录。"
+      },
+      "servers/chembl/label": {
+        "en": "ChEMBL",
+        "text": "ChEMBL 化合物"
+      },
+      "summary": {
+        "en": "Find compounds by name or ChEMBL identifier.",
+        "text": "按名称或 ChEMBL 编号查找化合物。"
+      }
+    },
+    "ash/clinical-trials": {
+      "description": {
+        "en": "Search public study records for recruitment status, study design, enrollment and dates. Look up an NCT number to check whether results are posted and find related papers.",
+        "text": "查看公开登记的招募状态、研究设计、入组人数和研究日期。使用 NCT 编号核对结果是否已公布，并查找相关论文。"
+      },
+      "servers/clinical-trials/label": {
+        "en": "ClinicalTrials.gov",
+        "text": "ClinicalTrials.gov 临床研究"
+      },
+      "summary": {
+        "en": "Find registered studies by topic or NCT number.",
+        "text": "按主题或 NCT 编号查找已登记的临床研究。"
+      }
+    },
+    "ash/crossref": {
+      "servers/crossref/label": {
+        "en": "Crossref",
+        "text": "Crossref 论文与 DOI"
+      }
+    },
+    "ash/geo": {
+      "description": {
+        "en": "Search the Gene Expression Omnibus for data series. Look up a GSE accession to check the study summary, organism, platforms, sample count and linked PubMed records.",
+        "text": "在 NCBI GEO 中检索基因表达数据集。使用 GSE 编号查看研究摘要、物种、实验平台、样本数量和关联的 PubMed 文献。"
+      },
+      "servers/geo/label": {
+        "en": "NCBI GEO",
+        "text": "NCBI GEO 基因表达数据"
+      },
+      "summary": {
+        "en": "Find public gene expression datasets and related papers.",
+        "text": "查找公开的基因表达数据集和相关论文。"
+      }
+    },
+    "ash/openalex": {
+      "description": {
+        "en": "Find papers by topic, DOI or OpenAlex ID and follow citations. Public search uses a shared network allowance. Sign in to use the official OpenAlex MCP service and the account’s own budget.",
+        "text": "按主题、DOI 或 OpenAlex 编号查找论文，追踪引用关系。公开检索与同一网络中的其他用户共享额度。登录后可通过 OpenAlex 官方 MCP 服务使用个人账户的额度。"
+      },
+      "servers/openalex/label": {
+        "en": "OpenAlex MCP",
+        "text": "OpenAlex MCP（需登录）"
+      }
+    },
+    "ash/pdb": {
+      "description": {
+        "en": "Search the Protein Data Bank or look up a PDB ID. Compare titles, experimental methods, resolution and release dates, then follow links to the primary paper.",
+        "text": "在蛋白质结构数据库中检索记录，也可按 PDB 编号查询。对比标题、实验方法、分辨率和发布日期，通过链接查看原始论文。"
+      },
+      "servers/pdb/label": {
+        "en": "RCSB PDB",
+        "text": "RCSB PDB 蛋白质结构"
+      },
+      "summary": {
+        "en": "Find protein structures and the papers that describe them.",
+        "text": "查找蛋白质结构和对应的研究论文。"
+      }
+    },
+    "ash/pride": {
+      "description": {
+        "en": "Search the EMBL-EBI PRIDE Archive by keyword or project accession. Check the dataset DOI, species, publication date and linked references before opening a project.",
+        "text": "按关键词或项目编号检索 EMBL-EBI 的 PRIDE 数据库。打开项目前可核对数据集 DOI、物种、发布日期和相关文献。"
+      },
+      "servers/pride/label": {
+        "en": "PRIDE",
+        "text": "PRIDE 蛋白质组学数据"
+      },
+      "summary": {
+        "en": "Find proteomics datasets and their publications.",
+        "text": "查找蛋白质组学数据集和相关论文。"
+      }
+    },
+    "ash/pubmed": {
+      "servers/pubmed/label": {
+        "en": "PubMed",
+        "text": "PubMed 生物医学文献"
+      }
+    },
+    "ash/uniprot": {
+      "description": {
+        "en": "Search UniProtKB and filter for reviewed records. Look up a protein accession to check names, genes, organism, length and links to structures in the Protein Data Bank.",
+        "text": "检索 UniProtKB，可只看经过人工审核的记录。按 UniProt 编号查看名称、基因、物种、长度和对应的 PDB 结构链接。"
+      },
+      "servers/uniprot/label": {
+        "en": "UniProt",
+        "text": "UniProt 蛋白质记录"
+      },
+      "summary": {
+        "en": "Find protein records by name, gene or accession.",
+        "text": "按名称、基因或 UniProt 编号查找蛋白质。"
+      }
+    },
+    "ash/unpaywall": {
+      "servers/unpaywall/label": {
+        "en": "Unpaywall",
+        "text": "Unpaywall 开放全文"
+      }
+    }
+  }
+}
