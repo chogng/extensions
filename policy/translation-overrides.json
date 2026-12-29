@@ -67,7 +67,7 @@
       },
       "summary": {
         "en": "Look up cell types, associated tissues and marker genes.",
-        "text": "查找细胞类型、相关组织和标记基因。"
+        "text": "在 CZ CELLxGENE CellGuide 中查找细胞类型、组织和标记基因。"
       }
     },
     "ash/chembl": {
@@ -123,7 +123,7 @@
       },
       "summary": {
         "en": "Find registered trials and compare outcome measures.",
-        "text": "查找注册临床试验，比较结局指标。"
+        "text": "检索已注册的临床试验（Clinical Trials），比较结局指标。"
       }
     },
     "ash/crossref": {
@@ -143,7 +143,7 @@
       },
       "summary": {
         "en": "Look up FDA drug applications, labels and approval counts.",
-        "text": "查询美国药品申请、说明书及审批统计。"
+        "text": "查阅 openFDA Drug Labels 药品说明书、Drugs@FDA 申请记录及审批统计。"
       }
     },
     "ash/expression": {
@@ -171,7 +171,7 @@
       },
       "summary": {
         "en": "Connect gene identifiers, ontology terms and pathways.",
-        "text": "关联基因编号、本体术语和生物通路。"
+        "text": "通过 MyGene.info、OLS、QuickGO 和 Reactome 关联基因、本体术语和通路。"
       }
     },
     "ash/genomes": {
@@ -185,7 +185,7 @@
       },
       "summary": {
         "en": "Look up gene records, homology and genomic intervals.",
-        "text": "查询基因记录、同源关系和基因组区间。"
+        "text": "通过 Ensembl REST 查询基因记录、同源关系和基因组区间。"
       }
     },
     "ash/geo": {
@@ -301,7 +301,7 @@
       },
       "summary": {
         "en": "Find biomedical papers, related records and open full text.",
-        "text": "检索生物医学论文、相关研究和开放全文。"
+        "text": "检索 PubMed 论文，用 Europe PMC 核对编号和许可，查看 PMC 开放全文。"
       }
     },
     "ash/regulation": {
@@ -329,7 +329,7 @@
       },
       "summary": {
         "en": "Find funding opportunities and antibody registry records.",
-        "text": "查找资助机会和抗体登记记录。"
+        "text": "查找 Grants.gov 资助机会和 Antibody Registry 抗体登记记录。"
       }
     },
     "ash/rna": {
@@ -343,7 +343,7 @@
       },
       "summary": {
         "en": "Look up RNA families, archive files and existing matches.",
-        "text": "查找 RNA 家族、档案文件和已收录的匹配记录。"
+        "text": "查找 Rfam 家族和档案，核对 RNAcentral 已收录的匹配记录。"
       }
     },
     "ash/structures-interactions": {
@@ -405,7 +405,7 @@
       },
       "summary": {
         "en": "Find ZINC compounds, catalog links and 3D archive locations.",
-        "text": "查找 ZINC 化合物、目录记录和三维文件位置。"
+        "text": "在 ZINC22 CartBlanche 中查找化合物和三维档案目录，也可用 UCSF SmallWorld 检索结构。"
       }
     }
   }
