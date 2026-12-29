@@ -1,51 +1,129 @@
 {
   "zh-CN": {
     "ash/arxiv": {
+      "description": {
+        "en": "Find preprints by title, author or subject and check up to ten arXiv IDs at once. Compare abstracts and versions, then follow the source and PDF links.",
+        "text": "按标题、作者或学科搜索预印本，一次可核对十个 arXiv 编号。查看摘要、版本、原文和 PDF 链接。"
+      },
       "servers/arxiv/label": {
         "en": "arXiv",
         "text": "arXiv 预印本"
+      },
+      "summary": {
+        "en": "Search arXiv and check preprint versions.",
+        "text": "搜索 arXiv 预印本，核对论文版本。"
+      }
+    },
+    "ash/biomart": {
+      "description": {
+        "en": "Browse BioMart databases, datasets, attributes and filters. Select columns and look up annotations or map identifiers using Ensembl’s June 2026 archive.",
+        "text": "浏览 BioMart 的数据库、数据集、字段和筛选条件。选择所需字段，查找注释或批量转换编号。使用 Ensembl 2026 年 6 月存档。"
+      },
+      "servers/biomart/label": {
+        "en": "Ensembl BioMart",
+        "text": "BioMart 基因标识转换"
+      },
+      "summary": {
+        "en": "Explore Ensembl tables and map gene identifiers in batches.",
+        "text": "浏览 Ensembl 数据表，批量转换基因编号。"
       }
     },
     "ash/biorxiv": {
       "description": {
-        "en": "Search bioRxiv and medRxiv through Europe PMC. Look up a DOI in the preprint archive to check the latest version, abstract, posting date and linked journal article.",
-        "text": "通过 Europe PMC 检索 bioRxiv 和 medRxiv 预印本。使用 DOI 到原站核对最新版本、摘要、发布日期和对应的期刊论文。"
+        "en": "Search bioRxiv and medRxiv through Europe PMC or OpenAlex. Check DOI versions, filter archive records by date or funder, and inspect categories, publication links and usage statistics.",
+        "text": "通过 Europe PMC 或 OpenAlex 搜索 bioRxiv 和 medRxiv。核对 DOI 和版本，按日期或资助机构筛选，查看分类、期刊链接和使用统计。"
       },
       "servers/biorxiv/label": {
         "en": "bioRxiv and medRxiv",
         "text": "bioRxiv 和 medRxiv 预印本"
       },
       "summary": {
-        "en": "Find biology and medicine preprints and check their versions.",
-        "text": "检索生物学和医学预印本，核对论文版本。"
+        "en": "Find life science preprints, journal versions and archive statistics.",
+        "text": "查找生命科学预印本、期刊版本及平台统计。"
+      }
+    },
+    "ash/cancer-models": {
+      "description": {
+        "en": "Find public cBioPortal cohorts, profiles and clinical attribute definitions. Summarize mutation events, observed frequencies and copy numbers for one gene without returning patient identifiers.",
+        "text": "浏览 cBioPortal 公开队列、检测类型和临床字段定义。汇总指定基因的突变、观察频率和拷贝数，不返回患者编号。"
+      },
+      "servers/cancer-models/label": {
+        "en": "cBioPortal",
+        "text": "cBioPortal 肿瘤研究"
+      },
+      "summary": {
+        "en": "Explore cancer studies and compare gene alterations.",
+        "text": "查找肿瘤研究，比较基因变异情况。"
+      }
+    },
+    "ash/cellguide": {
+      "description": {
+        "en": "Browse the current CELLxGENE CellGuide snapshot. Look up cell ontology IDs, tissue annotations, marker genes and the source collections behind an entry.",
+        "text": "浏览 CELLxGENE CellGuide 的最新数据快照，查询细胞本体编号、组织注释、标记基因和来源数据集。"
+      },
+      "servers/cellguide/label": {
+        "en": "CELLxGENE CellGuide",
+        "text": "CellGuide 细胞类型"
+      },
+      "summary": {
+        "en": "Look up cell types, associated tissues and marker genes.",
+        "text": "查找细胞类型、相关组织和标记基因。"
       }
     },
     "ash/chembl": {
       "description": {
-        "en": "Search ChEMBL for molecule records. Check preferred names, synonyms, compound types and development phases, then open the original report card.",
-        "text": "检索 ChEMBL 的分子记录，查看首选名称、别名、化合物类型和研发阶段，也可打开原始记录。"
+        "en": "Search ChEMBL by name or identifier. Check compound properties, recorded mechanisms, activities and ADMET measurements with links to the underlying records.",
+        "text": "按名称或编号搜索 ChEMBL。查看化合物性质、作用机制、活性和 ADMET 测量记录，并追溯数据来源。"
       },
       "servers/chembl/label": {
         "en": "ChEMBL",
-        "text": "ChEMBL 化合物"
+        "text": "ChEMBL 化合物与靶点"
       },
       "summary": {
-        "en": "Find compounds by name or ChEMBL identifier.",
-        "text": "按名称或 ChEMBL 编号查找化合物。"
+        "en": "Find compounds, drugs, targets and published activity data.",
+        "text": "查找化合物、药物、靶点及公开活性数据。"
+      }
+    },
+    "ash/chemistry": {
+      "description": {
+        "en": "Look up compounds, similar structures, assay summaries and reported hazard labels in PubChem. Follow ChEBI ontology links, search Rhea equations and inspect BindingDB measurements.",
+        "text": "查找 PubChem 化合物、相似结构、测定摘要和危险性标签。浏览 ChEBI 本体关系、Rhea 反应式和 BindingDB 测量记录。"
+      },
+      "servers/chemistry/label": {
+        "en": "Public Chemistry",
+        "text": "化学数据库"
+      },
+      "summary": {
+        "en": "Search PubChem, ChEBI, Rhea and BindingDB.",
+        "text": "检索 PubChem、ChEBI、Rhea 和 BindingDB。"
+      }
+    },
+    "ash/clinical-genomics": {
+      "description": {
+        "en": "Compare ClinGen curations with CIViC variants, evidence items and assertions. Explore Open Targets disease associations and drug candidates. Check review status and dates before drawing conclusions.",
+        "text": "查看 ClinGen 审核记录、CIViC 变异和证据，查找 Open Targets 的疾病关联和候选药物。结果包含可供核对的审核状态或日期。"
+      },
+      "servers/clinical-genomics/label": {
+        "en": "Clinical Genomics",
+        "text": "临床基因组学"
+      },
+      "summary": {
+        "en": "Find evidence in ClinGen, CIViC and Open Targets.",
+        "text": "查询 ClinGen、CIViC 和 Open Targets 的证据记录。"
       }
     },
     "ash/clinical-trials": {
       "description": {
-        "en": "Search public study records for recruitment status, study design, enrollment and dates. Look up an NCT number to check whether results are posted and find related papers.",
-        "text": "查看公开登记的招募状态、研究设计、入组人数和研究日期。使用 NCT 编号核对结果是否已公布，并查找相关论文。"
+        "en": "Search ClinicalTrials.gov by condition, sponsor, investigator or eligibility criteria. Look up an NCT number and compare primary and secondary outcomes and time frames.",
+        "text": "按疾病、申办方、研究人员或入组条件检索 ClinicalTrials.gov。查询 NCT 编号，比较主要、次要结局指标和观察时间。"
       },
       "servers/clinical-trials/label": {
         "en": "ClinicalTrials.gov",
-        "text": "ClinicalTrials.gov 临床研究"
+        "text": "ClinicalTrials.gov 临床试验"
       },
       "summary": {
-        "en": "Find registered studies by topic or NCT number.",
-        "text": "按主题或 NCT 编号查找已登记的临床研究。"
+        "en": "Find registered trials and compare outcome measures.",
+        "text": "查找注册临床试验，比较结局指标。"
       }
     },
     "ash/crossref": {
@@ -54,82 +132,280 @@
         "text": "Crossref 论文与 DOI"
       }
     },
+    "ash/drug-regulatory": {
+      "description": {
+        "en": "Search openFDA for Drugs@FDA applications, labeled products and pharmacologic classes. Compare matching ingredients and regulatory counts. Confirm details in the source records.",
+        "text": "通过 openFDA 查找 Drugs@FDA 申请、药品说明书和药理分类。按成分查找相关产品，汇总审批记录。具体信息以原始记录为准。"
+      },
+      "servers/drug-regulatory/label": {
+        "en": "Drugs@FDA and Labels",
+        "text": "美国药品审批与说明书"
+      },
+      "summary": {
+        "en": "Look up FDA drug applications, labels and approval counts.",
+        "text": "查询美国药品申请、说明书及审批统计。"
+      }
+    },
+    "ash/expression": {
+      "description": {
+        "en": "Explore GTEx tissue, dataset and sample metadata. Resolve gene IDs, compare expression, find highly expressed genes and inspect eQTL results. Each result identifies its dataset.",
+        "text": "浏览 GTEx 组织、数据集和样本信息。查询基因编号，比较表达水平，查找高表达基因和 eQTL 结果。结果中标明数据版本。"
+      },
+      "servers/expression/label": {
+        "en": "GTEx Expression",
+        "text": "GTEx 基因表达"
+      },
+      "summary": {
+        "en": "Compare gene expression and genetic associations across tissues.",
+        "text": "比较不同组织中的基因表达和遗传关联。"
+      }
+    },
+    "ash/genes-ontologies": {
+      "description": {
+        "en": "Find gene annotations with MyGene.info, browse OLS ontologies, check QuickGO annotations and map proteins to Reactome pathways. Install UniProt for full protein records.",
+        "text": "通过 MyGene.info 查基因注释，用 OLS 查本体术语，浏览 QuickGO 注释并关联 Reactome 通路。蛋白质详细记录由 UniProt 扩展提供。"
+      },
+      "servers/genes-ontologies/label": {
+        "en": "Genes and Ontologies",
+        "text": "基因与本体"
+      },
+      "summary": {
+        "en": "Connect gene identifiers, ontology terms and pathways.",
+        "text": "关联基因编号、本体术语和生物通路。"
+      }
+    },
+    "ash/genomes": {
+      "description": {
+        "en": "Find Ensembl identifiers, cross-references and homologues. Read reference annotations, inspect short sequence windows and look up reported variant consequences through Ensembl REST.",
+        "text": "通过 Ensembl REST 查看编号、交叉引用、同源关系、区间注释、短参考序列和变异后果预测。"
+      },
+      "servers/genomes/label": {
+        "en": "Ensembl Genomes",
+        "text": "Ensembl 基因组"
+      },
+      "summary": {
+        "en": "Look up gene records, homology and genomic intervals.",
+        "text": "查询基因记录、同源关系和基因组区间。"
+      }
+    },
     "ash/geo": {
       "description": {
-        "en": "Search the Gene Expression Omnibus for data series. Look up a GSE accession to check the study summary, organism, platforms, sample count and linked PubMed records.",
-        "text": "在 NCBI GEO 中检索基因表达数据集。使用 GSE 编号查看研究摘要、物种、实验平台、样本数量和关联的 PubMed 文献。"
+        "en": "Search the Gene Expression Omnibus and check up to ten GSE accessions together. Review metadata, organisms, sample counts, platforms and linked PubMed records.",
+        "text": "搜索基因表达综合数据库，一次可核对十个 GSE 编号。查看研究信息、物种、样本数、平台和关联的 PubMed 论文。"
       },
       "servers/geo/label": {
         "en": "NCBI GEO",
-        "text": "NCBI GEO 基因表达数据"
+        "text": "NCBI GEO 数据集"
       },
       "summary": {
-        "en": "Find public gene expression datasets and related papers.",
-        "text": "查找公开的基因表达数据集和相关论文。"
+        "en": "Find gene expression studies and check GEO series.",
+        "text": "查找基因表达研究，核对 GEO 数据集。"
+      }
+    },
+    "ash/human-genetics": {
+      "description": {
+        "en": "Find GWAS traits, studies, variants and associations. Browse PheWeb phenotype catalogs and compare population summaries from FinnGen and BioBank Japan with their reference builds.",
+        "text": "查找 GWAS 性状、研究、变异和关联。浏览 FinnGen 和 BioBank Japan 的 PheWeb 表型和人群统计，核对参考基因组版本。"
+      },
+      "servers/human-genetics/label": {
+        "en": "Human Genetics",
+        "text": "人类遗传学"
+      },
+      "summary": {
+        "en": "Explore GWAS Catalog, FinnGen and BioBank Japan.",
+        "text": "检索 GWAS Catalog、FinnGen 和 BioBank Japan。"
+      }
+    },
+    "ash/omics-archives": {
+      "description": {
+        "en": "Inspect ArrayExpress experiments, files and samples in BioStudies. Browse MetaboLights public studies and files and find MGnify analyses. GEO and PRIDE are available separately.",
+        "text": "查找 BioStudies 中的 ArrayExpress 实验、文件和样本，浏览 MetaboLights 数据和 MGnify 分析。GEO 与 PRIDE 可单独安装。"
+      },
+      "servers/omics-archives/label": {
+        "en": "Omics Archives",
+        "text": "组学数据档案"
+      },
+      "summary": {
+        "en": "Find ArrayExpress, MetaboLights and MGnify studies.",
+        "text": "查询 ArrayExpress、MetaboLights 和 MGnify 研究。"
       }
     },
     "ash/openalex": {
       "description": {
-        "en": "Find papers by topic, DOI or OpenAlex ID and follow citations. Public search uses a shared network allowance. Sign in to use the official OpenAlex MCP service and the account’s own budget.",
-        "text": "按主题、DOI 或 OpenAlex 编号查找论文，追踪引用关系。公开检索与同一网络中的其他用户共享额度。登录后可通过 OpenAlex 官方 MCP 服务使用个人账户的额度。"
+        "en": "Search OpenAlex by topic, DOI or ID. Follow citing papers and references and inspect author and venue records. Public search uses a shared allowance. OpenAlex sign-in is optional.",
+        "text": "按主题、DOI 或编号查找论文，浏览施引文献和参考文献，查看作者及期刊资料。公开查询使用共享额度，也可选择登录 OpenAlex。"
+      },
+      "servers/openalex-public/label": {
+        "en": "OpenAlex public search",
+        "text": "OpenAlex 公开检索"
       },
       "servers/openalex/label": {
         "en": "OpenAlex MCP",
         "text": "OpenAlex MCP（需登录）"
+      },
+      "summary": {
+        "en": "Find papers, citations, authors and publication venues.",
+        "text": "查找论文、引用、作者和出版来源。"
       }
     },
     "ash/pdb": {
       "description": {
-        "en": "Search the Protein Data Bank or look up a PDB ID. Compare titles, experimental methods, resolution and release dates, then follow links to the primary paper.",
-        "text": "在蛋白质结构数据库中检索记录，也可按 PDB 编号查询。对比标题、实验方法、分辨率和发布日期，通过链接查看原始论文。"
+        "en": "Search the Protein Data Bank for experimental structures. Inspect structure metadata, polymer entities, ligands, resolution and links to published papers.",
+        "text": "检索蛋白质结构数据库，查看实验结构、聚合物实体、配体、分辨率和相关论文。"
       },
       "servers/pdb/label": {
         "en": "RCSB PDB",
-        "text": "RCSB PDB 蛋白质结构"
+        "text": "RCSB PDB 结构"
       },
       "summary": {
-        "en": "Find protein structures and the papers that describe them.",
-        "text": "查找蛋白质结构和对应的研究论文。"
+        "en": "Find structures, molecular entities and ligands.",
+        "text": "查找结构、分子实体和配体。"
       }
     },
     "ash/pride": {
       "description": {
-        "en": "Search the EMBL-EBI PRIDE Archive by keyword or project accession. Check the dataset DOI, species, publication date and linked references before opening a project.",
-        "text": "按关键词或项目编号检索 EMBL-EBI 的 PRIDE 数据库。打开项目前可核对数据集 DOI、物种、发布日期和相关文献。"
+        "en": "Search PRIDE Archive and check project accessions, published metadata, proteins reported in a project and projects associated with a protein.",
+        "text": "检索 PRIDE Archive，核对项目编号和公开信息，查找项目中的蛋白质，或从蛋白质反查相关项目。"
       },
       "servers/pride/label": {
         "en": "PRIDE",
-        "text": "PRIDE 蛋白质组学数据"
+        "text": "PRIDE 蛋白质组学"
       },
       "summary": {
-        "en": "Find proteomics datasets and their publications.",
-        "text": "查找蛋白质组学数据集和相关论文。"
+        "en": "Find proteomics studies and projects linked to proteins.",
+        "text": "查找蛋白质组学研究和蛋白质关联项目。"
+      }
+    },
+    "ash/protein-annotation": {
+      "description": {
+        "en": "Find protein domains, families, clans and proteomes. Inspect tissue annotations and map STRING identifiers, associations and similarity scores.",
+        "text": "查找蛋白质结构域、家族、家族群和蛋白质组。查看组织注释，查询 STRING 编号、关联网络和相似性分数。"
+      },
+      "servers/protein-annotation/label": {
+        "en": "Protein Annotation",
+        "text": "蛋白质注释"
+      },
+      "summary": {
+        "en": "Explore InterPro, Pfam, Human Protein Atlas and STRING.",
+        "text": "检索 InterPro、Pfam、Human Protein Atlas 和 STRING。"
       }
     },
     "ash/pubmed": {
+      "description": {
+        "en": "Search PubMed by topic or citation. Resolve PMIDs, PMC IDs and DOIs, find related articles and check reuse terms before reading available open text from PubMed Central.",
+        "text": "按主题或引文搜索 PubMed，转换 PMID、PMC 编号与 DOI，查询相关文章及使用许可，分段阅读 PubMed Central 的开放全文。"
+      },
       "servers/pubmed/label": {
         "en": "PubMed",
-        "text": "PubMed 生物医学文献"
+        "text": "PubMed 医学文献"
+      },
+      "summary": {
+        "en": "Find biomedical papers, related records and open full text.",
+        "text": "检索生物医学论文、相关研究和开放全文。"
+      }
+    },
+    "ash/regulation": {
+      "description": {
+        "en": "Explore JASPAR collections, taxa, releases, matrix records and version history. Search UniBind datasets and inspect their public annotations.",
+        "text": "浏览 JASPAR 集合、分类、版本、矩阵记录和历史版本。查找 UniBind 数据集和公开注释。"
+      },
+      "servers/regulation/label": {
+        "en": "Gene Regulation",
+        "text": "基因调控"
+      },
+      "summary": {
+        "en": "Search JASPAR and UniBind annotations.",
+        "text": "查询 JASPAR 和 UniBind 调控注释。"
+      }
+    },
+    "ash/research-resources": {
+      "description": {
+        "en": "Search Grants.gov by topic, agency and status. Look up Antibody Registry entries by name, catalog number or RRID and inspect public registry statistics.",
+        "text": "按主题、机构和状态查找 Grants.gov 资助机会。按名称、目录编号或 RRID 查找 Antibody Registry 记录，并查看登记统计。"
+      },
+      "servers/research-resources/label": {
+        "en": "Research Resources",
+        "text": "科研经费与资源"
+      },
+      "summary": {
+        "en": "Find funding opportunities and antibody registry records.",
+        "text": "查找资助机会和抗体登记记录。"
+      }
+    },
+    "ash/rna": {
+      "description": {
+        "en": "Browse Rfam families, seed membership, model metadata, trees, regions and PDB mappings. Check existing annotations by RNAcentral ID or exact indexed sequence.",
+        "text": "查找 Rfam 家族、种子成员、模型信息、系统树、区间和 PDB 映射。按 RNAcentral 编号或已收录的完整序列查询现有注释。"
+      },
+      "servers/rna/label": {
+        "en": "Rfam RNA",
+        "text": "Rfam RNA 家族"
+      },
+      "summary": {
+        "en": "Look up RNA families, archive files and existing matches.",
+        "text": "查找 RNA 家族、档案文件和已收录的匹配记录。"
+      }
+    },
+    "ash/structures-interactions": {
+      "description": {
+        "en": "Check EMDB entries and validation summaries, AlphaFold model coverage, curated complexes and experimental interaction records. Install RCSB PDB for experimental structure entries.",
+        "text": "查看 EMDB 记录及验证摘要、AlphaFold 模型覆盖范围、复合物和实验相互作用记录。实验结构条目由 RCSB PDB 扩展提供。"
+      },
+      "servers/structures-interactions/label": {
+        "en": "Structures and Interactions",
+        "text": "结构与相互作用"
+      },
+      "summary": {
+        "en": "Search EMDB, AlphaFold DB, Complex Portal and IntAct.",
+        "text": "检索 EMDB、AlphaFold DB、Complex Portal 和 IntAct。"
       }
     },
     "ash/uniprot": {
       "description": {
-        "en": "Search UniProtKB and filter for reviewed records. Look up a protein accession to check names, genes, organism, length and links to structures in the Protein Data Bank.",
-        "text": "检索 UniProtKB，可只看经过人工审核的记录。按 UniProt 编号查看名称、基因、物种、长度和对应的 PDB 结构链接。"
+        "en": "Find UniProtKB entries by name, gene or organism and compare annotations, functions and PDB links for up to ten accessions at once.",
+        "text": "按名称、基因或物种搜索 UniProtKB，一次可核对十个编号的注释、功能和 PDB 链接。"
       },
       "servers/uniprot/label": {
         "en": "UniProt",
-        "text": "UniProt 蛋白质记录"
+        "text": "UniProt 蛋白质"
       },
       "summary": {
-        "en": "Find protein records by name, gene or accession.",
-        "text": "按名称、基因或 UniProt 编号查找蛋白质。"
+        "en": "Search protein records and compare UniProt accessions.",
+        "text": "搜索蛋白质记录，批量核对 UniProt 编号。"
       }
     },
     "ash/unpaywall": {
       "servers/unpaywall/label": {
         "en": "Unpaywall",
         "text": "Unpaywall 开放全文"
+      }
+    },
+    "ash/variants": {
+      "description": {
+        "en": "Look up allele counts, gene constraint and published coordinate mappings. Explore regional, structural and mitochondrial variants and cross-check ClinVar and dbSNP records.",
+        "text": "查询等位基因计数、基因约束及已发布的坐标映射。检索区间变异、结构变异和线粒体变异，核对 ClinVar 与 dbSNP 记录。"
+      },
+      "servers/variants/label": {
+        "en": "Genetic Variants",
+        "text": "遗传变异"
+      },
+      "summary": {
+        "en": "Find variants in gnomAD, ClinVar and dbSNP.",
+        "text": "在 gnomAD、ClinVar 和 dbSNP 中查找变异。"
+      }
+    },
+    "ash/zinc": {
+      "description": {
+        "en": "Search CartBlanche22 by ZINC ID, SMILES or supplier code. Follow pending searches and locate 3D archive directories. Structure searches identify results from the separate SmallWorld index.",
+        "text": "通过 CartBlanche22 按 ZINC 编号、SMILES 或供应商代码查找化合物。可接着查询排队中的任务，查看三维档案目录。结构搜索会标明来自 SmallWorld 的结果。"
+      },
+      "servers/zinc/label": {
+        "en": "ZINC22",
+        "text": "ZINC22 化合物"
+      },
+      "summary": {
+        "en": "Find ZINC compounds, catalog links and 3D archive locations.",
+        "text": "查找 ZINC 化合物、目录记录和三维文件位置。"
       }
     }
   }

@@ -17,7 +17,7 @@ FEED = """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.or
 class Arxiv(shared.LiteraturePlugin):
     names = ["search_preprints", "get_preprint"]
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Cursor support starts in 0.2.0")
+    @unittest.skipUnless(shared.ROOT.name in ("0.2.0", "0.3.0"), "Cursor support starts in 0.2.0")
     def test_total_and_next(self):
         feed = fromstring(FEED.format("Example"))
         feed.append(fromstring('<totalResults xmlns="http://a9.com/-/spec/opensearch/1.1/">3</totalResults>'))
@@ -57,6 +57,14 @@ class Arxiv(shared.LiteraturePlugin):
         for data in ["<html/>", FEED.format("").replace("Sample", "Error")]:
             self.get.return_value = fromstring(data)
             self.call("search_preprints", query="test", error=True)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.3.0", "Added in 0.3.0")
+    def test_batch_respects_versions_and_reports_missing_ids(self):
+        self.get.return_value = fromstring(FEED.format("Example"))
+        data = self.call("get_preprint", arxiv_id="1706.03762,hep-th/9901001")
+        self.assertEqual(self.params()["id_list"], ["1706.03762,hep-th/9901001"])
+        self.assertEqual(data["missing_ids"], ["hep-th/9901001"])
+        self.call("get_preprint", arxiv_id="1706.03762v2,hep-th/9901001", error=True)
 
 
 if __name__ == "__main__":

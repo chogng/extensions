@@ -1,0 +1,49 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "drug-regulatory",
+  "displayName": "Drugs@FDA and Labels",
+  "version": "0.1.0",
+  "description": "Look up FDA drug applications, labels and approval counts.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/drug-regulatory",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search openFDA for Drugs@FDA applications, labeled products and pharmacologic classes. Compare matching ingredients and regulatory counts. Confirm details in the source records."
+      },
+      "servers": {
+        "drug-regulatory": {
+          "name": "Drugs@FDA and Labels",
+          "url": "https://api.fda.gov/drug/drugsfda.json",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_applications",
+            "get_application",
+            "application_counts",
+            "search_labels"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.fda.gov"
+          ]
+        }
+      ]
+    }
+  }
+}

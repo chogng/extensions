@@ -1,0 +1,54 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "openalex",
+  "displayName": "OpenAlex",
+  "version": "0.3.0",
+  "description": "Find papers, citations, authors and publication venues.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/openalex",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search OpenAlex by topic, DOI or ID. Follow citing papers and references and inspect author and venue records. Public search uses a shared allowance. OpenAlex sign-in is optional."
+      },
+      "servers": {
+        "openalex": {
+          "name": "OpenAlex MCP",
+          "auth": "oauth"
+        },
+        "openalex-public": {
+          "name": "OpenAlex public search",
+          "url": "https://api.openalex.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_public_works",
+            "get_public_work",
+            "find_citing_works",
+            "find_references",
+            "find_profiles"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.openalex.org"
+          ]
+        }
+      ]
+    }
+  }
+}

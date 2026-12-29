@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "rna",
+  "displayName": "Rfam RNA",
+  "version": "0.1.0",
+  "description": "Look up RNA families, archive files and existing matches.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/rna",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Browse Rfam families, seed membership, model metadata, trees, regions and PDB mappings. Check existing annotations by RNAcentral ID or exact indexed sequence."
+      },
+      "servers": {
+        "rna": {
+          "name": "Rfam RNA",
+          "url": "https://rfam.org/",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_families",
+            "family_record",
+            "family_archive",
+            "search_sequence"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "rfam.org",
+            "rnacentral.org"
+          ]
+        }
+      ]
+    }
+  }
+}

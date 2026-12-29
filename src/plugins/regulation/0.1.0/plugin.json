@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "regulation",
+  "displayName": "Gene Regulation",
+  "version": "0.1.0",
+  "description": "Search JASPAR and UniBind annotations.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/regulation",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Explore JASPAR collections, taxa, releases, matrix records and version history. Search UniBind datasets and inspect their public annotations."
+      },
+      "servers": {
+        "regulation": {
+          "name": "Gene Regulation",
+          "url": "https://jaspar.elixir.no/api/v1/",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "browse_jaspar",
+            "matrix_record",
+            "search_binding_datasets",
+            "get_binding_dataset"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "jaspar.elixir.no",
+            "unibind.uio.no"
+          ]
+        }
+      ]
+    }
+  }
+}

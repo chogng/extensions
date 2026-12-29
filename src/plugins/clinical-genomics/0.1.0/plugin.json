@@ -1,0 +1,67 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "clinical-genomics",
+  "displayName": "Clinical Genomics",
+  "version": "0.1.0",
+  "description": "Find evidence in ClinGen, CIViC and Open Targets.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/clinical-genomics",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Compare ClinGen curations with CIViC variants, evidence items and assertions. Explore Open Targets disease associations and drug candidates. Check review status and dates before drawing conclusions."
+      },
+      "servers": {
+        "clinical-genomics": {
+          "name": "Clinical Genomics",
+          "url": "https://search.clinicalgenome.org/api/validity",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": [
+              {
+                "name": "certifi",
+                "version": "2026.11.20",
+                "artifacts": [
+                  {
+                    "target": "any",
+                    "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+                    "wheel": "6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+                  }
+                ]
+              }
+            ]
+          },
+          "tools": [
+            "clingen_gene",
+            "clingen_classifications",
+            "search_civic",
+            "civic_record",
+            "open_targets",
+            "open_targets_query"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "search.clinicalgenome.org",
+            "actionability.clinicalgenome.org",
+            "erepo.genome.network",
+            "civicdb.org",
+            "api.platform.opentargets.org"
+          ]
+        }
+      ]
+    }
+  }
+}

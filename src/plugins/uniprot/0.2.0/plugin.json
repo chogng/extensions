@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "uniprot",
+  "displayName": "UniProt",
+  "version": "0.2.0",
+  "description": "Search protein records and compare UniProt accessions.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/uniprot",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find UniProtKB entries by name, gene or organism and compare annotations, functions and PDB links for up to ten accessions at once."
+      },
+      "servers": {
+        "uniprot": {
+          "name": "UniProt",
+          "url": "https://rest.uniprot.org/uniprotkb",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_proteins",
+            "get_protein"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "rest.uniprot.org"
+          ]
+        }
+      ]
+    }
+  }
+}

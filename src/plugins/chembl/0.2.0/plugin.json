@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "chembl",
+  "displayName": "ChEMBL",
+  "version": "0.2.0",
+  "description": "Find compounds, drugs, targets and published activity data.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/chembl",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search ChEMBL by name or identifier. Check compound properties, recorded mechanisms, activities and ADMET measurements with links to the underlying records."
+      },
+      "servers": {
+        "chembl": {
+          "name": "ChEMBL",
+          "url": "https://www.ebi.ac.uk/chembl/api/data",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_compounds",
+            "get_compound",
+            "search_drugs",
+            "search_targets",
+            "get_compound_evidence"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+The database icon is from EMBL-EBI's Icons for the Life Sciences.
+Source https://raw.githubusercontent.com/ebiwd/EBI-Icon-fonts/f3d2154e26091041f20828b60126254e93eccabe/source/generic/database.svg
+The icon and its color and canvas adaptation are licensed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+The icon is excluded from the plugin's MIT license.
+This independent integration is not endorsed by the data providers.

@@ -1,0 +1,2 @@
+The data grid icon was drawn for this plugin. It is not an official NCBI or NIH mark.
+This independent integration uses NCBI data and is not endorsed by NCBI or NIH.

@@ -13,6 +13,8 @@ import literature_plugin as shared
 class OpenAlex(shared.LiteraturePlugin):
     names = ["search_public_works", "get_public_work", "find_citing_works"]
     remotes = {"openalex": "mcp.openalex.org"}
+    if shared.ROOT.name == "0.3.0":
+        names = names + ["find_references", "find_profiles"]
     item = {"id": "https://openalex.org/W123", "doi": "https://doi.org/10.1234/A",
             "title": "Paper", "cited_by_count": 11, "is_retracted": False,
             "authorships": [{"author": {"display_name": "Li"}}], "referenced_works": ["https://openalex.org/W234"]}
@@ -41,7 +43,7 @@ class OpenAlex(shared.LiteraturePlugin):
         self.assertEqual(ash["contributions"]["connectors"][0]["mcpServer"], "openalex")
         self.assertEqual(ash["credentialSlots"][0]["requiredFor"], ["connector:openalex", "mcp:openalex"])
 
-    @unittest.skipUnless(shared.ROOT.name.startswith("0.2."), "Managed proxy support starts in 0.2.0")
+    @unittest.skipUnless(shared.ROOT.name.startswith(("0.2.", "0.3.")), "Managed proxy support starts in 0.2.0")
     def test_managed_proxy_uses_connect_and_never_retries_directly(self):
         with patch.dict(os.environ, HTTPS_PROXY="http://127.0.0.1:45678"), \
                 patch.object(self.protocol.http.client, "HTTPSConnection") as connect:
@@ -74,7 +76,7 @@ class OpenAlex(shared.LiteraturePlugin):
         self.call("find_citing_works", work_id="W234")
         self.assertEqual(parse_qs(urlsplit(self.get.call_args.args[0]).query)["filter"], ["referenced_works:W234"])
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.1", "Cursor support starts in 0.2.1")
+    @unittest.skipUnless(shared.ROOT.name in ("0.2.1", "0.3.0"), "Cursor support starts in 0.2.1")
     def test_public_search_and_citation_pages(self):
         self.get.return_value = {"results": [self.item], "meta": {"count": 3}}
         for tool, args in (("search_public_works", {"query": "solar"}),
@@ -97,6 +99,16 @@ class OpenAlex(shared.LiteraturePlugin):
         self.call("find_citing_works", work_id="W123&filter=other", error=True)
         self.call("get_public_work", identifier="https://example.org", error=True)
         self.get.assert_not_called()
+
+    @unittest.skipUnless(shared.ROOT.name == "0.3.0", "Added in 0.3.0")
+    def test_reference_direction_and_profile_identity(self):
+        self.get.return_value = {"results": [self.item], "meta": {"count": 4}}
+        result = self.call("find_references", work_id="W234", limit=1)
+        self.assertEqual(self.get.call_args.kwargs["params"]["filter"], "cited_by:W234")
+        self.assertEqual(result["next_cursor"], "1")
+        self.get.return_value = {"id": "https://openalex.org/A55", "display_name": "Example"}
+        self.call("find_profiles", entity="author", query="A56", error=True)
+        self.assertEqual(self.get.call_args.args[0], "/authors/A56")
 
 
 if __name__ == "__main__":

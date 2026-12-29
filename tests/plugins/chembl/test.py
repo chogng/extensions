@@ -8,6 +8,8 @@ import literature_plugin as shared
 
 class Chembl(shared.LiteraturePlugin):
     names = ["search_compounds", "get_compound"]
+    if shared.ROOT.name == "0.2.0":
+        names = names + ["search_drugs", "search_targets", "get_compound_evidence"]
     compound = {"molecule_chembl_id": "CHEMBL25", "pref_name": "ASPIRIN", "first_approval": 1950,
                 "molecule_synonyms": [{"molecule_synonym": "Aspirin"}, {"synonyms": "ASA"}, {"synonyms": "asa"}]}
 
@@ -31,6 +33,16 @@ class Chembl(shared.LiteraturePlugin):
         self.call("get_compound", chembl_id="CHEMBL25/../", error=True)
         self.call("search_compounds", query="a", cursor="-1", error=True)
         self.get.assert_not_called()
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_admet_filters_assay_type_and_checks_compound(self):
+        self.get.return_value = {"activities": [{"activity_id": 25, "molecule_chembl_id": "CHEMBL25"}],
+                                 "page_meta": {"total_count": 1}}
+        self.call("get_compound_evidence", chembl_id="CHEMBL25", view="admet")
+        params = self.get.call_args.kwargs["params"]
+        self.assertEqual((params["assay_type"], params["molecule_chembl_id"]), ("A", "CHEMBL25"))
+        self.call("get_compound_evidence", chembl_id="CHEMBL26", view="activities", error=True)
+        self.assertNotIn("assay_type", self.get.call_args.kwargs["params"])
 
 
 if __name__ == "__main__":

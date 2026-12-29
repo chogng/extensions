@@ -47,6 +47,15 @@ class Geo(shared.LiteraturePlugin):
         self.call("search_datasets", query="query", error=True)
         self.assertEqual(self.get.call_count, 3)
 
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_lookup_queries_only_series_and_reports_missing_ids(self):
+        self.get.side_effect = [{"esearchresult": {"idlist": ["123"]}}, {"result": {"123": self.series}}]
+        result = self.call("get_dataset", accession="GSE22,GSE100")
+        self.assertEqual(self.params(self.get.call_args_list[0])["term"],
+                         ["(GSE22[ACCN] OR GSE100[ACCN]) AND gse[ETYP]"])
+        self.assertEqual([item["accession"] for item in result["records"]], ["GSE100"])
+        self.assertEqual(result["missing_ids"], ["GSE22"])
+
 
 if __name__ == "__main__":
     unittest.main()

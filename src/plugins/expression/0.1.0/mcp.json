@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "expression": {
+      "type": "stdio",
+      "command": "./server/expression.py",
+      "args": []
+    }
+  }
+}

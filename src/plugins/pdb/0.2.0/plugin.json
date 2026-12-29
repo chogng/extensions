@@ -1,0 +1,61 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "pdb",
+  "displayName": "RCSB PDB",
+  "version": "0.2.0",
+  "description": "Find structures, molecular entities and ligands.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/pdb",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search the Protein Data Bank for experimental structures. Inspect structure metadata, polymer entities, ligands, resolution and links to published papers."
+      },
+      "servers": {
+        "pdb": {
+          "name": "RCSB PDB",
+          "url": "https://search.rcsb.org/rcsbsearch/v2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": [
+              {
+                "name": "certifi",
+                "version": "2026.11.20",
+                "artifacts": [
+                  {
+                    "target": "any",
+                    "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f",
+                    "wheel": "6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl"
+                  }
+                ]
+              }
+            ]
+          },
+          "tools": [
+            "search_structures",
+            "get_structure",
+            "list_components"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "search.rcsb.org",
+            "data.rcsb.org"
+          ]
+        }
+      ]
+    }
+  }
+}

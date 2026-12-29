@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "variants": {
+      "type": "stdio",
+      "command": "./server/variants.py",
+      "args": []
+    }
+  }
+}

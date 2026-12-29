@@ -8,6 +8,8 @@ import literature_plugin as shared
 
 class ClinicalTrials(shared.LiteraturePlugin):
     names = ["search_studies", "get_study"]
+    if shared.ROOT.name == "0.2.0":
+        names = names + ["study_endpoints"]
     study = {"protocolSection": {
         "identificationModule": {"nctId": "NCT01234567", "briefTitle": "Walking"},
         "statusModule": {"overallStatus": "COMPLETED", "completionDateStruct": {"date": "2024-11", "type": "ACTUAL"}},
@@ -43,6 +45,20 @@ class ClinicalTrials(shared.LiteraturePlugin):
         self.call("get_study", nct_id="NCT123", error=True)
         self.call("search_studies", query="walk", status="RECRUITING&x=1", error=True)
         self.get.assert_not_called()
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_endpoints_retain_unmatched_posted_measures(self):
+        self.get.return_value = {
+            "protocolSection": {"identificationModule": {"nctId": "NCT12345678"},
+                                "outcomesModule": {"primaryOutcomes": [{"measure": "Step Count"}]}},
+            "resultsSection": {"outcomeMeasuresModule": {"outcomeMeasures": [
+                {"title": "step   count", "units": "steps"}, {"title": "Distance", "units": "km"}]}}}
+        data = self.call("study_endpoints", nct_id="NCT12345678")
+        first, other = data["records"]
+        self.assertEqual(first["reported_matches"][0]["units"], "steps")
+        self.assertIsNone(other["planned"])
+        self.assertEqual(other["reported"]["title"], "Distance")
+        self.call("study_endpoints", nct_id="NCT12345679", error=True)
 
 
 if __name__ == "__main__":

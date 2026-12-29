@@ -1,13 +1,16 @@
 """Shared read-only MCP adapter. Each release ships a standalone copy."""
 
+import gzip
 import http.client
+import io
 import json
 import os
 import re
 import ssl
 import sys
 import time
-from urllib.parse import unquote
+import zlib
+from urllib.parse import unquote, urlencode
 from xml.etree import ElementTree
 
 MAX_REQUEST = 32768
@@ -62,21 +65,64 @@ def normalize_doi(value):
     return doi
 
 
+class NotFound(ValueError):
+    """The requested resource did not exist."""
+
+
+class ServiceUnavailable(ValueError):
+    """The service returned a temporary server error."""
+
+
+class TransportError(ValueError):
+    """A transient connection failure before any usable results were returned."""
+
+
 class Client:
-    def __init__(self, host, interval=0, *, use_certifi=False, timeout=15):
+    def __init__(self, host, interval=0, *, use_certifi=False, timeout=15, max_bytes=MAX_RESPONSE):
+        self.max_bytes = max_bytes
         self.host = host
         self.interval = interval
         self.use_certifi = use_certifi
         self.timeout = timeout
         self.ready = 0
 
-    def get(self, path, *, xml=False, with_headers=False, allow_empty=False):
+    def get(self, path, **options):
+        # Retry a single dropped read, never a submitted form, a rate limit or a denied connection.
+        try:
+            return self._request(path, **options)
+        except TransportError:
+            if options.get("body") is not None or options.get("form") is not None:
+                raise
+            time.sleep(0.6)
+            return self._request(path, **options)
+
+    def _request(self, path, *, xml=False, text=False, with_headers=False, allow_empty=False,
+            accept=None, params=None, body=None, form=None):
+        """Send a read-only database request. Only fixed query endpoints use a POST body."""
+        if not path.startswith("/") or path.startswith("//") or "#" in path:
+            raise ValueError("Invalid API path.")
+        if params:
+            path += ("&" if "?" in path else "?") + urlencode(
+                {k: v for k, v in params.items() if v is not None}, doseq=True)
+        headers = {
+            "User-Agent": "AshResearch/1.0 (https://github.com/chogng/extensions)",
+            "Accept": accept or ("application/xml, application/atom+xml, text/xml" if xml else
+                                 "text/plain, */*" if text else "application/json"),
+            "Accept-Encoding": "gzip",
+        }
+        payload = None
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+            payload = json.dumps(body, allow_nan=False).encode()
+        elif form is not None:
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+            payload = urlencode(form, doseq=True).encode()
         wait = self.ready - time.monotonic()
         if wait > 0:
             time.sleep(wait)
         options = {"timeout": self.timeout}
         if self.use_certifi:
-            # Only the PDB release declares this dependency. Keep system trust and
+            # Keep system trust and
             # add modern CA roots missing from some managed Python distributions.
             try:
                 import certifi
@@ -96,26 +142,39 @@ class Client:
             connection = http.client.HTTPSConnection(self.host, **options)
         try:
             self.ready = time.monotonic() + self.interval
-            connection.request("GET", path, headers={
-                "User-Agent": "AshLiterature/1.0 (https://github.com/chogng/extensions)",
-                "Accept": "application/xml, application/atom+xml, text/xml" if xml else "application/json",
-            })
+            if payload is None:
+                connection.request("GET", path, headers=headers)
+            else:
+                connection.request("POST", path, body=payload, headers=headers)
             response = connection.getresponse()
             if allow_empty and response.status == 204:
                 return None
             if response.status == 404:
-                raise ValueError(f"No record found at {self.host}.")
+                raise NotFound(f"No record found at {self.host}.")
             if response.status == 429:
                 if self.host == "api.openalex.org":
                     raise ValueError("OpenAlex public rate limit reached. Try the signed-in connector or retry later.")
                 raise ValueError(f"{self.host} rate limit reached. Try again later.")
             if response.status in (400, 422):
                 raise ValueError(f"{self.host} rejected the request. Check the query, identifier or cursor.")
+            if response.status in (500, 502, 503, 504):
+                raise ServiceUnavailable(f"{self.host} returned HTTP {response.status}.")
             if response.status != 200:
                 raise ValueError(f"{self.host} returned HTTP {response.status}.")
-            data = response.read(MAX_RESPONSE + 1)
-            if len(data) > MAX_RESPONSE:
+            data = response.read(self.max_bytes + 1)
+            # Some UniProt responses are gzipped twice. Bound both expansion steps.
+            for _ in range(2):
+                if len(data) > self.max_bytes or not data.startswith(b"\x1f\x8b"):
+                    break
+                with gzip.GzipFile(fileobj=io.BytesIO(data)) as stream:
+                    data = stream.read(self.max_bytes + 1)
+            if len(data) > self.max_bytes:
                 raise ValueError("Response too large. Reduce the limit or narrow the query.")
+            if text:
+                value = data.decode("utf-8-sig")
+                if re.match(r"\s*(?:<!doctype\s+html|<html)", value, re.I):
+                    raise ValueError(f"{self.host} returned a web page instead of data.")
+                return (value, response.headers) if with_headers else value
             if xml:
                 if b"<!ENTITY" in data or b"\0" in data:
                     raise ValueError("Unexpected XML declaration.")
@@ -128,16 +187,74 @@ class Client:
             raise ValueError(f"Could not verify the HTTPS certificate for {self.host}.") from exc
         except TimeoutError as exc:
             raise ValueError(f"Request to {self.host} timed out. Try again later.") from exc
-        except (OSError, http.client.HTTPException) as exc:
+        except (ssl.SSLEOFError, ConnectionResetError, http.client.IncompleteRead,
+                http.client.RemoteDisconnected) as exc:
+            raise TransportError(f"Connection to {self.host} closed unexpectedly.") from exc
+        except (OSError, EOFError, zlib.error, http.client.HTTPException) as exc:
             if proxy and str(exc).startswith("Tunnel connection failed: 403"):
                 raise ValueError(f"Ash blocked the HTTPS connection to {self.host}. "
-                                 "Check plugin permissions and whether DNS returns a public address. "
+                                 "Check plugin permissions and the system proxy route. "
                                  "No search results were received.") from exc
             raise ValueError(f"Cannot reach {self.host}. Check network access.") from exc
         except (json.JSONDecodeError, UnicodeError, ElementTree.ParseError, LookupError) as exc:
             raise ValueError(f"Invalid response from {self.host}.") from exc
         finally:
             connection.close()
+
+    def graphql(self, path, query, **variables):
+        """Only adapter-owned, named read queries are accepted. Values are variables."""
+        if not query.lstrip().startswith("query "):
+            raise ValueError("Expected a read query.")
+        data = self.get(path, body={"query": query, "variables": variables})
+        if data.get("errors") or not isinstance(data.get("data"), dict):
+            raise ValueError(f"{self.host} could not complete the query. Check the identifier and filters.")
+        return data["data"]
+
+
+def string(description, size=128):
+    return {"type": "string", "minLength": 1, "maxLength": size, "description": description}
+
+
+def choice(*values, description=None):
+    return {"type": "string", "enum": list(values), "maxLength": max(map(len, values)),
+            **({"description": description} if description else {})}
+
+
+def integer(low, high, description):
+    return {"type": "integer", "minimum": low, "maximum": high, "description": description}
+
+
+def require(value, message):
+    if not value:
+        raise ValueError(message)
+    return value
+
+
+def pick(item, fields):
+    """Project a space-separated list of response keys. Never return the entire API object."""
+    return {key: item[key] for key in fields.split() if item.get(key) is not None}
+
+
+def records(source, items, **extra):
+    return {"source": source, "records": list(items), **extra}
+
+
+def page(source, items, args, **extra):
+    """Page an already bounded local result set."""
+    start, count = offset(args, maximum=999999), args.get("limit", 5)
+    return records(source, items[start:start + count], **page_info(start, count, len(items), maximum=999999), **extra)
+
+
+def page_number(args, first=0):
+    start, count = offset(args, maximum=99999), args.get("limit", 5)
+    require(start % count == 0, "Keep the same limit when paging.")
+    return first + start // count, count
+
+
+def identifiers(value, validate, maximum=10):
+    parts = [part.strip() for part in value.split(",")]
+    require(len(parts) <= maximum and all(parts), f"Provide between 1 and {maximum} comma-separated identifiers.")
+    return list(dict.fromkeys(validate(part) for part in parts))
 
 
 def tool(name, description, fields, required):
@@ -147,6 +264,27 @@ def tool(name, description, fields, required):
                         "additionalProperties": False},
         "annotations": {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": True},
     }
+
+
+class Catalog:
+    """Keep the MCP schema and its only allowed handler together."""
+
+    def __init__(self):
+        self.tools = []
+        self._handlers = {}
+
+    def register(self, fields, required=()):
+        def add(fn):
+            name = fn.__name__
+            if name in self._handlers or not set(required) <= fields.keys():
+                raise ValueError(f"Invalid tool declaration for {name}.")
+            self.tools.append(tool(name, clean(fn.__doc__), fields, list(required)))
+            self._handlers[name] = fn
+            return fn
+        return add
+
+    def invoke(self, name, args):
+        return self._handlers[name](args)
 
 
 def checked_call(spec, args, invoke):
@@ -206,6 +344,8 @@ def handle(message, server, tools, invoke, version=None):
         try:
             payload = checked_call(spec, params.get("arguments", {}), invoke)
             text = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+            if len(text.encode("utf-8")) > 100000:
+                raise ValueError("Result too large. Reduce the limit or select fewer fields.")
             result = {"isError": False, "structuredContent": payload}
         except ValueError as exc:
             text = str(exc)

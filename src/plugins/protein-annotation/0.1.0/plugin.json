@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "protein-annotation",
+  "displayName": "Protein Annotation",
+  "version": "0.1.0",
+  "description": "Explore InterPro, Pfam, Human Protein Atlas and STRING.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/protein-annotation",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find protein domains, families, clans and proteomes. Inspect tissue annotations and map STRING identifiers, associations and similarity scores."
+      },
+      "servers": {
+        "protein-annotation": {
+          "name": "Protein Annotation",
+          "url": "https://www.ebi.ac.uk/interpro/api/",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_families",
+            "get_family",
+            "family_membership",
+            "search_atlas",
+            "atlas_gene",
+            "protein_network"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk",
+            "www.proteinatlas.org",
+            "version-12-0.string-db.org"
+          ]
+        }
+      ]
+    }
+  }
+}

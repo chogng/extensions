@@ -1,0 +1,49 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "genomes",
+  "displayName": "Ensembl Genomes",
+  "version": "0.1.0",
+  "description": "Look up gene records, homology and genomic intervals.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/genomes",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find Ensembl identifiers, cross-references and homologues. Read reference annotations, inspect short sequence windows and look up reported variant consequences through Ensembl REST."
+      },
+      "servers": {
+        "genomes": {
+          "name": "Ensembl Genomes",
+          "url": "https://rest.ensembl.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "gene_annotation",
+            "variant_consequences",
+            "region_features",
+            "reference_sequence"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "rest.ensembl.org"
+          ]
+        }
+      ]
+    }
+  }
+}

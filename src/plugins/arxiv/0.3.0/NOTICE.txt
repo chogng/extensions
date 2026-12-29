@@ -1,0 +1,5 @@
+arXiv® small logomark from https://cornell.box.com/v/arxiv-logomark-small-svg
+Source and use guidelines at https://info.arxiv.org/brand/brand-guidelines.html
+The mark acknowledges use of the arXiv API. The name and logo are registered trademarks of arXiv.
+The common translation is expressed by the viewBox.
+The mark belongs to its respective owner and is excluded from the package license.

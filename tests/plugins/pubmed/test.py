@@ -32,8 +32,11 @@ ARTICLES = """<PubmedArticleSet>
 
 class Pubmed(shared.LiteraturePlugin):
     names = ["search_articles", "get_article"]
+    if shared.ROOT.name == "0.3.0":
+        names = names + ["match_citation", "resolve_article", "related_articles", "read_open_article"]
+        other_hosts = ["pubmed.ncbi.nlm.nih.gov", "www.ebi.ac.uk", "www.ncbi.nlm.nih.gov", "pmc.ncbi.nlm.nih.gov"]
 
-    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Cursor support starts in 0.2.0")
+    @unittest.skipUnless(shared.ROOT.name in ("0.2.0", "0.3.0"), "Cursor support starts in 0.2.0")
     def test_search_cursor_and_ncbi_cutoff(self):
         self.get.side_effect = [{"esearchresult": {"idlist": ["456", "123"], "count": "12000"}},
                                 fromstring(ARTICLES)]
@@ -74,6 +77,43 @@ class Pubmed(shared.LiteraturePlugin):
         self.get.return_value = root
         self.assertEqual(self.call("get_article", pmid="123")["records"][0]["authors"], ["Team"])
         self.call("get_article", pmid="9", error=True)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.3.0", "Added in 0.3.0")
+    def test_convert_ids_matches_exact_pmcid_and_retains_license(self):
+        row = {"source": "MED", "id": "123", "pmid": "123", "pmcid": "PMC789", "license": "cc by"}
+        data = {"resultList": {"result": [row, {**row, "pmcid": "PMC987"}]}}
+        api = self.enter_mock(shared.patch.object(self.module.europe, "get", return_value=data))
+        match, = self.call("resolve_article", identifier="pmc789")["records"]
+        self.assertEqual(api.call_args.kwargs["params"]["query"], "PMCID:PMC789")
+        self.assertEqual((match["pmid"], match["license"]), ("123", "cc by"))
+        self.assertEqual(self.call("resolve_article", identifier="PMC123")["records"], [])
+        self.get.assert_not_called()
+
+    @unittest.skipUnless(shared.ROOT.name == "0.3.0", "Added in 0.3.0")
+    def test_ncbi_metadata_after_an_outage_validates_article_identity(self):
+        xml = fromstring("""<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/">
+        <record><header><identifier>oai:pubmedcentral.nih.gov:789</identifier><setSpec>pmc-open</setSpec></header>
+        <metadata><article><front><article-meta><article-id pub-id-type="pmcid">PMC789</article-id>
+        <article-id pub-id-type="pmid">123</article-id><article-id pub-id-type="doi">10.1234/a</article-id>
+        <permissions><license xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="https://example.org/terms"/>
+        </permissions></article-meta></front></article></metadata></record></OAI-PMH>""")
+        self.enter_mock(shared.patch.object(self.module.europe, "get",
+                                            side_effect=self.protocol.ServiceUnavailable("upstream error")))
+        oai = self.enter_mock(shared.patch.object(self.module.pmc, "get", return_value=xml))
+        self.get.side_effect = [{"esearchresult": {"idlist": ["123", "456"]}}, fromstring(ARTICLES)]
+        item, = self.call("resolve_article", identifier="10.1234/a")["records"]
+        self.assertEqual((item["pmid"], item["pmcid"], item["license"]), ("123", "PMC789", "https://example.org/terms"))
+        self.assertEqual(oai.call_args.kwargs["params"]["metadataPrefix"], "pmc_fm")
+        self.call("resolve_article", identifier="PMC790", index="ncbi", error=True)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.3.0", "Added in 0.3.0")
+    def test_resolution_respects_explicit_index_and_rate_limits(self):
+        with shared.patch.object(self.module.europe, "get") as europe:
+            europe.side_effect = self.protocol.ServiceUnavailable("unavailable")
+            self.call("resolve_article", identifier="123", index="europe_pmc", error=True)
+            europe.side_effect = ValueError("rate limit")
+            self.call("resolve_article", identifier="123", error=True)
+            self.get.assert_not_called()
 
 
 if __name__ == "__main__":
