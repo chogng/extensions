@@ -1,0 +1,51 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "human-genetics",
+  "displayName": "Human Genetics",
+  "version": "0.1.0",
+  "description": "Explore GWAS Catalog, FinnGen and BioBank Japan.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/human-genetics",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find GWAS traits, studies, variants and associations. Browse PheWeb phenotype catalogs and compare population summaries from FinnGen and BioBank Japan with their reference builds."
+      },
+      "servers": {
+        "human-genetics": {
+          "name": "Human Genetics",
+          "url": "https://www.ebi.ac.uk/gwas/rest/api/v2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_gwas",
+            "get_gwas_record",
+            "phenotype_catalog",
+            "phenotype_associations"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk",
+            "r12.finngen.fi",
+            "pheweb.jp"
+          ]
+        }
+      ]
+    }
+  }
+}

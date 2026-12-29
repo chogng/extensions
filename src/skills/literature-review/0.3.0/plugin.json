@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "literature-review",
+  "displayName": "Literature Review",
+  "version": "0.3.0",
+  "description": "Compare papers, verify citations and find related datasets.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.extensions": {
+      "publisher": "ash",
+      "packageType": "skill",
+      "source": "official",
+      "uiTargets": [
+        "ide",
+        "agents"
+      ],
+      "overview": "Review supplied papers or search installed research databases. Match preprints to journal articles, link studies to public datasets and separate citation metadata from evidence in the full text. This skill adds no network access."
+    }
+  }
+}

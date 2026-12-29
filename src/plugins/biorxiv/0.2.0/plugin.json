@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "biorxiv",
+  "displayName": "bioRxiv and medRxiv",
+  "version": "0.2.0",
+  "description": "Find life science preprints, journal versions and archive statistics.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/biorxiv",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search bioRxiv and medRxiv through Europe PMC or OpenAlex. Check DOI versions, filter archive records by date or funder, and inspect categories, publication links and usage statistics."
+      },
+      "servers": {
+        "biorxiv": {
+          "name": "bioRxiv and medRxiv",
+          "url": "https://api.biorxiv.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_preprints",
+            "get_preprint",
+            "browse_preprints",
+            "list_categories",
+            "archive_statistics"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.biorxiv.org",
+            "www.ebi.ac.uk",
+            "api.medrxiv.org",
+            "api.openalex.org"
+          ]
+        }
+      ]
+    }
+  }
+}

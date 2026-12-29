@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "zinc",
+  "displayName": "ZINC22",
+  "version": "0.1.0",
+  "description": "Find ZINC compounds, catalog links and 3D archive locations.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/zinc",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search CartBlanche22 by ZINC ID, SMILES or supplier code. Follow pending searches and locate 3D archive directories. Structure searches identify results from the separate SmallWorld index."
+      },
+      "servers": {
+        "zinc": {
+          "name": "ZINC22",
+          "url": "https://cartblanche22.docking.org",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "get_substances",
+            "search_supplier",
+            "check_search",
+            "search_smiles"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "cartblanche22.docking.org",
+            "sw.docking.org"
+          ]
+        }
+      ]
+    }
+  }
+}

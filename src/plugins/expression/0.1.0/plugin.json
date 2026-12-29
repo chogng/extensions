@@ -1,0 +1,49 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "expression",
+  "displayName": "GTEx Expression",
+  "version": "0.1.0",
+  "description": "Compare gene expression and genetic associations across tissues.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/expression",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Explore GTEx tissue, dataset and sample metadata. Resolve gene IDs, compare expression, find highly expressed genes and inspect eQTL results. Each result identifies its dataset."
+      },
+      "servers": {
+        "expression": {
+          "name": "GTEx Expression",
+          "url": "https://gtexportal.org/api/v2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "browse_catalog",
+            "resolve_genes",
+            "tissue_expression",
+            "expression_associations"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "gtexportal.org"
+          ]
+        }
+      ]
+    }
+  }
+}

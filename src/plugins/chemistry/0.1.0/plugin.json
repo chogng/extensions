@@ -1,0 +1,55 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "chemistry",
+  "displayName": "Public Chemistry",
+  "version": "0.1.0",
+  "description": "Search PubChem, ChEBI, Rhea and BindingDB.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/chemistry",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Look up compounds, similar structures, assay summaries and reported hazard labels in PubChem. Follow ChEBI ontology links, search Rhea equations and inspect BindingDB measurements."
+      },
+      "servers": {
+        "chemistry": {
+          "name": "Public Chemistry",
+          "url": "https://pubchem.ncbi.nlm.nih.gov/rest/pug",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_compounds",
+            "get_compounds",
+            "compound_evidence",
+            "search_chebi",
+            "chebi_record",
+            "reactions",
+            "binding_records"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "pubchem.ncbi.nlm.nih.gov",
+            "www.ebi.ac.uk",
+            "sparql.rhea-db.org",
+            "bindingdb.org"
+          ]
+        }
+      ]
+    }
+  }
+}

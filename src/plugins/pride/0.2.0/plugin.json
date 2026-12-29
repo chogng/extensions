@@ -1,0 +1,49 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "pride",
+  "displayName": "PRIDE",
+  "version": "0.2.0",
+  "description": "Find proteomics studies and projects linked to proteins.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/pride",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search PRIDE Archive and check project accessions, published metadata, proteins reported in a project and projects associated with a protein."
+      },
+      "servers": {
+        "pride": {
+          "name": "PRIDE",
+          "url": "https://www.ebi.ac.uk/pride/ws/archive/v3",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_datasets",
+            "get_dataset",
+            "project_proteins",
+            "projects_for_protein"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

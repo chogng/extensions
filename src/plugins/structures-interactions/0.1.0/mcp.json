@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "structures-interactions": {
+      "type": "stdio",
+      "command": "./server/structures_interactions.py",
+      "args": []
+    }
+  }
+}

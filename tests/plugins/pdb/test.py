@@ -11,6 +11,8 @@ import literature_plugin as shared
 class Pdb(shared.LiteraturePlugin):
     names = ["search_structures", "get_structure"]
     other_hosts = ["data.rcsb.org"]
+    if shared.ROOT.name == "0.2.0":
+        names = names + ["list_components"]
     entry = {"rcsb_id": "4HHB", "struct": {"title": "Structure"},
              "rcsb_entry_info": {"resolution_combined": [1.74]},
              "rcsb_primary_citation": {"pdbx_database_id_DOI": "10.1234/paper", "pdbx_database_id_PubMed": 6726807}}
@@ -50,6 +52,25 @@ class Pdb(shared.LiteraturePlugin):
         self.get.return_value = {"result_set": [{"identifier": "bad()"}], "total_count": 1}
         self.call("search_structures", query="test", error=True)
         self.details.assert_not_called()
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_ligands_check_parent_entry_and_skip_absent_components(self):
+        ligand = {"rcsb_id": "4HHB_3", "nonpolymer_comp": {"chem_comp": {"id": "HEM"}}}
+        data = {"entry": {"rcsb_id": "4HHB", "nonpolymer_entities": [ligand, {"nonpolymer_comp": None}]}}
+        query = self.enter_mock(patch.object(self.module.catalog, "graphql", return_value=data))
+        item, = self.call("list_components", pdb_id="4hhb", component="ligands")["records"]
+        self.assertEqual(query.call_args.kwargs, {"id": "4HHB"})
+        self.assertEqual(item["id"], "HEM")
+        self.call("list_components", pdb_id="1ABC", component="ligands", error=True)
+
+    @unittest.skipUnless(shared.ROOT.name == "0.2.0", "Added in 0.2.0")
+    def test_batch_reports_missing_entries_without_losing_matches(self):
+        self.details.return_value = {"data": {"entries": [None, self.entry]}}
+        result = self.call("get_structure", pdb_id="1MBN,4HHB")
+        self.assertEqual(result["missing_ids"], ["1MBN"])
+        self.assertEqual(result["records"][0]["pdb_id"], "4HHB")
+        self.details.return_value = {"data": {"entries": [{"rcsb_id": "1A3N"}]}}
+        self.call("get_structure", pdb_id="1MBN,4HHB", error=True)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "omics-archives",
+  "displayName": "Omics Archives",
+  "version": "0.1.0",
+  "description": "Find ArrayExpress, MetaboLights and MGnify studies.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/omics-archives",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Inspect ArrayExpress experiments, files and samples in BioStudies. Browse MetaboLights public studies and files and find MGnify analyses. GEO and PRIDE are available separately."
+      },
+      "servers": {
+        "omics-archives": {
+          "name": "Omics Archives",
+          "url": "https://www.ebi.ac.uk/biostudies/api/v1",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_experiments",
+            "get_experiment",
+            "list_metabolights",
+            "get_metabolights",
+            "metabolights_files",
+            "search_mgnify",
+            "get_mgnify"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk",
+            "ftp.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

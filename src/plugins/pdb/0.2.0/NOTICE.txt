@@ -1,0 +1,5 @@
+Official RCSB PDB logo for white backgrounds, converted to a square static SVG.
+Source https://cdn.rcsb.org/rcsb-pdb/v2/about-us/Logo/rcsb-pdb-logo.png
+Reuse information https://www.rcsb.org/pages/policies
+The mark belongs to its respective owner and is excluded from the plugin's MIT license.
+This independent plugin uses the RCSB PDB APIs and is not endorsed by RCSB PDB.

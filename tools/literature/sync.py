@@ -7,9 +7,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 RELEASES = (
-    "arxiv/0.2.0", "biorxiv/0.1.0", "chembl/0.1.0", "clinical-trials/0.1.0",
-    "crossref/0.2.0", "geo/0.1.0", "openalex/0.2.1", "pdb/0.1.0",
-    "pride/0.1.0", "pubmed/0.2.0", "uniprot/0.1.0", "unpaywall/0.2.0",
+    "arxiv/0.3.0", "biomart/0.1.0", "biorxiv/0.2.0",
+    "cancer-models/0.1.0", "cellguide/0.1.0", "chembl/0.2.0",
+    "chemistry/0.1.0", "clinical-genomics/0.1.0", "clinical-trials/0.2.0",
+    "drug-regulatory/0.1.0", "expression/0.1.0", "genes-ontologies/0.1.0",
+    "genomes/0.1.0", "geo/0.2.0", "human-genetics/0.1.0",
+    "omics-archives/0.1.0", "openalex/0.3.0", "pdb/0.2.0",
+    "pride/0.2.0", "protein-annotation/0.1.0", "pubmed/0.3.0",
+    "regulation/0.1.0", "research-resources/0.1.0", "rna/0.1.0",
+    "structures-interactions/0.1.0", "uniprot/0.2.0", "variants/0.1.0",
+    "zinc/0.1.0",
 )
 
 

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/mcp.schema.json",
+  "mcpServers": {
+    "clinical-trials": {
+      "type": "stdio",
+      "command": "./server/clinical_trials.py",
+      "args": []
+    }
+  }
+}

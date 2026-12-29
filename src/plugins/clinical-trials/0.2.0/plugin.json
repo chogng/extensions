@@ -1,0 +1,48 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "clinical-trials",
+  "displayName": "ClinicalTrials.gov",
+  "version": "0.2.0",
+  "description": "Find registered trials and compare outcome measures.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/clinical-trials",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search ClinicalTrials.gov by condition, sponsor, investigator or eligibility criteria. Look up an NCT number and compare primary and secondary outcomes and time frames."
+      },
+      "servers": {
+        "clinical-trials": {
+          "name": "ClinicalTrials.gov",
+          "url": "https://clinicaltrials.gov/api/v2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_studies",
+            "get_study",
+            "study_endpoints"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "clinicaltrials.gov"
+          ]
+        }
+      ]
+    }
+  }
+}

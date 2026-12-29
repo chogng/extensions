@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "structures-interactions",
+  "displayName": "Structures and Interactions",
+  "version": "0.1.0",
+  "description": "Search EMDB, AlphaFold DB, Complex Portal and IntAct.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/structures-interactions",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Check EMDB entries and validation summaries, AlphaFold model coverage, curated complexes and experimental interaction records. Install RCSB PDB for experimental structure entries."
+      },
+      "servers": {
+        "structures-interactions": {
+          "name": "Structures and Interactions",
+          "url": "https://www.ebi.ac.uk/emdb/api/",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_maps",
+            "map_entries",
+            "search_complexes",
+            "get_complexes",
+            "search_intact",
+            "get_interaction",
+            "predicted_structures"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.ebi.ac.uk",
+            "alphafold.ebi.ac.uk"
+          ]
+        }
+      ]
+    }
+  }
+}

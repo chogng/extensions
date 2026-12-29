@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "genes-ontologies",
+  "displayName": "Genes and Ontologies",
+  "version": "0.1.0",
+  "description": "Connect gene identifiers, ontology terms and pathways.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/genes-ontologies",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find gene annotations with MyGene.info, browse OLS ontologies, check QuickGO annotations and map proteins to Reactome pathways. Install UniProt for full protein records."
+      },
+      "servers": {
+        "genes-ontologies": {
+          "name": "Genes and Ontologies",
+          "url": "https://mygene.info/v3",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_genes",
+            "ontology_terms",
+            "protein_links"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "mygene.info",
+            "www.ebi.ac.uk",
+            "reactome.org"
+          ]
+        }
+      ]
+    }
+  }
+}

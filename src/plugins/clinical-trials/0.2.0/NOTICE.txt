@@ -1,0 +1,2 @@
+The registry icon was drawn for this plugin. It is not an official NIH or NLM mark.
+This independent integration uses ClinicalTrials.gov data and is not endorsed by NIH or NLM.

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "cellguide",
+  "displayName": "CELLxGENE CellGuide",
+  "version": "0.1.0",
+  "description": "Look up cell types, associated tissues and marker genes.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/cellguide",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Browse the current CELLxGENE CellGuide snapshot. Look up cell ontology IDs, tissue annotations, marker genes and the source collections behind an entry."
+      },
+      "servers": {
+        "cellguide": {
+          "name": "CELLxGENE CellGuide",
+          "url": "https://cellguide.cellxgene.cziscience.com",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_cell_types",
+            "get_cell_type",
+            "marker_genes"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "cellguide.cellxgene.cziscience.com"
+          ]
+        }
+      ]
+    }
+  }
+}

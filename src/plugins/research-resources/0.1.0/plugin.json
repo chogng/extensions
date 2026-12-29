@@ -1,0 +1,50 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "research-resources",
+  "displayName": "Research Resources",
+  "version": "0.1.0",
+  "description": "Find funding opportunities and antibody registry records.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/research-resources",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search Grants.gov by topic, agency and status. Look up Antibody Registry entries by name, catalog number or RRID and inspect public registry statistics."
+      },
+      "servers": {
+        "research-resources": {
+          "name": "Research Resources",
+          "url": "https://api.grants.gov/v1/api/search2",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_grants",
+            "search_antibodies",
+            "get_antibody",
+            "registry_statistics"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "api.grants.gov",
+            "www.antibodyregistry.org"
+          ]
+        }
+      ]
+    }
+  }
+}

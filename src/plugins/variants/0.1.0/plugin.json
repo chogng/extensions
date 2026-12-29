@@ -1,0 +1,53 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "variants",
+  "displayName": "Genetic Variants",
+  "version": "0.1.0",
+  "description": "Find variants in gnomAD, ClinVar and dbSNP.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/variants",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Look up allele counts, gene constraint and published coordinate mappings. Explore regional, structural and mitochondrial variants and cross-check ClinVar and dbSNP records."
+      },
+      "servers": {
+        "variants": {
+          "name": "Genetic Variants",
+          "url": "https://gnomad.broadinstitute.org/api",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_variants",
+            "get_variant",
+            "variants_in_locus",
+            "gene_constraint",
+            "liftover_variant",
+            "search_ncbi_variants",
+            "get_ncbi_variants"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "gnomad.broadinstitute.org",
+            "eutils.ncbi.nlm.nih.gov"
+          ]
+        }
+      ]
+    }
+  }
+}

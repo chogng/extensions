@@ -1,0 +1,55 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "pubmed",
+  "displayName": "PubMed",
+  "version": "0.3.0",
+  "description": "Find biomedical papers, related records and open full text.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/pubmed",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Search PubMed by topic or citation. Resolve PMIDs, PMC IDs and DOIs, find related articles and check reuse terms before reading available open text from PubMed Central."
+      },
+      "servers": {
+        "pubmed": {
+          "name": "PubMed",
+          "url": "https://eutils.ncbi.nlm.nih.gov/entrez/eutils",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "search_articles",
+            "get_article",
+            "match_citation",
+            "resolve_article",
+            "related_articles",
+            "read_open_article"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "eutils.ncbi.nlm.nih.gov",
+            "pubmed.ncbi.nlm.nih.gov",
+            "www.ebi.ac.uk",
+            "www.ncbi.nlm.nih.gov",
+            "pmc.ncbi.nlm.nih.gov"
+          ]
+        }
+      ]
+    }
+  }
+}

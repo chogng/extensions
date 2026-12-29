@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "biomart",
+  "displayName": "Ensembl BioMart",
+  "version": "0.1.0",
+  "description": "Explore Ensembl tables and map gene identifiers in batches.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/biomart",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Browse BioMart databases, datasets, attributes and filters. Select columns and look up annotations or map identifiers using Ensembl’s June 2026 archive."
+      },
+      "servers": {
+        "biomart": {
+          "name": "Ensembl BioMart",
+          "url": "https://jun2026.archive.ensembl.org/biomart/martservice",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "browse_catalog",
+            "query_annotations"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "jun2026.archive.ensembl.org"
+          ]
+        }
+      ]
+    }
+  }
+}

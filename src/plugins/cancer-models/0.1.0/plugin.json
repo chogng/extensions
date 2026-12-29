@@ -1,0 +1,48 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.1.0/plugin.schema.json",
+  "name": "cancer-models",
+  "displayName": "cBioPortal",
+  "version": "0.1.0",
+  "description": "Explore cancer studies and compare gene alterations.",
+  "author": {
+    "name": "Ash"
+  },
+  "license": "MIT",
+  "extensions": {
+    "io.github.chogng.ash": {
+      "id": "ash/cancer-models",
+      "supported_windows": [
+        "ide",
+        "agents"
+      ],
+      "metadata": {
+        "ash/overview": "Find public cBioPortal cohorts, profiles and clinical attribute definitions. Summarize mutation events, observed frequencies and copy numbers for one gene without returning patient identifiers."
+      },
+      "servers": {
+        "cancer-models": {
+          "name": "cBioPortal",
+          "url": "https://www.cbioportal.org/api",
+          "urlType": "api",
+          "runtime": {
+            "type": "python",
+            "version": "~3.13.0",
+            "dependencies": []
+          },
+          "tools": [
+            "list_studies",
+            "get_study",
+            "gene_alterations"
+          ]
+        }
+      },
+      "permissions": [
+        {
+          "type": "network",
+          "hosts": [
+            "www.cbioportal.org"
+          ]
+        }
+      ]
+    }
+  }
+}
